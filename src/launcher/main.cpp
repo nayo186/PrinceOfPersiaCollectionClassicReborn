@@ -92,18 +92,21 @@ struct Version {
     GameId game;
     const char* name;
     const char* key;      // in launcher.ini
+    const char* folder;   // where the launcher looks for it first, next to the programs
     bool playable;        // the collection has its engine
     LauncherText year;
     LauncherText text;
 };
 
 const Version kVersions[] = {
-    {VersionId::Dos, GameId::Pop1, "MS-DOS", "dos", true, LauncherText::HeroDosYear, LauncherText::HeroDosText},
-    {VersionId::Snes, GameId::Pop1, "Super Nintendo", "snes", false, LauncherText::HeroSnesYear,
-     LauncherText::HeroSnesText},
-    {VersionId::FmTowns, GameId::Pop1, "FM Towns", "fmtowns", false, LauncherText::HeroFmtYear,
-     LauncherText::HeroFmtText},
-    {VersionId::Pop2Dos, GameId::Pop2, "MS-DOS", "dos", false, LauncherText::HeroPop2Year, LauncherText::HeroPop2Text},
+    {VersionId::Dos, GameId::Pop1, "MS-DOS", "dos", "Game/Prince of Persia/MS-DOS", true, LauncherText::HeroDosYear,
+     LauncherText::HeroDosText},
+    {VersionId::Snes, GameId::Pop1, "Super Nintendo", "snes", "Game/Prince of Persia/Super Nintendo", false,
+     LauncherText::HeroSnesYear, LauncherText::HeroSnesText},
+    {VersionId::FmTowns, GameId::Pop1, "FM Towns", "fmtowns", "Game/Prince of Persia/FM Towns", false,
+     LauncherText::HeroFmtYear, LauncherText::HeroFmtText},
+    {VersionId::Pop2Dos, GameId::Pop2, "MS-DOS", "dos", "Game/Prince of Persia 2/MS-DOS", false,
+     LauncherText::HeroPop2Year, LauncherText::HeroPop2Text},
 };
 
 // What a panel over the screen shows
@@ -195,6 +198,35 @@ std::string settingsPath()
     return folder.empty() ? std::string() : folder + kSettingsFile;
 }
 
+// A folder inside the programs' own (the package's Game folder) is kept
+// relative to it, so that the package can be carried anywhere
+std::string savedFolder(const std::string& folder)
+{
+    const std::string base = programFolder();
+    if (!base.empty() && folder.size() > base.size() && folder.compare(0, base.size(), base) == 0)
+        return folder.substr(base.size());
+    return folder;
+}
+
+std::string loadedFolder(const std::string& folder)
+{
+    if (folder.empty() || std::filesystem::u8path(folder).is_absolute())
+        return folder;
+    return std::filesystem::u8path(programFolder() + folder).make_preferred().u8string();
+}
+
+// With no folder chosen yet (the first start), the game in its folder next
+// to the programs (Game/Prince of Persia/MS-DOS), if it is there
+void findGameFolder(Launcher& l)
+{
+    if (!l.dosFolder.empty())
+        return;
+    const std::string folder =
+        std::filesystem::u8path(programFolder() + versionOf(VersionId::Dos).folder).make_preferred().u8string();
+    if (checkDosFolder(folder).edition != Edition::None)
+        l.dosFolder = folder;
+}
+
 void loadSettings(Launcher& l)
 {
     l.language = systemLanguage();
@@ -218,7 +250,7 @@ void loadSettings(Launcher& l)
                 if (v.game == l.game && value == v.key)
                     l.version = v.id;
         } else if (key == "pop1.dos.folder")
-            l.dosFolder = value;
+            l.dosFolder = loadedFolder(value);
         else if (key == "pop1.language")
             l.pop1Language = value;
     }
@@ -232,7 +264,7 @@ void saveSettings(const Launcher& l)
     out << "language=" << languageCode(l.language) << "\n"
         << "game=" << (l.game == GameId::Pop2 ? "pop2" : "pop1") << "\n"
         << "version=" << versionOf(l.version).key << "\n"
-        << "pop1.dos.folder=" << l.dosFolder << "\n"
+        << "pop1.dos.folder=" << savedFolder(l.dosFolder) << "\n"
         << "pop1.language=" << l.pop1Language << "\n";
 }
 
@@ -925,9 +957,12 @@ int main(int argc, char* argv[])
         return 1;
     Launcher l;
     std::string testShot, testPanel;
+#if POP1_DEV_TOOLS
+    // The tests' captures, for development only
     for (int k = 1; k + 1 < argc; ++k)
         if (std::strcmp(argv[k], "--test-shot") == 0)
             testShot = argv[k + 1];
+#endif
     const bool testing = !testShot.empty();
     loadSettings(l);
     // The game's translations; a language no longer there is English again
@@ -956,6 +991,7 @@ int main(int argc, char* argv[])
         } else if (testing && option == "--test-panel")
             testPanel = value;
     }
+    findGameFolder(l);
     if (testPanel == "about")
         l.panel = Panel::About;
     else if (testPanel == "updates")

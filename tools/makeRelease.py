@@ -1,0 +1,119 @@
+"""Builds the portable package for players into release/, made to unpack and
+play (for now only for Windows):
+  Windows x64: PrinceOfPersiaCollectionClassicReborn-<version>-windows-x64.zip
+
+It configures its own build folder (build/release, or $BUILD_DIR) without the
+development tools (POP1_DEV_TOOLS=OFF) and with the version (which the
+launcher uses to look for updates), builds Release and puts together:
+  Launcher.exe and PrinceOfPersia.exe (the C++ runtime inside them, /MT:
+  nothing else to install)
+  Languages/, the translations
+  README.md, LICENSE and the licences of the libraries and the fonts
+  (licenses/)
+  Game/Prince of Persia/MS-DOS/, where the game's files may be copied
+  (optional: else the launcher asks for the folder)
+No file of the games goes into it: each player uses their own copy.
+
+Usage:
+  python tools/makeRelease.py <version> [--cmake <cmake.exe>]
+"""
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+VS2026_CMAKE = r'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+NAME = 'PrinceOfPersiaCollectionClassicReborn'
+
+LICENSES = [
+    ('ThirdParty/SDL/LICENSE.txt', 'SDL3.txt'),
+    ('ThirdParty/imgui/LICENSE.txt', 'Dear-ImGui.txt'),
+    ('ThirdParty/NukedOPL3/LICENSE', 'Nuked-OPL3-LGPL-2.1.txt'),
+    ('src/launcher/assets/fonts/Inter-OFL.txt', 'Inter-OFL.txt'),
+    ('src/launcher/assets/fonts/Cinzel-OFL.txt', 'Cinzel-OFL.txt'),
+]
+
+
+GAME_FOLDER = os.path.join('Game', 'Prince of Persia', 'MS-DOS')
+GAME_FOLDER_NOTE = '''Optional: copy here the files of your Prince of Persia for DOS (1.3, in
+English: PRINCE.EXE, LEVELS.DAT, the other .DAT files...), and the launcher
+finds the game by itself the first time it starts, wherever the package is
+carried.
+
+Without it, choose the game's folder in the launcher with Browse...
+'''
+
+
+def visual_studio(cmake):
+    """The newest Visual Studio here (vswhere): its own CMake (it knows it) and
+    its generator; the CMake given and Visual Studio 2026 when none is found"""
+    vswhere = os.path.join(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                           'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+    if os.path.isfile(vswhere):
+        def ask(prop):
+            return subprocess.run([vswhere, '-latest', '-products', '*', '-requires',
+                                   'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', prop],
+                                  capture_output=True, text=True).stdout.strip()
+        found, version = ask('installationPath'), ask('installationVersion')
+        if found and version:
+            own = os.path.join(found, 'Common7', 'IDE', 'CommonExtensions', 'Microsoft', 'CMake', 'CMake', 'bin',
+                               'cmake.exe')
+            major = version.split('.')[0]
+            year = {'18': '2026', '17': '2022', '16': '2019'}.get(major, '2026')
+            return (own if os.path.isfile(own) else cmake), 'Visual Studio %s %s' % (major, year)
+    return cmake, 'Visual Studio 18 2026'
+
+
+def run(*args):
+    print('>', ' '.join(args))
+    subprocess.run(args, check=True)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
+        print(__doc__)
+        return 1
+    if not sys.platform.startswith('win'):
+        print('For now the package is made only for Windows (run it on Windows).')
+        return 1
+    version = sys.argv[1]
+    cmake = sys.argv[sys.argv.index('--cmake') + 1] if '--cmake' in sys.argv else (
+        VS2026_CMAKE if os.path.exists(VS2026_CMAKE) else 'cmake')
+    build = os.path.expanduser(os.environ.get('BUILD_DIR') or os.path.join(ROOT, 'build', 'release'))
+    cmake, generator = visual_studio(cmake)
+    run(cmake, '-G', generator, '-A', 'x64', '-S', ROOT, '-B', build,
+        '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=')
+    run(cmake, '--build', build, '--config', 'Release', '--target', 'Launcher')
+
+    name = '%s-%s-windows-x64' % (NAME, version)
+    staging = os.path.join(build, 'package', name)
+    shutil.rmtree(staging, ignore_errors=True)
+    os.makedirs(os.path.join(staging, 'licenses'))
+    os.makedirs(os.path.join(staging, GAME_FOLDER))
+    with open(os.path.join(staging, GAME_FOLDER, 'Put the game here (optional).txt'), 'w', newline='\r\n') as f:
+        f.write(GAME_FOLDER_NOTE)
+    binaries = os.path.join(build, 'src', 'Release')
+    for file in ('Launcher.exe', 'PrinceOfPersia.exe'):
+        shutil.copy2(os.path.join(binaries, file), staging)
+    shutil.copytree(os.path.join(ROOT, 'languages'), os.path.join(staging, 'Languages'))
+    shutil.copy2(os.path.join(ROOT, 'README.md'), staging)
+    shutil.copy2(os.path.join(ROOT, 'LICENSE'), staging)
+    for source, target in LICENSES:
+        shutil.copy2(os.path.join(ROOT, source), os.path.join(staging, 'licenses', target))
+
+    out = os.path.join(ROOT, 'release')
+    os.makedirs(out, exist_ok=True)
+    package = os.path.join(out, name + '.zip')
+    with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for folder, _, files in os.walk(staging):
+            for file in files:
+                path = os.path.join(folder, file)
+                z.write(path, os.path.relpath(path, staging))
+    print(package, os.path.getsize(package) // 1024, 'KB')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

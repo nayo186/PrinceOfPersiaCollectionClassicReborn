@@ -1,5 +1,6 @@
 # Build output and temporary files
 /build/
+/release/
 /out/
 .vs/
 *.user

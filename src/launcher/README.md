@@ -13,7 +13,7 @@ column, the newest version of the collection when there is one.
 
 | File | What it does |
 |---|---|
-| `main.cpp` | The window and the screen; `UserData/launcher.ini` (the launcher's language, the chosen game and version, each version's folder, each game's language); starts the game. Tests: `--test-shot <name>` (hidden window) with `--test-language`, `--test-game`, `--test-version`, `--test-game-language`, `--test-panel`. The game's languages: English and the files `Languages/pop1dos-<code>.txt`. |
+| `main.cpp` | The window and the screen; `UserData/launcher.ini` (the launcher's language, the chosen game and version, each version's folder, kept relative when it is inside the programs' own, each game's language); with no folder chosen it looks for the game in `Game/<game>/<version>` next to the programs (`Game/Prince of Persia/MS-DOS`); starts the game. Tests (development builds only, `POP1_DEV_TOOLS`): `--test-shot <name>` (hidden window) with `--test-language`, `--test-game`, `--test-version`, `--test-game-language`, `--test-panel`. The game's languages: English and the files `Languages/pop1dos-<code>.txt`. |
 | `knownFiles.h/.cpp` | The files of each version by size and CRC-32: which version a folder holds (DOS 1.0 or 1.3) and which files are missing or different. |
 | `launcherText.h/.cpp` | The launcher's texts in English, Spanish, French, Portuguese and Russian (the Cyrillic of the Cinzel titles taken from Inter). |
 | `updater.h/.cpp` | Looks for a newer release on GitHub and installs it (curl and tar of Windows); development builds (`POP_VERSION` "dev") never look. |

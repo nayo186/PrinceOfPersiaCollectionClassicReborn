@@ -1,0 +1,58 @@
+# Builds the players' package when a release is published and attaches it to
+# the release: the same steps as tools/makeRelease.py on a PC (Release build
+# without the development tools, the translations and the licences in the
+# package). For now only for Windows.
+#
+# To publish a version: create a release on GitHub with a tag like v0.1.0;
+# PrinceOfPersiaCollectionClassicReborn-0.1.0-windows-x64.zip appears in it
+# when the build ends. It can also be run by hand: with an existing tag it
+# builds that tag and attaches the package to its release; without one it
+# builds the branch chosen and only keeps the package as the run's artifact
+# (a test), as a push to the release-test branch does.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (e.g. v0.1.0); empty: a test of the branch, nothing attached"
+        required: false
+        default: ""
+  push:
+    branches: [release-test]
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - name: Build and pack
+        shell: bash
+        run: |
+          version="${TAG#v}"
+          python tools/makeRelease.py "${version:-0.0.0-test}"
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/*-windows-x64.zip
+
+      - name: Attach the package to the release
+        if: env.TAG != ''
+        shell: bash
+        run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-windows-x64.zip" --clobber

@@ -27,6 +27,13 @@ add_custom_target(CopyLanguages
     COMMENT "Copying the translations")
 add_dependencies(PrinceOfPersia CopyLanguages)
 
+# Tools for development: the tests (--test-...) of the game and the
+# launcher, and starting the game at any level, room or place (--level,
+# --room, --start). Off for the players' builds (the releases):
+#   cmake ... -DPOP1_DEV_TOOLS=OFF
+# The original's own cheat word ("improved") is in both.
+option(POP1_DEV_TOOLS "Tests and start options for development" ON)
+
 # Folder of the game's files, given to the program when it is started from
 # Visual Studio (F5): cmake -DPOP1_GAME_FOLDER=D:/path/to/the/game ...
 set(POP1_GAME_FOLDER "" CACHE PATH "Game folder used when debugging from Visual Studio")
@@ -75,4 +82,12 @@ set_target_properties(Launcher PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "$<TARGE
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Launcher)
 if(POP1_GAME_FOLDER)
     set_target_properties(Launcher PROPERTIES VS_DEBUGGER_COMMAND_ARGUMENTS "--game-folder \"${POP1_GAME_FOLDER}\"")
+endif()
+
+if(POP1_DEV_TOOLS)
+    target_compile_definitions(PrinceOfPersia PRIVATE POP1_DEV_TOOLS=1)
+    target_compile_definitions(Launcher PRIVATE POP1_DEV_TOOLS=1)
+else()
+    target_compile_definitions(PrinceOfPersia PRIVATE POP1_DEV_TOOLS=0)
+    target_compile_definitions(Launcher PRIVATE POP1_DEV_TOOLS=0)
 endif()

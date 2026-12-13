@@ -86,6 +86,23 @@ look at the neighbouring rooms, Shift+L on any level); `improved 5` starts
 at level 5. `--level <0-15>` starts at a given level. What happens while
 playing is written to `UserData\play.log`.
 
+**Developers' and players' builds.** A normal build has the development
+tools: the tests below and `--level`, `--room` and `--start` to begin
+anywhere. The players' build leaves them out (the original's `improved`
+stays):
+
+```
+cmake -S . -B build\player -DPOP1_DEV_TOOLS=OFF
+```
+
+`python tools/makeRelease.py <version>` makes the players' package,
+`release\PrinceOfPersiaCollectionClassicReborn-<version>-windows-x64.zip`
+(the programs, the translations, the licences; no file of the games). Its
+`Game\Prince of Persia\MS-DOS` folder may hold the game: the launcher finds
+it there by itself the first time. When a
+release is published on GitHub, the same package is built and attached to it
+(`.github/workflows/release.yml`). For now only for Windows.
+
 For tests, `--test-shot <name>` plays with the window hidden and saves the
 screen to `UserData\shots\<name>.bmp`: first the keys of `--test-keys`,
 then the steps of `--test-steps` (e.g. `"300 60R 20RU"`: wait 300 ticks,

@@ -112,6 +112,8 @@ Options readOptions(int argc, char* argv[])
             options.language = argv[++i];
         else if (std::strcmp(argv[i], "--title-picture") == 0)
             options.titlePicture = true;
+#if POP1_DEV_TOOLS
+        // For development only: tests and starting at any place
         else if (std::strcmp(argv[i], "--test-shot") == 0 && hasValue)
             options.testShot = argv[++i];
         else if (std::strcmp(argv[i], "--test-keys") == 0 && hasValue)
@@ -142,6 +144,7 @@ Options readOptions(int argc, char* argv[])
             const char* comma = std::strchr(text, ',');
             options.startTile = comma ? std::atoi(comma + 1) : 0;
         }
+#endif
         // The original's words, as its start-up (1000:0000) reads them:
         // "improved", and with it a level number from 0 to 14
         else if (SDL_strcasecmp(argv[i], "improved") == 0)
