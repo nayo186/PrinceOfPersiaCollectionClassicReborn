@@ -1,0 +1,50 @@
+# Prince of Persia (DOS): French translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# The pages of the story, the credits and the title's signs are written with
+# our own letters in the style of the original pictures. The first letter of
+# story1, story2 and victory is the big one of the page: the original's if it
+# is that one (I, m, t), else our capital made bigger.
+name = Français
+
+# The bottom of the screen
+level = NIVEAU %d
+minutesLeft = IL RESTE %d MINUTES
+secondsLeft = IL RESTE %d SECONDES
+oneSecondLeft = IL RESTE 1 SECONDE
+timeExpired = LE TEMPS EST ÉCOULÉ !
+pressButton = Appuyez pour continuer
+gamePaused = JEU EN PAUSE
+soundOn = SON ACTIVÉ
+soundOff = SON COUPÉ
+joystickNotFound = PAS DE JOYSTICK
+keyboardMode = MODE CLAVIER
+gameSaved = PARTIE SAUVEGARDÉE
+unableToSave = SAUVEGARDE IMPOSSIBLE
+
+# The menu of the game (Esc)
+menu.options = OPTIONS
+menu.continue = CONTINUER
+menu.video = VIDÉO
+menu.sound = SON
+menu.quit = QUITTER LE JEU
+menu.screen = ÉCRAN
+menu.fullScreen = PLEIN ÉCRAN
+menu.window = FENÊTRE
+menu.graphics = GRAPHISMES
+menu.crtFilter = FILTRE CRT
+menu.on = OUI
+menu.off = NON
+menu.device = CARTE
+menu.musicVolume = VOLUME MUSIQUE
+menu.effectsVolume = VOLUME EFFETS
+menu.back = RETOUR
+
+# The title's signs
+presents = présente
+gameBy = un jeu de
+
+# The story
+story1 = En l'absence du sultan, le grand vizir Jaffar gouverne d'une main de fer. Seule la belle fille du Sultan le sépare encore du trône...
+story2 = mourir dans l'heure... ou épouser Jaffar. La Princesse ne compte que sur le brave jeune homme qu'elle aime. Mais il est déjà dans les cachots de Jaffar...
+victory = Le règne du tyran Jaffar est fini. Il est mort, et son pouvoir est brisé. Dans tout le pays, le peuple de Perse acclame sa Princesse... et le jeune homme courageux qui l'a sauvée. Il n'est plus un étranger, et dès ce jour on l'appellera... PRINCE DE PERSE.
+credits = Programmation / Lance Groody|Graphismes / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Conception sonore / Tom Rettig|/ Michael Barrett|Musique / Francis Mechner|Production / Brian Eheler|Réalisation / Jordan Mechner

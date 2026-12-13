@@ -1,0 +1,33 @@
+#pragma once
+
+// A standard MIDI file (format 0 or 1) read into the messages to send, each
+// at its time in milliseconds from the start, with the tempo changes applied.
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace util {
+
+struct MidiMessage {
+    double timeMs = 0;
+    // A channel message: status byte and its data (1 or 2 bytes, the second
+    // 0 when there is only one)
+    uint8_t status = 0;
+    uint8_t data1 = 0;
+    uint8_t data2 = 0;
+    // System exclusive (status 0xF0 or 0xF7): its bytes after the length
+    std::vector<uint8_t> sysex;
+};
+
+struct MidiSong {
+    std::vector<MidiMessage> messages;  // in time order
+    double lengthMs = 0;                // to the last event (end of track included)
+};
+
+// Reads a MIDI file from memory. Returns false if it is not one; `error` says
+// why. Meta events other than the tempo are skipped.
+bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error);
+
+} // namespace util

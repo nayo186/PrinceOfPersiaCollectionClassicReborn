@@ -1,0 +1,50 @@
+# Prince of Persia (DOS): Spanish translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# The pages of the story, the credits and the title's signs are written with
+# our own letters in the style of the original pictures. The first letter of
+# story1, story2 and victory is the big one of the page: the original's if it
+# is that one (I, m, t), else our capital made bigger.
+name = Español
+
+# The bottom of the screen
+level = NIVEL %d
+minutesLeft = QUEDAN %d MINUTOS
+secondsLeft = QUEDAN %d SEGUNDOS
+oneSecondLeft = QUEDA 1 SEGUNDO
+timeExpired = ¡SE ACABÓ EL TIEMPO!
+pressButton = Pulsa un botón para seguir
+gamePaused = JUEGO EN PAUSA
+soundOn = SONIDO ACTIVADO
+soundOff = SONIDO DESACTIVADO
+joystickNotFound = NO HAY JOYSTICK
+keyboardMode = MODO TECLADO
+gameSaved = PARTIDA GUARDADA
+unableToSave = NO SE PUDO GUARDAR
+
+# The menu of the game (Esc)
+menu.options = OPCIONES
+menu.continue = CONTINUAR
+menu.video = VIDEO
+menu.sound = SONIDO
+menu.quit = SALIR DEL JUEGO
+menu.screen = PANTALLA
+menu.fullScreen = COMPLETA
+menu.window = VENTANA
+menu.graphics = GRÁFICOS
+menu.crtFilter = FILTRO CRT
+menu.on = SÍ
+menu.off = NO
+menu.device = TARJETA
+menu.musicVolume = VOLUMEN MÚSICA
+menu.effectsVolume = VOLUMEN EFECTOS
+menu.back = VOLVER
+
+# The title's signs
+presents = presenta
+gameBy = creado por
+
+# The story
+story1 = En ausencia del sultán, gobierna el gran visir Jaffar, con el puño de hierro de la tiranía. Solo un obstáculo lo separa del trono: la bella heredera del Sultán...
+story2 = morir en una hora... o casarse con Jaffar. La Princesa solo confía en el valiente muchacho al cual ama. Pero él ya está preso en las mazmorras de Jaffar...
+victory = Terminó el reinado del tirano Jaffar. Ha muerto, y su poder se ha hecho añicos. En todo el país, el pueblo de Persia aclama a su Princesa... y al valiente muchacho, su salvador. Nunca más será un forastero, y desde hoy se le conocerá como... PRÍNCIPE DE PERSIA.
+credits = Programado por / Lance Groody|Gráficos de / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Diseño de sonido de / Tom Rettig|/ Michael Barrett|Música compuesta por / Francis Mechner|Producido por / Brian Eheler|Dirigido por / Jordan Mechner

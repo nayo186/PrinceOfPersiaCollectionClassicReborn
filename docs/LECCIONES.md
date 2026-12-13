@@ -1,0 +1,382 @@
+# Lecciones
+
+Técnicas que funcionaron (o no) y que sirven para otros juegos.
+
+## Ghidra con ejecutables de DOS de 16 bits
+
+- **Funciona: importar el `.EXE` sin abrir Ghidra.** `analyzeHeadless` lo
+  reconoce solo ("Old-style DOS Executable (MZ)", `x86:LE:16:Real Mode`); no
+  hace falta elegir el procesador a mano.
+- **Lo primero, ver si está comprimido**: si se leen sus textos (mensajes,
+  nombres de archivos), no lo está. Los comprimidos (PKLITE, LZEXE) apenas
+  muestran texto.
+- **Hallar el segmento de datos (DGROUP)** en el arranque: en Microsoft C es
+  el valor que se pone en `DI` y luego pasa a `SS` y `DS`.
+- **No funciona: buscar el código por sus textos como en 32 bits.** Ghidra no
+  une los textos con el código que los usa, porque el código solo lleva el
+  desplazamiento dentro de DS. **Funciona**: calcular ese desplazamiento
+  (posición lineal − DGROUP × 16) y buscar las instrucciones que lo llevan
+  como número (`DecompileByDsString.java`).
+- En las direcciones de Ghidra (`segmento:desplazamiento`), el número que da
+  `Address.getOffset()` es la posición lineal (segmento × 16 + desplazamiento).
+- **Cuidado con las llamadas entre segmentos**: Ghidra puede poner el destino
+  en otro segmento. Antes de seguir una flecha, comprobar que la función de
+  destino tiene sentido.
+
+## SDL3
+
+- `SDL_MAIN_USE_CALLBACKS` se activa con solo definirlo, aunque valga 0.
+
+## Git
+
+- **Al copiar una librería con su propio `.gitignore`** (SDL), puede esconder
+  archivos que la compilación necesita: el de SDL esconde
+  `cmake/sdltargets.cmake` (`*Targets.cmake`; en Windows sin distinguir
+  mayúsculas). Comprobarlo con `git ls-files --others --ignored --exclude-standard`
+  y añadirlos con `git add -f`.
+
+## Ghidra con ejecutables de DOS de 16 bits (2)
+
+- **No funciona: fiarse de las llamadas cercanas.** Ghidra 12 calcula mal el
+  destino de `CALL rel16` en algunos segmentos (Microsoft C usa
+  `PUSH CS` + `CALL` cercano para llamar a funciones lejanas del mismo
+  segmento). Señal de alarma: la función llamada no tiene nada que ver con lo
+  que se espera. **Funciona**: un script que recalcula cada destino (mismo
+  segmento, desplazamiento + 3 + salto, dentro de 64 KB) y pone una
+  referencia `CALL_OVERRIDE_UNCONDITIONAL`, que el descompilador respeta
+  (`FixNearCalls.java`). Pasarlo justo después de importar.
+- **Las coordenadas, por el tamaño de las imágenes**: si una imagen de 272 de
+  ancho se dibuja con un parámetro de 24, ese es la x (queda centrada en 320).
+
+## Pruebas del motor
+
+- **Captura sin molestar**: con `--test-shot` el programa abre la ventana
+  oculta, dibuja, guarda el cuadro en `UserData/shots` y termina. Se puede
+  comprobar todo el dibujo del juego sin quitar el foco a nadie.
+- **Ampliar sin filas desiguales**: ampliar 320×200 a una pantalla 4:3 no da
+  un número entero de veces. Primero se amplía por un entero con bordes duros
+  y después, suave, hasta el tamaño final: los píxeles quedan iguales y
+  nítidos.
+
+## Leer el original sin copiarlo
+
+- **Funciona: leer las tablas del ejecutable al arrancar.** El dibujo de
+  *Prince of Persia* depende de muchas tablas pequeñas del segmento de datos
+  (qué imagen lleva cada baldosa, sus posiciones…). En vez de copiarlas al
+  código, el motor abre el `PRINCE.EXE` del jugador, comprueba su tamaño y
+  las lee por su dirección `DS:xxxx`. El código queda limpio de datos del
+  juego y las direcciones sirven a la vez de documentación.
+- **Los dibujadores, en la tabla del controlador gráfico.** Los números de
+  «modo de dibujo» no dicen nada solos: el juego copia una tabla de
+  funciones del controlador VGA a su segmento de datos; leyendo esa tabla se
+  sabe qué función hace cada modo.
+- **Recursos vacíos a propósito**: un recurso de 2 bytes no es un error, es
+  «sin imagen»; el original deja el puntero nulo y no dibuja nada.
+
+## Ghidra con ejecutables de DOS de 16 bits (3)
+
+- **No funciona: llamar a un script `ListFunctions.java`**: Ghidra ya trae
+  uno con ese nombre y se queja de «Invalid choice». Nombres propios
+  (`FunctionTable.java`).
+- **Desensamblar donde Ghidra no ha llegado**: `Disassemble.java` lanza el
+  desensamblado si en esa dirección no hay instrucciones.
+- **Buscar por números**: `DecompileByScalar.java` descompila las funciones
+  que usan una constante (p. ej. una dirección `DS:` como `0x28f2`). Sirve
+  cuando los textos no ayudan, o cuando el `.bat` de Ghidra rompe argumentos
+  con `%`.
+- **Llamadas por puntero**: si el descompilador no da los argumentos de una
+  llamada indirecta, el desensamblado sí (los `PUSH` antes del `CALL`, en
+  orden Pascal: el primero empujado es el primer argumento).
+
+## Comparar con el original sin abrirlo
+
+- **Funciona: un fotograma de un vídeo del juego.** Con `ffmpeg` se saca el
+  fotograma a tamaño completo (1920×1080: la imagen del juego ocupa
+  1728×1080, es decir 320×200 ampliado 5,4 veces, empezando en x=96), se
+  toma el centro de cada píxel ampliado y se compara con la captura del
+  motor; lo distinto se pinta de rojo. Hay que descartar lo que no es del
+  juego (en vídeos de YouTube: el título y los botones encima de la imagen)
+  y lo que se mueve (personaje, llamas).
+
+## Leer un `switch` que Ghidra parte en trozos
+
+- **No funciona: el descompilado** cuando Ghidra corta una función grande en
+  pedazos sin principio (cada uno sale como una función suelta que lee
+  variables de la pila de otra).
+- **Funciona: desensamblar todo el tramo con capstone** (`pip install
+  capstone`, modo x86 de 16 bits, sobre los bytes del `.EXE` desde el
+  principio del código) y buscar las comparaciones (`cmp ax, 0x68`…): cada
+  una es un caso del `switch` y el salto lleva a lo que hace.
+
+## Tiempos del original
+
+- **Funciona: el reloj del PC en el código y el vídeo para comprobar.** Lo
+  que programa el temporizador (`out 0x43` / `out 0x40`) da los ticks por
+  segundo (60 en *Prince of Persia*); con eso los números de las esperas son
+  tiempos exactos. Un vídeo a 60 imágenes por segundo permite ver en qué
+  imagen cambia cada cosa y comprobarlo.
+- **Lo que depende de la velocidad del PC** (bucles que no esperan al reloj)
+  se mide en el vídeo y se apunta como medido.
+- **Cuidado con la versión del vídeo**: textos de los créditos distintos
+  delatan otra versión del juego.
+
+## Dibujar los personajes como el original sin su pantalla persistente
+
+- **El original** no repinta la pantalla: cada cuadro marca las casillas
+  tocadas por el personaje y repinta solo esas (fondo, personaje, lo de
+  delante), sobre lo que ya había.
+- **Funciona: guardar aparte la habitación dibujada una vez** y, en cada
+  cuadro, copiarla y pasar por encima las mismas marcas y listas del
+  original (fondo, medio, delante, objetos en su casilla). El resultado es
+  el mismo que el del original (las columnas y paredes tapan al personaje en
+  los mismos sitios) sin depender de lo que quedó en pantalla.
+- Hay que volver a dibujar la habitación guardada cuando cambia una casilla
+  (al recoger un objeto, cuando cae una baldosa).
+
+## Probar el movimiento sin jugar
+
+- **Funciona: pasos de teclas mantenidas** (`--test-steps "300 60R 20RU"`)
+  con la ventana oculta, un registro de una línea por cuadro con lo que
+  cambia (habitación, x, y, cuadro de animación, acción, sonidos) y
+  capturas cada n ticks pegadas en una hoja. El registro dice si la lógica
+  va bien; la hoja, si el dibujo está bien.
+- **Cuidado: el original ignora las teclas en algunos momentos** (mientras
+  se levanta, por ejemplo, `control` borra las flechas). Una prueba que
+  pulsa demasiado pronto parece un fallo y no lo es: mirar antes en el
+  código cuándo se leen.
+
+## Repintar todo en cada cuadro (2026-12-12)
+
+El original no repinta la pantalla: marca qué casillas cambian y solo pinta
+esas (rejas, antorchas, la barra de abajo cuando cambia la vida o el texto).
+Copiar eso obliga a tener una pantalla que se conserva entre cuadros, y
+cualquier marca olvidada deja restos. Funcionó mejor pintar en cada cuadro
+la habitación entera con el estado actual (rejas, antorchas...) y usar las
+marcas del original solo para el orden de dibujo con los personajes. La
+barra de abajo, igual: se pinta cada cuadro con el mismo estado (vida,
+texto) que el original pinta cuando cambia.
+
+## Sonido que no depende de oírse (2026-12-12)
+
+El juego espera a que acabe una música (el príncipe agachado al principio
+del nivel 1, la introducción, la muerte). Si «¿suena aún?» se pregunta a la
+tarjeta de sonido, el juego cambia cuando el sonido está apagado (en las
+pruebas) o con otra salida. Funcionó contar la duración en ticks del juego
+(60 por segundo) desde lo que dura el sonido: muestras ÷ frecuencia, o el
+último evento del MIDI. Para MIDI el original espera algo más que la
+canción: midiendo dos músicas en un vídeo sobraban 55 y 52 ticks, así que
+se añade una cola fija de 53. Las pruebas van sin abrir la salida de sonido
+y el juego avanza igual.
+
+## Datos escondidos en el código (2026-12-12)
+
+La fuente de los textos no está en ningún `.DAT`: está dentro de
+`PRINCE.EXE`, fuera del segmento de datos. Se encontró siguiendo un puntero
+lejano (`DS:3152` → `1aec:0000`); el segmento de un puntero guardado en el
+archivo cuenta desde el principio de la imagen del programa (antes de
+recolocarlo), así que la posición en el archivo es 0x940 + segmento × 16 +
+desplazamiento. Así se lee del ejecutable del jugador, sin copiarla.
+
+## La música FM: traducir el controlador, no imitar el sonido (2026-12-12)
+
+La música por el sintetizador MIDI del sistema sonaba "rara" comparada con
+un vídeo del original: el juego se oía con una Sound Blaster, cuyo chip FM
+(OPL2) toca los MIDI con instrumentos propios del juego. Lo que funcionó:
+leer el controlador AdLib que lleva el propio ejecutable (cada función, sus
+tablas de frecuencias y operadores) y traducirlo tal cual, alimentando un
+emulador exacto del chip (Nuked OPL3). Los instrumentos y las tablas se
+leen de los archivos del jugador. El emulador se mezcla en nuestra salida de
+sonido, así que suena igual en todos los sistemas, sin depender del MIDI de
+cada uno.
+
+Para comprobarlo sin oírlo: una orden que escribe la canción a un WAV
+(`--test-music n`), y comparar con el audio del vídeo nota por nota (qué
+nota domina cada segundo). Coincidieron casi siempre; las diferencias
+sueltas vienen de que el vídeo y nuestro reloj no avanzan exactamente igual.
+
+## Traducir la inteligencia de los enemigos tal cual (2026-12-12)
+
+Los guardias deciden con números al azar y tablas por habilidad. En vez de
+imitar "cómo pelean", se tradujo cada función del ejecutable con sus tablas
+(leídas del ejecutable del jugador) y su mismo generador de azar. Para
+comprobarlo sin jugar: el registro de juego escribe también el guardia (sitio,
+cuadro, vida) en cada cuadro, y unas pulsaciones de prueba (avanzar y golpear
+a ritmos distintos) dan peleas que se pueden leer. Una distancia mal elegida
+en la prueba parece un fallo ("el príncipe no acierta") y es el juego
+haciendo lo correcto: mirar las posiciones antes de cambiar código.
+
+En el descompilado apareció una variable leída sin darle valor (una
+distancia en el control de la sombra): mirar el desensamblado confirmó que
+el original lee basura de la pila; se puso un valor fijo que da el mismo
+efecto.
+
+## Escenas como listas de pasos (2026-12-13)
+
+- **Qué funcionó**: las escenas del original son funciones que llaman a
+  «haz N cuadros», «pon esta secuencia», «suena esto». Se tradujeron a listas
+  de pasos (`CutsceneOp`) que se ejecutan de uno en uno en cada tick. Así el
+  bucle principal sigue mandando (ventana, sonido, teclas) y la escena se puede
+  cortar con una tecla en cualquier punto.
+- **Funciones que solo salen en tablas**: Ghidra no crea funciones a las que
+  solo apunta una tabla de punteros (`DS:10b2`). `tools/ghidra/DecompileAt.java`
+  crea la función en cada dirección dada y la descompila.
+
+## Inicializar lo que el original borra al empezar (2026-12-13)
+
+- **Qué pasó**: la demostración fallaba y el juego normal no, porque el
+  jugador nunca corre en el primer cuadro libre de un nivel. El original borra
+  los datos de colisión al empezar cada nivel; sin eso, un cuadro compara con
+  basura.
+- **Lección**: al traducir el arranque de un nivel, copiar también las
+  funciones de limpieza (rellenar con −1, poner a 0) aunque parezcan no hacer
+  nada; los casos raros (demostración, reinicio) dependen de ellas.
+
+## Pausar todo de verdad, también la música MIDI (2026-12-13)
+
+- Qué funcionó: el audio por SDL se pausa con `SDL_PauseAudioStreamDevice`
+  (la música emulada se genera en su callback, así que su tiempo también se
+  para). La MIDI la manda un hilo propio: al pausar apaga las notas
+  (controladores 120 y 123), apunta cuáles sonaban y corre su reloj lo que
+  duró la pausa; al seguir las vuelve a tocar. Así la canción sigue justo
+  donde estaba.
+- El volumen de la MIDI, escalando el controlador 7 de cada canal (el de la
+  canción × el del jugador), no con `midiOutSetVolume`, que en Windows puede
+  tocar el volumen de todo el sistema.
+- Cambiar de aparato a media canción: cada reproductor sabe empezar desde un
+  punto (manda lo que la canción fijó antes, como instrumentos y
+  controladores, pero no sus notas) y el juego cuenta cuánto lleva sonando.
+
+## Leer hasta el último byte del formato (2026-12-13)
+
+- Qué pasó: el sonido de la puerta (altavoz, se repite) se callaba al primer
+  paso. Las notas son de 3 bytes, pero la marca de final del recurso son 2:
+  el lector pedía 3 y lo daba por terminado sin repetir.
+- Lección: comprobar los límites con los datos reales (dónde acaba cada
+  recurso), no solo con el tamaño de una entrada normal.
+
+## Emular chips de sonido antiguos sin silbidos (2026-12-13)
+
+- Qué funcionó: traducir el controlador de música del propio juego (que
+  convierte MIDI en escrituras a puertos) y emular solo el chip, escrito a
+  partir de lo que hace cada registro (sin código de otros emuladores, sin
+  líos de licencias). Cada chip, con lo que el controlador usa de verdad
+  (aquí ni ruido ni envolventes del chip).
+- Una onda cuadrada muestreada sin más silba (se cuela el aliasing) en las
+  notas agudas. Calcular la media exacta de la onda en cada muestra (su
+  integral entre dos fases) lo quita sin filtros y cuesta casi nada.
+- Varios controladores comparten el secuenciador: una clase base con el
+  tiempo de la canción, las llamadas periódicas (60 por segundo, lo que
+  devuelve la función de empezar) y el reinicio al acabar; cada controlador
+  solo traduce sus funciones.
+- Igualar el volumen de los aparatos midiendo el RMS de una misma canción
+  generada en WAV (`--test-music`), para que cambiar de aparato no dé un
+  salto de volumen.
+
+## Movimiento suave en un juego de dibujos fijos (2026-12-13)
+
+- No se inventan dibujos: el juego sigue a su ritmo y solo se desliza cada
+  dibujo entre donde estaba y donde está, rehaciendo el cuadro en cada
+  refresco del monitor (la habitación, y luego la lista de personas del
+  cuadro con sus posiciones movidas). La lógica no se toca: comparar el
+  registro de juego de una misma prueba en los dos modos (idéntico).
+- Primero comprobar que el cuadro rehecho sin mover nada es igual, píxel a
+  píxel, al del juego (y que la comprobación avisa cuando sí hay cambios).
+- Deslizar la posición **donde se pinta el dibujo** (con el desplazamiento
+  propio de cada imagen), no la posición lógica del personaje: con la
+  lógica, al arrancar a correr o al girarse se deslizaba hacia atrás.
+  Medirlo: el centro de los píxeles del personaje tick a tick en los dos
+  modos.
+- Lo que va pegado a otro (la espada, la sangre) se mueve lo mismo que su
+  dueño; su propia posición salta con cada dibujo y se separaba de la mano.
+- No deslizar cuando el dibujo se refleja (darse la vuelta), al cambiar de
+  habitación ni en pasos más largos que cualquier carrera o caída (subir o
+  bajar un piso): ahí el original salta de sitio.
+- Resultado: se quitó. Con dibujos hechos para 12 cuadros por segundo, el
+  dibujo que se desliza sin cambiar de postura se ve feo (patina). En un
+  juego de dibujos fijos, no merece la pena; sí en uno 3D como *Alone 4*.
+
+## Filtro CRT sin shaders (2026-12-13)
+
+- Con el renderizador de SDL basta: el cuadro agrandado, el mismo cuadro
+  otra vez sumado (`SDL_BLENDMODE_ADD`) a un 25 % para recuperar brillo, y
+  encima una textura de 1 píxel de ancho y tantas filas como la imagen con
+  la sombra de cada fila (negro con más transparencia en el centro de cada
+  línea del juego), estirada a lo ancho.
+- Comprobar el brillo medio de la ventana con y sin filtro (aquí 66,1 y
+  65,9): las líneas oscuras solas apagan la imagen.
+- Para verlo en pruebas hace falta capturar la ventana, no el cuadro del
+  juego: `SDL_RenderReadPixels` justo antes de `SDL_RenderPresent`.
+
+## Otras tarjetas gráficas con las mismas imágenes (2026-12-13)
+
+- Antes de buscar archivos aparte, mirar la cabecera de las paletas: aquí
+  cada grupo de imágenes traía ya sus tablas para CGA y EGA (cuatro por
+  color: columna par/impar y filas alternas, una trama de 2×2). Solo los
+  decorados tienen archivos propios por tarjeta.
+- Convertir al dibujar, no al cargar: así el cambio de tarjeta desde el
+  menú es inmediato (solo se vuelven a cargar los decorados), y cada cuadro
+  guarda en qué modo se dibujó para no mezclar colores bajo el menú.
+- Las paletas fijas de cada tarjeta, como las pone el ejecutable (los
+  registros de la EGA, el modo de la BIOS en CGA), y no como "deberían"
+  ser: el juego cambia el color 13 del EGA a negro para tener un negro que
+  no sea transparente.
+- Buscar todas las comprobaciones del modo en el ejecutable (aquí unas 25
+  funciones): hay diferencias de dibujo escondidas (muros del palacio,
+  sombra, textos) que no salen de las imágenes.
+- Las transiciones también cambian por tarjeta: sin paleta que oscurecer,
+  el juego usa una persiana (filas de 5 en 5). Las que imitan otra tarjeta
+  (Tandy como EGA, Hercules con los dibujos del CGA) salen casi gratis una
+  vez hechas las primeras; mirar en qué se separan (aquí, la sombra y los
+  destellos).
+
+## Launcher de una colección (2026-12-13)
+
+- Para una colección, el orden juego → versión → carpeta deja crecer la lista sin rehacer la pantalla: cada versión con su carpeta y su comprobación.
+- No ofrecer una elección que la carpeta no puede dar: si dos versiones tienen archivos distintos (aquí la 1.0 y la 1.3), el launcher **detecta** cuál hay por el ejecutable (tamaño y CRC) y lo dice, en vez de dejar elegir.
+- La imagen de cada versión puede salir de la copia del jugador sin meter el motor en el launcher: el juego tiene una opción (`--title-picture`) que dibuja su pantalla de título en `UserData` y termina; el launcher la llama y la carga.
+- Con Dear ImGui, botones invisibles uno encima de otro: se queda el ratón el que se dibujó **primero**. Si hay un panel encima, los de debajo no se crean (no solo se desactivan).
+- Probar un launcher sin molestar: ventana oculta (`SDL_WINDOW_HIDDEN`) y `SDL_RenderReadPixels` en el tercer cuadro (ImGui coloca algunas cosas en los primeros).
+- Antes de diseñar, una maqueta con varias opciones que se puedan tocar ahorra rehacer el programa: se puede quedar el orden de una y el estilo de otra.
+
+## Traducir textos que el juego guarda como dibujos (2026-12-13)
+
+- **Qué pasaba**: las páginas de la historia y los letreros del título no
+  son texto sino imágenes; y no se pueden incluir dibujos del juego en el
+  proyecto.
+- **Primer intento**: recortar las letras de la copia del propio jugador
+  al arrancar (solo se guardaba *dónde* estaba cada letra). Funcionaba, pero
+  el texto inglés no tiene todas las letras (faltan E, T, j, q, x, z…): cada
+  traducción tenía que evitarlas, y otro idioma necesitaría otras.
+- **Qué funcionó**: letras propias, dibujadas a mano con las medidas del
+  original (alto de mayúsculas y minúsculas, grosor del trazo, separación),
+  en un archivo de texto (`#` y `.`) fácil de retocar. Para comprobar el
+  estilo se escribe el texto inglés con ellas y se pone al lado de la página
+  original. La letra grande decorada del principio: la del juego si el
+  texto empieza por ella; si no, la mayúscula propia agrandada.
+- **Si se recorta de un dibujo**: no separar las letras por columnas vacías
+  (con serifas se tocan); separarlas por trozos unidos (8 vecinos) y juntar
+  con su letra los trozos que caen dentro de sus columnas (el punto de la i).
+- **El marco manda**: si la página se alarga, se acorta el texto; el marco no
+  deja más renglones.
+- **Tildes en una fuente de 7 filas**: en minúsculas hay sitio arriba; en
+  mayúsculas no, así que la letra pierde una de sus filas repetidas (la O
+  tiene varias iguales) y la tilde cabe dentro del renglón, como hacían las
+  fuentes de 8 puntos de la época. Solo donde no hay sitio (la barra de
+  abajo): en el menú, con espacio entre renglones, la tilde va encima y la
+  letra queda entera.
+- **Mirar los textos originales que *no* se ven**: los mensajes ingleses de
+  la barra no tienen letras con cola porque el original las cortaría (el
+  texto acaba en el borde de la pantalla). Una traducción las trae; hay que
+  probar a propósito cada letra con cola y con tilde en cada sitio.
+- **La fila libre de encima**: la barra de abajo tiene una fila vacía sobre
+  el texto. Con ella la tilde de una mayúscula sube y la letra pierde una
+  sola fila (con dos parecía minúscula: la «Í» de «NÍVEL»). Si el texto
+  tiene colas, esa fila ya la usa la línea, que sube.
+- **Otro alfabeto con las letras del juego**: para el ruso se dibujaron
+  solo las cirílicas que no tienen forma latina (А, В, Е, К, М... se toman
+  de la fuente original). Así el texto ruso queda en el mismo estilo y hay
+  la mitad de letras que dibujar. Ojo: las minúsculas к, м, н, т, в tienen
+  forma de mayúscula pequeña, no de la latina.
+- **Probar cada texto en su sitio sin jugar**: un archivo de idioma de
+  prueba que pone cada frase en el texto del nivel (`level = ...`) y una
+  captura por frase enseña toda la barra de abajo en un minuto.

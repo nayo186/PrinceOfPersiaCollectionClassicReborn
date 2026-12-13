@@ -1,0 +1,52 @@
+# Prince of Persia (DOS): Russian translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# The pages of the story, the credits and the title's signs are written with
+# our own letters in the style of the original pictures. The first letter of
+# story1, story2 and victory is the big one of the page: the original's if it
+# is that one (I, m, t), else our capital made bigger.
+# The Cyrillic letters are our own, also in the style of the exe's font
+# (exeFontCyrillic.inc) for the bottom of the screen and the menu.
+name = Русский
+
+# The bottom of the screen
+level = УРОВЕНЬ %d
+minutesLeft = ОСТАЛОСЬ МИНУТ: %d
+secondsLeft = ОСТАЛОСЬ СЕКУНД: %d
+oneSecondLeft = ОСТАЛАСЬ 1 СЕКУНДА
+timeExpired = ВРЕМЯ ВЫШЛО!
+pressButton = Нажмите кнопку
+gamePaused = ПАУЗА
+soundOn = ЗВУК ВКЛЮЧЁН
+soundOff = ЗВУК ВЫКЛЮЧЕН
+joystickNotFound = ДЖОЙСТИК НЕ НАЙДЕН
+keyboardMode = РЕЖИМ КЛАВИАТУРЫ
+gameSaved = ИГРА СОХРАНЕНА
+unableToSave = НЕ УДАЛОСЬ СОХРАНИТЬ
+
+# The menu of the game (Esc)
+menu.options = НАСТРОЙКИ
+menu.continue = ПРОДОЛЖИТЬ
+menu.video = ВИДЕО
+menu.sound = ЗВУК
+menu.quit = ВЫЙТИ ИЗ ИГРЫ
+menu.screen = ЭКРАН
+menu.fullScreen = ПОЛНЫЙ
+menu.window = ОКНО
+menu.graphics = ГРАФИКА
+menu.crtFilter = ФИЛЬТР CRT
+menu.on = ДА
+menu.off = НЕТ
+menu.device = УСТРОЙСТВО
+menu.musicVolume = МУЗЫКА
+menu.effectsVolume = ЭФФЕКТЫ
+menu.back = НАЗАД
+
+# The title's signs
+presents = представляет
+gameBy = автор игры
+
+# The story
+story1 = В отсутствие султана правит великий визирь Джаффар, железной рукой тирана. Лишь одно препятствие отделяет его от трона: прекрасная дочь Султана...
+story2 = умереть в течение часа... или стать женой Джаффара. Принцесса верит лишь в храброго юношу, которого любит. Но он уже томится в темнице Джаффара...
+victory = Тиран Джаффар мёртв. Его власть сокрушена. По всей стране народ Персии приветствует свою Принцессу... и храброго юношу, её спасителя. Отныне он не чужеземец: с этого дня его будут звать... ПРИНЦ ПЕРСИИ.
+credits = Программа / Lance Groody|Графика / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Звук / Tom Rettig|/ Michael Barrett|Музыка / Francis Mechner|Продюсер / Brian Eheler|Режиссёр / Jordan Mechner

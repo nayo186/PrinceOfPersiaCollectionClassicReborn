@@ -1,0 +1,164 @@
+# Prince of Persia Collection: Classic Reborn
+
+Play the classic **Prince of Persia** games on modern computers, from your own
+copy of the games, with careful fixes and options (widescreen, high
+resolutions, controllers, a launcher, improved graphics, languages, modding).
+
+Classic Reborn is a **new engine written from scratch in C++17**: nothing of
+the original executables is used or copied; the engine reads the games' own
+files and does what the originals do with them. It is part of the
+*Classic Reborn* family, with
+[Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn)
+and
+[Alone in the Dark: The New Nightmare – Classic Reborn](https://github.com/nayo186/TheNewNightmareClassicReborn).
+
+> **The game data is not included.** You need your own copy of the games.
+> Nothing of the original games is in this repository, and the engine never
+> writes into the game's folder.
+
+## The collection
+
+| Game | Version | State |
+|---|---|---|
+| *Prince of Persia* (1989) | DOS 1.3, English | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving |
+| *Prince of Persia*, other versions | Other computers and consoles, other languages | Planned |
+| *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS | Planned |
+
+Each game and each version has its own engine code; what they share (window,
+sound, controllers, launcher, languages, updates) is written once.
+
+## What it has
+
+- **A launcher**: choose the game, its version and the folder of your copy,
+  which is checked file by file (it tells which version you have).
+- **Controllers**, played like the keyboard; the mouse pointer hides while
+  you play with one.
+- **Full screen** and an optional **CRT filter**, the picture always in 4:3.
+- **Every graphics mode** of the original: VGA, EGA, CGA, Tandy and Hercules,
+  chosen in the game's menu (Esc).
+- **Every sound card** of the original: AdLib and Sound Blaster (with an
+  emulated FM chip), MT-32, Tandy, Game Blaster and the PC speaker.
+- **Translations** into Spanish, French, Portuguese and Russian, the story's
+  pages included, written with letters drawn in the style of the game.
+
+## Download
+
+There is no download yet: for now the game is built from the source code
+(see below). Packages ready to play, for Windows and other systems, will
+come with the first release.
+
+## Building
+
+**Windows** (Visual Studio 2026 Community, with its CMake):
+
+```
+cmake -G "Visual Studio 18 2026" -A x64 -S . -B build\vs2026
+```
+
+Then open `build\vs2026\PrinceOfPersia.slnx` (or `.sln`) in Visual Studio and
+build. The programs are in `build\vs2026\src\<Config>\`: `Launcher.exe`
+(choose the game, its version and the folder of your copy, then Play) and
+`PrinceOfPersia.exe`, the game, with the `Languages` folder of the
+translations. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
+download.
+
+**Translations.** The original exists only in English. Each language is a
+text file of ours in `languages/` (`pop1dos-<code>.txt`): the texts of the
+bottom line and the menu are written with the game's font (accents drawn
+over its letters), and the story's pages and the title's signs with the
+letters of our own drawn in the style of the original pages. There are
+Spanish, French, Portuguese and Russian (its letters drawn in the style of
+the game's font and of the pages).
+
+To start it from Visual Studio (F5) with your copy of the game, give its
+folder once when generating the project:
+
+```
+cmake -S . -B build\vs2026 -DPOP1_GAME_FOLDER=C:/Games/PrinceOfPersia
+```
+
+Or start the program with `--game-folder <folder>`. As in the original, a
+key during the title sequence starts level 1; the prince moves with the
+arrows or the keypad (Home and Page Up jump, Shift for careful steps and to
+hang on), Ctrl+A starts the level again and Shift+L goes to the next one
+(levels 1-3). The word `improved` turns on the cheat keys (`h` `j` `u` `n`
+look at the neighbouring rooms, Shift+L on any level); `improved 5` starts
+at level 5. `--level <0-15>` starts at a given level. What happens while
+playing is written to `UserData\play.log`.
+
+For tests, `--test-shot <name>` plays with the window hidden and saves the
+screen to `UserData\shots\<name>.bmp`: first the keys of `--test-keys`,
+then the steps of `--test-steps` (e.g. `"300 60R 20RU"`: wait 300 ticks,
+hold Right for 60, then Right and Up for 20), with a capture every n ticks
+if `--test-shots <n>` is given.
+
+The engine contains no data of the games: it reads the graphics and the
+levels from the player's own copy, and also the small tables the original
+executable keeps (which image each kind of tile uses, and where), straight
+from the player's `PRINCE.EXE`.
+
+## How the code is organized
+
+The program is built in **layers**. Each layer only uses the layers below
+it, never the ones above: that way every part can be understood, tested and
+changed on its own. When a lower layer has to tell an upper one about
+something, it calls a hook (a function the upper layer registers).
+
+```
+app/        the program as the player sees it: start-up, menus, options
+  ↓
+core/       the games: their file formats and their logic
+  ↓            core/pop1dos/  Prince of Persia, DOS 1.3
+platform/   window, drawing, sound, keyboard, controllers, UserData
+  ↓
+util/       general support, nothing of the games
+
+launcher/   Launcher.exe: the games, their versions, the game's folder, the game's
+            language, updates
+```
+
+Folder map:
+
+| Path | Contents |
+|---|---|
+| `src/` | The source code, one folder per layer; each has a `README.md` saying what goes in it. |
+| `ThirdParty/SDL/` | SDL 3.2 (zlib license), built with the project. |
+| `ThirdParty/NukedOPL3/` | Nuked OPL3 1.8 (LGPL 2.1 or later): the FM chip of the AdLib and Sound Blaster, for the music. |
+| `ThirdParty/imgui/` | Dear ImGui 1.91.9b (MIT): the launcher's screen. |
+| `languages/` | The translations, a text file per game and language (copied next to the programs). |
+| `docs/` | Notes of the study of the original games (in Spanish): file formats, the executable's functions, fixed bugs, lessons. |
+| `tools/` | Python tools to read and export the games' files. |
+
+Rules the code follows:
+
+- **The original first**: everything is done as the original executable does
+  it, studied in Ghidra; the original names are kept when they are known.
+  Our own improvements come after, as options.
+- One file, one subject, with a name that says what it does. Every public
+  function has a `//` comment in its header.
+- Everything the program writes (options, saves, logs) goes to the
+  `UserData` folder next to the executable; never into the game's folder.
+- The engine never connects to the internet (only the launcher, for updates).
+
+## Thanks
+
+- [SDL](https://www.libsdl.org/) (zlib license).
+- [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3) by Nuke.YKT (LGPL 2.1
+  or later), the emulation of the FM chip that plays the music.
+- [Dear ImGui](https://github.com/ocornut/imgui) (MIT), the launcher's screen.
+- The [Inter](https://rsms.me/inter/) and
+  [Cinzel](https://github.com/NDISCOVER/Cinzel) fonts of the launcher (SIL
+  Open Font License).
+- [SDLPoP](https://github.com/NagyD/SDLPoP), used as a reference to check
+  names, formats and behaviours.
+- Jordan Mechner, for publishing the source code of the Apple II version.
+- Everyone who tests the games and reports problems.
+
+*Prince of Persia* is a trademark of its owners. This project is not
+affiliated with them.
+
+## License
+
+GNU General Public License v3: see [LICENSE](LICENSE). Anyone may use,
+study, improve and share this code, as long as what they share stays under
+the same license. The libraries in `ThirdParty` keep their own licenses.

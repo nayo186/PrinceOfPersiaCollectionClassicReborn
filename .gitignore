@@ -1,0 +1,18 @@
+# Build output and temporary files
+/build/
+/out/
+.vs/
+*.user
+
+# Ghidra project (local, large)
+/ghidra/
+
+# Everything the program writes (options, saves, logs)
+/UserData/
+
+# Game data: never in the repository, every player uses their own copy
+*.DAT
+*.dat
+*.EXE
+*.exe
+__pycache__/

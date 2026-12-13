@@ -1,0 +1,317 @@
+// The launcher's texts (see launcherText.h)
+
+#include "launcherText.h"
+
+#include <SDL3/SDL.h>
+
+#include <cstring>
+
+namespace {
+
+struct Texts {
+    LauncherText id;
+    const char* english;
+    const char* spanish;
+    const char* french;
+};
+
+const Texts kTexts[] = {
+    {LauncherText::Games, "GAMES", "JUEGOS", "JEUX"},
+    {LauncherText::Pop1Sub, "1989 \xC2\xB7 MS-DOS, Super Nintendo, FM Towns", "1989 \xC2\xB7 MS-DOS, Super Nintendo, FM Towns",
+     "1989 \xC2\xB7 MS-DOS, Super Nintendo, FM Towns"},
+    {LauncherText::Pop2Sub, "The Shadow and the Flame \xC2\xB7 1993 \xC2\xB7 coming later",
+     "The Shadow and the Flame \xC2\xB7 1993 \xC2\xB7 m\xC3\xA1s adelante", "The Shadow and the Flame \xC2\xB7 1993 \xC2\xB7 plus tard"},
+    {LauncherText::VersionLabel, "VERSION", "VERSI\xC3\x93N", "VERSION"},
+    {LauncherText::StateReady, "Ready", "Lista", "Pr\xC3\xAAte"},
+    {LauncherText::StateNoFolder, "No folder yet", "Falta la carpeta", "Pas de dossier"},
+    {LauncherText::StateLater, "Coming later", "M\xC3\xA1s adelante", "Plus tard"},
+    {LauncherText::StateCheck, "Check its files", "Revisa sus archivos", "V\xC3\xA9rifiez ses fichiers"},
+    {LauncherText::FolderLabel, "FOLDER OF THE ORIGINAL GAME", "CARPETA DEL JUEGO ORIGINAL", "DOSSIER DU JEU ORIGINAL"},
+    {LauncherText::FolderNone, "Choose the folder where your copy of the game is",
+     "Elige la carpeta donde tienes tu copia del juego", "Choisissez le dossier de votre copie du jeu"},
+    {LauncherText::Browse, "Browse\xE2\x80\xA6", "Examinar\xE2\x80\xA6", "Parcourir\xE2\x80\xA6"},
+    {LauncherText::ChooseFolderTitle, "Folder of Prince of Persia", "Carpeta de Prince of Persia",
+     "Dossier de Prince of Persia"},
+    {LauncherText::CheckOk, "Files checked: everything is right", "Archivos comprobados: todo est\xC3\xA1 bien",
+     "Fichiers v\xC3\xA9rifi\xC3\xA9s : tout est en ordre"},
+    {LauncherText::CheckNone, "No folder yet: press Browse\xE2\x80\xA6 and choose the one of your copy",
+     "Todav\xC3\xAD" "a no hay carpeta: pulsa Examinar\xE2\x80\xA6 y elige la de tu copia",
+     "Pas encore de dossier : cliquez sur Parcourir\xE2\x80\xA6 et choisissez celui de votre copie"},
+    {LauncherText::CheckNotGame, "This folder does not hold the game (PRINCE.EXE is missing)",
+     "Esta carpeta no tiene el juego (falta PRINCE.EXE)", "Ce dossier ne contient pas le jeu (PRINCE.EXE manque)"},
+    {LauncherText::CheckMissing, "%d files are missing", "Faltan %d archivos", "Il manque %d fichiers"},
+    {LauncherText::CheckDifferent, "%d files are not this version's", "%d archivos no son los de esta versi\xC3\xB3n",
+     "%d fichiers ne sont pas ceux de cette version"},
+    {LauncherText::Check10, "It is version 1.0: it will be playable later; for now, 1.3",
+     "Es la versi\xC3\xB3n 1.0: se podr\xC3\xA1 jugar m\xC3\xA1s adelante; por ahora, la 1.3",
+     "C'est la version 1.0 : elle sera jouable plus tard ; pour l'instant, la 1.3"},
+    {LauncherText::CheckUnknown, "Not a known version: it may not work well",
+     "No es una versi\xC3\xB3n conocida: puede que no funcione bien",
+     "Version inconnue : elle risque de mal fonctionner"},
+    {LauncherText::DetectedLabel, "VERSION FOUND", "VERSI\xC3\x93N DETECTADA", "VERSION D\xC3\x89TECT\xC3\x89" "E"},
+    {LauncherText::DetectedNote, "The launcher recognises it by the files of your folder.",
+     "El launcher la reconoce por los archivos de tu carpeta.",
+     "Le lanceur la reconna\xC3\xAEt aux fichiers de votre dossier."},
+    {LauncherText::Detected13, "MS-DOS 1.3 \xC2\xB7 English", "MS-DOS 1.3 \xC2\xB7 ingl\xC3\xA9s", "MS-DOS 1.3 \xC2\xB7 anglais"},
+    {LauncherText::Detected10, "MS-DOS 1.0 \xC2\xB7 English", "MS-DOS 1.0 \xC2\xB7 ingl\xC3\xA9s", "MS-DOS 1.0 \xC2\xB7 anglais"},
+    {LauncherText::DetectedUnknown, "Unknown", "Desconocida", "Inconnue"},
+    {LauncherText::DetectedNone, "\xE2\x80\x94", "\xE2\x80\x94", "\xE2\x80\x94"},
+    {LauncherText::GameLanguageLabel, "GAME LANGUAGE", "IDIOMA DEL JUEGO", "LANGUE DU JEU"},
+    {LauncherText::GameLanguageEnglish, "English (original)", "English (original)", "English (original)"},
+    {LauncherText::GameLanguageNote, "The original exists only in English; the other languages are the project's translations.",
+     "El original solo existe en ingl\xC3\xA9s; los otros idiomas son traducciones del proyecto.",
+     "L'original n'existe qu'en anglais ; les autres langues sont des traductions du projet."},
+    {LauncherText::Play, "PLAY", "JUGAR", "JOUER"},
+    {LauncherText::ChooseFolder, "CHOOSE THE FOLDER", "ELIGE LA CARPETA", "CHOISIR LE DOSSIER"},
+    {LauncherText::Updates, "Updates", "Actualizaciones", "Mises \xC3\xA0 jour"},
+    {LauncherText::About, "About", "Acerca de", "\xC3\x80 propos"},
+    {LauncherText::Exit, "Exit", "Salir", "Quitter"},
+    {LauncherText::InterfaceLanguage, "Launcher language", "Idioma del launcher", "Langue du lanceur"},
+    {LauncherText::UpdateNew, "A new version: %s", "Hay una versi\xC3\xB3n nueva: %s", "Nouvelle version : %s"},
+    {LauncherText::UpdateNewText, "You have %s. It downloads and installs itself.",
+     "Tienes la %s. Se descarga e instala sola.", "Vous avez la %s. Elle se t\xC3\xA9l\xC3\xA9" "charge et s'installe seule."},
+    {LauncherText::Update, "Update", "Actualizar", "Mettre \xC3\xA0 jour"},
+    {LauncherText::NotNow, "Not now", "Ahora no", "Plus tard"},
+    {LauncherText::UpdateInstalling, "Installing %s\xE2\x80\xA6", "Instalando la %s\xE2\x80\xA6", "Installation de la %s\xE2\x80\xA6"},
+    {LauncherText::UpdateDone, "Installed. Close the launcher and open it again.",
+     "Instalada. Cierra el launcher y vuelve a abrirlo.", "Install\xC3\xA9" "e. Fermez le lanceur et rouvrez-le."},
+    {LauncherText::UpdateFailed, "It could not be installed; nothing was changed.",
+     "No se pudo instalar; no se cambi\xC3\xB3 nada.", "Impossible de l'installer ; rien n'a \xC3\xA9t\xC3\xA9 modifi\xC3\xA9."},
+    {LauncherText::UpdateChecking, "Looking for a new version\xE2\x80\xA6", "Buscando una versi\xC3\xB3n nueva\xE2\x80\xA6",
+     "Recherche d'une nouvelle version\xE2\x80\xA6"},
+    {LauncherText::UpdateLatest, "You have the latest version (%s).", "Tienes la \xC3\xBAltima versi\xC3\xB3n (%s).",
+     "Vous avez la derni\xC3\xA8re version (%s)."},
+    {LauncherText::UpdateCheckFailed, "It could not look for one (no internet?).",
+     "No se pudo buscar (\xC2\xBFsin internet?).", "Recherche impossible (pas d'internet ?)."},
+    {LauncherText::UpdatesDev, "This is a development build: it does not look for updates.",
+     "Esta es una compilaci\xC3\xB3n de desarrollo: no busca actualizaciones.",
+     "Ceci est une version de d\xC3\xA9veloppement : elle ne cherche pas de mises \xC3\xA0 jour."},
+    {LauncherText::UpdateTitle, "Updates", "Actualizaciones", "Mises \xC3\xA0 jour"},
+    {LauncherText::Close, "Close", "Cerrar", "Fermer"},
+    {LauncherText::AboutText,
+     "A new engine, made from scratch, to play the classic Prince of Persia games well on modern computers. It includes no "
+     "file of the games: everyone plays with their own copy.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. Made with SDL, "
+     "Dear ImGui and Nuked OPL3, and the Inter and Cinzel fonts (SIL Open Font License).",
+     "Un motor nuevo, hecho desde cero, para jugar bien los Prince of Persia cl\xC3\xA1sicos en equipos modernos. No incluye "
+     "ning\xC3\xBAn archivo de los juegos: cada uno juega con su propia copia.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. "
+     "Hecho con SDL, Dear ImGui y Nuked OPL3, y las letras Inter y Cinzel (SIL Open Font License).",
+     "Un nouveau moteur, \xC3\xA9" "crit de z\xC3\xA9ro, pour bien jouer aux Prince of Persia classiques sur les ordinateurs "
+     "modernes. Il ne contient aucun fichier des jeux : chacun joue avec sa propre copie.\n\nPrince of Persia \xC2\xA9 "
+     "Jordan Mechner. R\xC3\xA9" "alis\xC3\xA9 avec SDL, Dear ImGui et Nuked OPL3, et les polices Inter et Cinzel (SIL Open "
+     "Font License)."},
+    {LauncherText::WarningTitle, "Some files are not right", "Hay archivos que no est\xC3\xA1n bien",
+     "Certains fichiers ne sont pas corrects"},
+    {LauncherText::WarningText, "Files are missing or are not this version's. The game may fail.",
+     "Faltan archivos o no son los de esta versi\xC3\xB3n. El juego puede fallar.",
+     "Des fichiers manquent ou ne sont pas ceux de cette version. Le jeu peut \xC3\xA9" "chouer."},
+    {LauncherText::PlayAnyway, "Play anyway", "Jugar igualmente", "Jouer quand m\xC3\xAAme"},
+    {LauncherText::Cancel, "Cancel", "Cancelar", "Annuler"},
+    {LauncherText::NotStarted, "The game could not be started (PrinceOfPersia.exe, next to the launcher).",
+     "No se pudo abrir el juego (PrinceOfPersia.exe, junto al launcher).",
+     "Impossible de lancer le jeu (PrinceOfPersia.exe, \xC3\xA0 c\xC3\xB4t\xC3\xA9 du lanceur)."},
+    {LauncherText::HeroDosYear, "1990 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC", "1990 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC",
+     "1990 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC"},
+    {LauncherText::HeroDosText,
+     "The original version for the PC. In the game you choose the graphics (VGA, EGA, CGA, Tandy or Hercules) and the sound "
+     "(AdLib, Sound Blaster, MT-32, Tandy, Game Blaster or the PC speaker).",
+     "La versi\xC3\xB3n original para PC. Dentro del juego eliges los gr\xC3\xA1" "ficos (VGA, EGA, CGA, Tandy o Hercules) y el "
+     "sonido (AdLib, Sound Blaster, MT-32, Tandy, Game Blaster o el altavoz del PC).",
+     "La version originale pour PC. Dans le jeu, vous choisissez les graphismes (VGA, EGA, CGA, Tandy ou Hercules) et le son "
+     "(AdLib, Sound Blaster, MT-32, Tandy, Game Blaster ou le haut-parleur du PC)."},
+    {LauncherText::HeroSnesYear, "1992 \xC2\xB7 console", "1992 \xC2\xB7 consola", "1992 \xC2\xB7 console"},
+    {LauncherText::HeroSnesText,
+     "A remade version, with more levels, other scenery and its own music. It will be played with your own copy.",
+     "Una versi\xC3\xB3n rehecha, con m\xC3\xA1s niveles, otros decorados y su propia m\xC3\xBAsica. Se jugar\xC3\xA1 con la copia "
+     "que tengas.",
+     "Une version refaite, avec plus de niveaux, d'autres d\xC3\xA9" "cors et sa propre musique. Elle se jouera avec votre copie."},
+    {LauncherText::HeroFmtYear, "Fujitsu's Japanese computer", "ordenador japon\xC3\xA9s de Fujitsu",
+     "ordinateur japonais de Fujitsu"},
+    {LauncherText::HeroFmtText, "Its own version, with its graphics and its music. It will be played with your own copy.",
+     "Su propia versi\xC3\xB3n, con sus gr\xC3\xA1" "ficos y su m\xC3\xBAsica. Se jugar\xC3\xA1 con la copia que tengas.",
+     "Sa propre version, avec ses graphismes et sa musique. Elle se jouera avec votre copie."},
+    {LauncherText::HeroPop2Year, "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC", "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC",
+     "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC"},
+    {LauncherText::HeroPop2Text, "The Shadow and the Flame. It will join the collection later.",
+     "The Shadow and the Flame. Llegar\xC3\xA1 a la colecci\xC3\xB3n m\xC3\xA1s adelante.",
+     "The Shadow and the Flame. Il rejoindra la collection plus tard."},
+    {LauncherText::PictureLater, "Its title screen will show here once you choose the folder",
+     "Aqu\xC3\xAD saldr\xC3\xA1 su pantalla de t\xC3\xADtulo cuando elijas la carpeta",
+     "Son \xC3\xA9" "cran titre s'affichera ici quand vous choisirez le dossier"},
+    {LauncherText::PictureSoon, "This version will come later", "Esta versi\xC3\xB3n llegar\xC3\xA1 m\xC3\xA1s adelante",
+     "Cette version viendra plus tard"},
+};
+static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
+
+// Portuguese and Russian, in the same order (written as UTF-8)
+struct MoreTexts {
+    LauncherText id;
+    const char* portuguese;
+    const char* russian;
+};
+
+const MoreTexts kMoreTexts[] = {
+    {LauncherText::Games, "JOGOS", "ИГРЫ"},
+    {LauncherText::Pop1Sub, "1989 · MS-DOS, Super Nintendo, FM Towns", "1989 · MS-DOS, Super Nintendo, FM Towns"},
+    {LauncherText::Pop2Sub, "The Shadow and the Flame · 1993 · mais tarde", "The Shadow and the Flame · 1993 · позже"},
+    {LauncherText::VersionLabel, "VERSÃO", "ВЕРСИЯ"},
+    {LauncherText::StateReady, "Pronta", "Готова"},
+    {LauncherText::StateNoFolder, "Falta a pasta", "Нет папки"},
+    {LauncherText::StateLater, "Mais tarde", "Позже"},
+    {LauncherText::StateCheck, "Verifique os arquivos", "Проверьте файлы"},
+    {LauncherText::FolderLabel, "PASTA DO JOGO ORIGINAL", "ПАПКА ОРИГИНАЛЬНОЙ ИГРЫ"},
+    {LauncherText::FolderNone, "Escolha a pasta onde está a sua cópia do jogo", "Выберите папку, где лежит ваша копия игры"},
+    {LauncherText::Browse, "Procurar…", "Обзор…"},
+    {LauncherText::ChooseFolderTitle, "Pasta do Prince of Persia", "Папка Prince of Persia"},
+    {LauncherText::CheckOk, "Arquivos verificados: está tudo certo", "Файлы проверены: всё в порядке"},
+    {LauncherText::CheckNone, "Ainda sem pasta: clique em Procurar… e escolha a da sua cópia",
+     "Папка не выбрана: нажмите «Обзор…» и выберите папку вашей копии"},
+    {LauncherText::CheckNotGame, "Esta pasta não contém o jogo (falta o PRINCE.EXE)",
+     "В этой папке нет игры (нет PRINCE.EXE)"},
+    {LauncherText::CheckMissing, "Faltam %d arquivos", "Не хватает файлов: %d"},
+    {LauncherText::CheckDifferent, "%d arquivos não são desta versão", "Файлы не этой версии: %d"},
+    {LauncherText::Check10, "É a versão 1.0: poderá ser jogada mais tarde; por enquanto, a 1.3",
+     "Это версия 1.0: она будет поддерживаться позже; пока — только 1.3"},
+    {LauncherText::CheckUnknown, "Versão desconhecida: pode não funcionar bem", "Неизвестная версия: может работать плохо"},
+    {LauncherText::DetectedLabel, "VERSÃO DETECTADA", "НАЙДЕННАЯ ВЕРСИЯ"},
+    {LauncherText::DetectedNote, "O launcher a reconhece pelos arquivos da sua pasta.",
+     "Лаунчер узнаёт её по файлам в вашей папке."},
+    {LauncherText::Detected13, "MS-DOS 1.3 · inglês", "MS-DOS 1.3 · английская"},
+    {LauncherText::Detected10, "MS-DOS 1.0 · inglês", "MS-DOS 1.0 · английская"},
+    {LauncherText::DetectedUnknown, "Desconhecida", "Неизвестная"},
+    {LauncherText::DetectedNone, "—", "—"},
+    {LauncherText::GameLanguageLabel, "IDIOMA DO JOGO", "ЯЗЫК ИГРЫ"},
+    {LauncherText::GameLanguageEnglish, "English (original)", "English (оригинал)"},
+    {LauncherText::GameLanguageNote, "O original só existe em inglês; os outros idiomas são traduções do projeto.",
+     "Оригинал есть только на английском; другие языки — переводы проекта."},
+    {LauncherText::Play, "JOGAR", "ИГРАТЬ"},
+    {LauncherText::ChooseFolder, "ESCOLHER A PASTA", "ВЫБРАТЬ ПАПКУ"},
+    {LauncherText::Updates, "Atualizações", "Обновления"},
+    {LauncherText::About, "Sobre", "О программе"},
+    {LauncherText::Exit, "Sair", "Выход"},
+    {LauncherText::InterfaceLanguage, "Idioma do launcher", "Язык лаунчера"},
+    {LauncherText::UpdateNew, "Nova versão: %s", "Новая версия: %s"},
+    {LauncherText::UpdateNewText, "Você tem a %s. Ela se baixa e se instala sozinha.",
+     "У вас версия %s. Новая скачается и установится сама."},
+    {LauncherText::Update, "Atualizar", "Обновить"},
+    {LauncherText::NotNow, "Agora não", "Не сейчас"},
+    {LauncherText::UpdateInstalling, "Instalando a %s…", "Установка %s…"},
+    {LauncherText::UpdateDone, "Instalada. Feche o launcher e abra-o de novo.", "Установлено. Закройте лаунчер и откройте его снова."},
+    {LauncherText::UpdateFailed, "Não foi possível instalar; nada foi alterado.", "Не удалось установить; ничего не изменено."},
+    {LauncherText::UpdateChecking, "Procurando uma nova versão…", "Поиск новой версии…"},
+    {LauncherText::UpdateLatest, "Você tem a versão mais recente (%s).", "У вас последняя версия (%s)."},
+    {LauncherText::UpdateCheckFailed, "Não foi possível procurar (sem internet?).", "Не удалось проверить (нет интернета?)."},
+    {LauncherText::UpdatesDev, "Esta é uma versão de desenvolvimento: não procura atualizações.",
+     "Это сборка для разработки: она не ищет обновления."},
+    {LauncherText::UpdateTitle, "Atualizações", "Обновления"},
+    {LauncherText::Close, "Fechar", "Закрыть"},
+    {LauncherText::AboutText,
+     "Um motor novo, feito do zero, para jogar bem os Prince of Persia clássicos nos computadores modernos. "
+     "Não inclui nenhum arquivo dos jogos: cada um joga com a sua própria cópia.\n\n"
+     "Prince of Persia © Jordan Mechner. Feito com SDL, Dear ImGui e Nuked OPL3, e as fontes Inter e Cinzel "
+     "(SIL Open Font License).",
+     "Новый движок, написанный с нуля, чтобы хорошо играть в классические Prince of Persia на современных "
+     "компьютерах. В нём нет файлов игр: каждый играет со своей копией.\n\n"
+     "Prince of Persia © Jordan Mechner. Сделано с SDL, Dear ImGui и Nuked OPL3, шрифты Inter и Cinzel "
+     "(SIL Open Font License)."},
+    {LauncherText::WarningTitle, "Alguns arquivos não estão certos", "Некоторые файлы не в порядке"},
+    {LauncherText::WarningText, "Faltam arquivos ou não são desta versão. O jogo pode falhar.",
+     "Не хватает файлов или они не этой версии. Игра может не работать."},
+    {LauncherText::PlayAnyway, "Jogar mesmo assim", "Всё равно играть"},
+    {LauncherText::Cancel, "Cancelar", "Отмена"},
+    {LauncherText::NotStarted, "Não foi possível iniciar o jogo (PrinceOfPersia.exe, ao lado do launcher).",
+     "Не удалось запустить игру (PrinceOfPersia.exe рядом с лаунчером)."},
+    {LauncherText::HeroDosYear, "1990 · Brøderbund · PC", "1990 · Brøderbund · PC"},
+    {LauncherText::HeroDosText,
+     "A versão original para PC. No jogo você escolhe os gráficos (VGA, EGA, CGA, Tandy ou Hercules) e o som "
+     "(AdLib, Sound Blaster, MT-32, Tandy, Game Blaster ou o alto-falante do PC).",
+     "Оригинальная версия для PC. В игре можно выбрать графику (VGA, EGA, CGA, Tandy или Hercules) и звук "
+     "(AdLib, Sound Blaster, MT-32, Tandy, Game Blaster или динамик PC)."},
+    {LauncherText::HeroSnesYear, "1992 · console", "1992 · консоль"},
+    {LauncherText::HeroSnesText, "Uma versão refeita, com mais fases, outros cenários e música própria. Será jogada com a sua cópia.",
+     "Переделанная версия: больше уровней, другие декорации и своя музыка. Играть — с вашей копией."},
+    {LauncherText::HeroFmtYear, "computador japonês da Fujitsu", "японский компьютер Fujitsu"},
+    {LauncherText::HeroFmtText, "Uma versão própria, com seus gráficos e sua música. Será jogada com a sua cópia.",
+     "Своя версия, со своей графикой и музыкой. Играть — с вашей копией."},
+    {LauncherText::HeroPop2Year, "1993 · Brøderbund · PC", "1993 · Brøderbund · PC"},
+    {LauncherText::HeroPop2Text, "The Shadow and the Flame. Entrará na coleção mais tarde.",
+     "The Shadow and the Flame. Появится в коллекции позже."},
+    {LauncherText::PictureLater, "A tela de título aparecerá aqui quando você escolher a pasta",
+     "Здесь появится титульный экран, когда вы выберете папку"},
+    {LauncherText::PictureSoon, "Esta versão virá mais tarde", "Эта версия появится позже"},
+};
+
+static_assert(sizeof(kMoreTexts) / sizeof(kMoreTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
+
+} // namespace
+
+const char* launcherText(LauncherLanguage language, LauncherText text)
+{
+    const Texts* found = &kTexts[0];
+    for (const Texts& t : kTexts)
+        if (t.id == text)
+            found = &t;
+    const Texts& t = *found;
+    if (language == LauncherLanguage::Portuguese || language == LauncherLanguage::Russian) {
+        for (const MoreTexts& m : kMoreTexts) {
+            if (m.id == text)
+                return language == LauncherLanguage::Portuguese ? m.portuguese : m.russian;
+        }
+    }
+    switch (language) {
+    case LauncherLanguage::Spanish: return t.spanish;
+    case LauncherLanguage::French: return t.french;
+    default: return t.english;
+    }
+}
+
+const char* languageName(LauncherLanguage language)
+{
+    switch (language) {
+    case LauncherLanguage::Spanish: return "Espa\xC3\xB1ol";
+    case LauncherLanguage::French: return "Fran\xC3\xA7" "ais";
+    case LauncherLanguage::Portuguese: return "Português";
+    case LauncherLanguage::Russian: return "Русский";
+    default: return "English";
+    }
+}
+
+const char* languageCode(LauncherLanguage language)
+{
+    switch (language) {
+    case LauncherLanguage::Spanish: return "es";
+    case LauncherLanguage::French: return "fr";
+    case LauncherLanguage::Portuguese: return "pt";
+    case LauncherLanguage::Russian: return "ru";
+    default: return "en";
+    }
+}
+
+LauncherLanguage systemLanguage()
+{
+    int count = 0;
+    SDL_Locale** locales = SDL_GetPreferredLocales(&count);
+    LauncherLanguage language = LauncherLanguage::English;
+    for (int i = 0; locales && i < count && locales[i]; ++i) {
+        const char* code = locales[i]->language;
+        if (std::strcmp(code, "es") == 0) {
+            language = LauncherLanguage::Spanish;
+            break;
+        }
+        if (std::strcmp(code, "fr") == 0) {
+            language = LauncherLanguage::French;
+            break;
+        }
+        if (std::strcmp(code, "pt") == 0) {
+            language = LauncherLanguage::Portuguese;
+            break;
+        }
+        if (std::strcmp(code, "ru") == 0) {
+            language = LauncherLanguage::Russian;
+            break;
+        }
+        if (std::strcmp(code, "en") == 0)
+            break;
+    }
+    SDL_free(locales);
+    return language;
+}

@@ -1,0 +1,38 @@
+#pragma once
+
+// The pad (SDL3's gamepads: Xbox, PlayStation, Switch...), played as the
+// keyboard: the directional pad as the arrows, the left stick as the
+// directional pad, and a few buttons as keys. The first pad connected is
+// used; it may be connected and disconnected while the program runs.
+
+#include <vector>
+
+union SDL_Event;
+
+namespace platform {
+
+// The keyboard's keys the pad stands for.
+struct PadKeys {
+    bool up = false;
+    bool down = false;
+    bool left = false;
+    bool right = false;
+    bool shift = false;     // button A (cross)
+};
+
+// Opens the pads' subsystem (after openWindow). False if it cannot.
+bool openGamepads();
+
+// An event of the window's loop: pads connected or gone, buttons pressed.
+// A button pressed that stands for a key returns true and that key (SDL's
+// key code) in `key`.
+bool gamepadEvent(const SDL_Event& event, int& key);
+
+// The keys the pad holds down right now: the directional pad or the left
+// stick pushed past half way, and button A.
+PadKeys padKeys();
+
+// Closes the pad.
+void closeGamepads();
+
+} // namespace platform

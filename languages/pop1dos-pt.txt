@@ -1,0 +1,50 @@
+# Prince of Persia (DOS): Portuguese (Brazilian) translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# The pages of the story, the credits and the title's signs are written with
+# our own letters in the style of the original pictures. The first letter of
+# story1, story2 and victory is the big one of the page: the original's if it
+# is that one (I, m, t), else our capital made bigger.
+name = Português
+
+# The bottom of the screen
+level = NÍVEL %d
+minutesLeft = RESTAM %d MINUTOS
+secondsLeft = RESTAM %d SEGUNDOS
+oneSecondLeft = RESTA 1 SEGUNDO
+timeExpired = ACABOU O TEMPO!
+pressButton = Aperte para continuar
+gamePaused = JOGO PAUSADO
+soundOn = SOM LIGADO
+soundOff = SOM DESLIGADO
+joystickNotFound = SEM JOYSTICK
+keyboardMode = MODO TECLADO
+gameSaved = JOGO SALVO
+unableToSave = NÃO FOI POSSÍVEL SALVAR
+
+# The menu of the game (Esc)
+menu.options = OPÇÕES
+menu.continue = CONTINUAR
+menu.video = VÍDEO
+menu.sound = SOM
+menu.quit = SAIR DO JOGO
+menu.screen = TELA
+menu.fullScreen = CHEIA
+menu.window = JANELA
+menu.graphics = GRÁFICOS
+menu.crtFilter = FILTRO CRT
+menu.on = SIM
+menu.off = NÃO
+menu.device = PLACA
+menu.musicVolume = VOLUME MÚSICA
+menu.effectsVolume = VOLUME EFEITOS
+menu.back = VOLTAR
+
+# The title's signs
+presents = apresenta
+gameBy = um jogo de
+
+# The story
+story1 = Na ausência do sultão, o grão-vizir Jaffar governa com o punho de ferro da tirania. Só um obstáculo o separa do trono: a bela filha do Sultão...
+story2 = morrer dentro de uma hora... ou casar com Jaffar. A Princesa só confia no jovem valente que ama. Mas ele já está preso nas masmorras de Jaffar...
+victory = Terminou o reinado do tirano Jaffar. Ele está morto, e seu poder foi destruído. Em todo o país, o povo da Pérsia aclama sua Princesa... e o jovem valente que a salvou. Ele não é mais um forasteiro, e a partir de hoje será conhecido como... PRÍNCIPE DA PÉRSIA.
+credits = Programação / Lance Groody|Gráficos / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Efeitos sonoros / Tom Rettig|/ Michael Barrett|Música / Francis Mechner|Produção / Brian Eheler|Direção / Jordan Mechner
