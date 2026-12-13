@@ -43,9 +43,17 @@ sound, controllers, launcher, languages, updates) is written once.
 
 ## Download
 
-There is no download yet: for now the game is built from the source code
-(see below). Packages ready to play, for Windows and other systems, will
-come with the first release.
+**Windows** (10/11, 64-bit): download
+`PrinceOfPersiaCollectionClassicReborn-<version>-windows-x64.zip` from the
+[latest release](https://github.com/nayo186/PrinceOfPersiaCollectionClassicReborn/releases/latest).
+
+1. Unpack it anywhere: nothing is installed.
+2. Copy your *Prince of Persia* (DOS) into `Game\Prince of Persia\MS-DOS`,
+   or choose its folder in the launcher with **Browse...**.
+3. Start **`Launcher.exe`** and press **Play**.
+
+The launcher offers each new version when it opens; your settings and saves
+are kept. Packages for other systems will come later.
 
 ## Building
 
