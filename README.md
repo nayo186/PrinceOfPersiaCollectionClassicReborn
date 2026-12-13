@@ -1,7 +1,7 @@
 # Prince of Persia Collection: Classic Reborn
 
 Play the classic **Prince of Persia** games on modern computers, from your own
-copy of the games, with careful fixes and options (widescreen, high
+copy of the games, with careful fixes and options (high
 resolutions, controllers, a launcher, improved graphics, languages, modding).
 
 Classic Reborn is a **new engine written from scratch in C++17**: nothing of
