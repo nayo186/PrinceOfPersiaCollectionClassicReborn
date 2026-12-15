@@ -13,6 +13,11 @@ constexpr uint16_t kFnumbers = 0x30;
 constexpr uint16_t kSlots = 0x197;
 constexpr uint16_t kNextVoice = 0x2E;
 constexpr uint16_t kBendRange = 0x215;
+// The 1.0's driver (1c79:68fe, data at 1a73:0000 of the image): the same,
+// with no pitch bend and no controllers; its table of notes has the 12 of
+// the octave only
+constexpr uint16_t kDriverData10 = 0x1A73;
+constexpr uint16_t kSlots10 = 0x192;
 constexpr int kInstrumentSize = 16;
 } // namespace
 
@@ -23,13 +28,25 @@ AdlibMusic::~AdlibMusic() = default;
 void AdlibMusic::load(const PrinceExe& exe, const std::vector<uint8_t>& instruments)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto byte = [&](uint16_t at) { return exe.farByte(kDriverData, at); };
-    for (size_t i = 0; i < fnumbers_.size(); ++i)
-        fnumbers_[i] = byte(uint16_t(kFnumbers + i * 2)) | (byte(uint16_t(kFnumbers + i * 2 + 1)) << 8);
+    v10_ = exe.isV10();
+    const uint16_t segment = v10_ ? kDriverData10 : kDriverData;
+    auto byte = [&](uint16_t at) { return exe.farByte(segment, at); };
+    auto word = [&](uint16_t at) { return byte(at) | (byte(uint16_t(at + 1)) << 8); };
+    if (v10_) {
+        // fnumbers_ starts one note below the octave: the 1.0 has no such
+        // notes (they serve only the bend), so the octave's ends stand in
+        for (size_t i = 0; i < 12; ++i)
+            fnumbers_[i + 1] = word(uint16_t(kFnumbers + i * 2));
+        fnumbers_[0] = fnumbers_[1];
+        fnumbers_[13] = fnumbers_[12];
+    } else {
+        for (size_t i = 0; i < fnumbers_.size(); ++i)
+            fnumbers_[i] = word(uint16_t(kFnumbers + i * 2));
+    }
     for (size_t i = 0; i < slots_.size(); ++i)
-        slots_[i] = byte(uint16_t(kSlots + i));
+        slots_[i] = byte(uint16_t((v10_ ? kSlots10 : kSlots) + i));
     nextVoice_ = byte(kNextVoice);
-    bendRange_ = byte(kBendRange);
+    bendRange_ = v10_ ? 0 : byte(kBendRange);
     OPL3_Reset(chip_.get(), kRate);
     shadow_.fill(0);
     // init (1cc8:b075): the chip's test register, rhythm off, waveforms on
@@ -68,13 +85,15 @@ void AdlibMusic::dispatch(const util::MidiMessage& message)
         noteOn(channel, message.data1, message.data2);
         break;
     case 0xB0:
-        controller(message.data1, message.data2);
+        if (!v10_)  // the 1.0's driver does nothing with them
+            controller(message.data1, message.data2);
         break;
     case 0xC0:
         programChange(channel, message.data1);
         break;
     case 0xE0:
-        pitchBend(channel, message.data1, message.data2);
+        if (!v10_)
+            pitchBend(channel, message.data1, message.data2);
         break;
     case 0xF0:
         sysex(message.sysex);

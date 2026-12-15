@@ -56,6 +56,10 @@ public:
     void play_next_sound();
     // play_sound_from_buffer (1cc8:6698): starts sound `id` now.
     void play_now(int id);
+    // play_sound_from_buffer (1c79:7220 in the 1.0) with a speaker sound the
+    // exe keeps (header and notes as in IBM_SND*.DAT): on the speaker with
+    // any device, as an effect.
+    void play_speaker_data(const std::vector<uint8_t>& data);
     // stop_sounds (1cc8:667f)
     void stop_sounds();
     // check_sound_playing (1cc8:6723)

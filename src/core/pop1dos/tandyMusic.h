@@ -22,7 +22,9 @@ public:
 
     // Reads the driver's table of notes from the exe and the instruments
     // (PRINCE.DAT resource 2: their number, then 5 bytes each); starts the
-    // driver as the game does when it starts (init, instruments).
+    // driver as the game does when it starts (init, instruments). The 1.0's
+    // driver (1c79:890e) is the same but for the pitch bend, the controllers
+    // and the system exclusive, which it leaves out.
     void load(const PrinceExe& exe, const std::vector<uint8_t>& instruments);
 
 private:
@@ -56,6 +58,7 @@ private:
     int divider(int note) const;
 
     util::Sn76496 chip_;
+    bool v10_ = false;                      // the 1.0's driver
 
     // From the exe
     std::array<uint16_t, 128> dividers_{};  // 1cc8:c72e: the chip's divider of each note (0: none)

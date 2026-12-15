@@ -1,8 +1,9 @@
 // Launcher.exe: the window before the games of the collection. On the left
 // the games (Prince of Persia, Prince of Persia 2 later); on the right the
 // chosen game's versions, the folder of the player's copy (checked against
-// knownFiles.h, which also tells which version it is), the game's language and
-// Play, which starts the game with that folder. It also looks for new
+// each version's own check, knownFilesDos.h and knownFilesSnes.h, which also tell
+// which version it is), the game's language and
+// Play, which starts that version's program with that folder. It also looks for new
 // versions of the collection (updater.h). Its texts in English, Spanish and
 // French (launcherText.h); what it keeps goes to UserData\launcher.ini. It
 // never writes in the game's folder.
@@ -14,7 +15,8 @@
 // --test-panel <about|updates|warning>.
 
 #include "folderDialog.h"
-#include "knownFiles.h"
+#include "knownFilesDos.h"
+#include "knownFilesSnes.h"
 #include "launcherAssets.h"
 #include "launcherText.h"
 #include "updater.h"
@@ -46,6 +48,7 @@ const char* const kWindowTitle = "Prince of Persia Collection: Classic Reborn";
 const char* const kSettingsFile = "launcher.ini";
 // The game's title screen, drawn by the game for the launcher (--title-picture)
 const char* const kTitlePicture = "pop1dos-title.bmp";
+const char* const kSnesTitlePicture = "pop1snes-title.bmp";
 
 // The design's size, in units (pixels at 100 % of Windows' scaling)
 constexpr float kWidth = 1100, kHeight = 700;
@@ -101,7 +104,7 @@ struct Version {
 const Version kVersions[] = {
     {VersionId::Dos, GameId::Pop1, "MS-DOS", "dos", "Game/Prince of Persia/MS-DOS", true, LauncherText::HeroDosYear,
      LauncherText::HeroDosText},
-    {VersionId::Snes, GameId::Pop1, "Super Nintendo", "snes", "Game/Prince of Persia/Super Nintendo", false,
+    {VersionId::Snes, GameId::Pop1, "Super Nintendo", "snes", "Game/Prince of Persia/Super Nintendo", true,
      LauncherText::HeroSnesYear, LauncherText::HeroSnesText},
     {VersionId::FmTowns, GameId::Pop1, "FM Towns", "fmtowns", "Game/Prince of Persia/FM Towns", false,
      LauncherText::HeroFmtYear, LauncherText::HeroFmtText},
@@ -124,9 +127,13 @@ struct Launcher {
     GameId game = GameId::Pop1;
     VersionId version = VersionId::Dos;
     std::string dosFolder;            // Prince of Persia for DOS (UTF-8)
+    std::string snesFolder;           // Prince of Persia for the Super Nintendo: its ROM's folder
     std::string pop1Language = "en";  // the game's language: "en" (the original) or a translation's code
     std::vector<GameLanguage> pop1Languages;    // the translations next to the programs
-    FolderCheck check;
+    FolderCheck check;                // of the chosen version's folder
+    FolderCheck dosCheck;             // each version's folder, as last checked
+    FolderCheck snesCheck;
+    bool versionChanged = false;      // another version chosen: its check and picture
     SDL_Texture* titlePicture = nullptr;
     Panel panel = Panel::None;
     bool updateDismissed = false;     // Not now pressed
@@ -144,6 +151,17 @@ const Version& versionOf(VersionId id)
         if (v.id == id)
             return v;
     return kVersions[0];
+}
+
+// The folder of the chosen version's copy
+std::string& folderOf(Launcher& l)
+{
+    return l.version == VersionId::Snes ? l.snesFolder : l.dosFolder;
+}
+
+const std::string& folderOf(const Launcher& l)
+{
+    return l.version == VersionId::Snes ? l.snesFolder : l.dosFolder;
 }
 
 using platform::programFolder;
@@ -215,16 +233,23 @@ std::string loadedFolder(const std::string& folder)
     return std::filesystem::u8path(programFolder() + folder).make_preferred().u8string();
 }
 
-// With no folder chosen yet (the first start), the game in its folder next
-// to the programs (Game/Prince of Persia/MS-DOS), if it is there
+// With no folder chosen yet (the first start), each version's copy in its
+// folder next to the programs (Game/Prince of Persia/MS-DOS, .../Super
+// Nintendo), if it is there
 void findGameFolder(Launcher& l)
 {
-    if (!l.dosFolder.empty())
-        return;
-    const std::string folder =
-        std::filesystem::u8path(programFolder() + versionOf(VersionId::Dos).folder).make_preferred().u8string();
-    if (checkDosFolder(folder).edition != Edition::None)
-        l.dosFolder = folder;
+    if (l.dosFolder.empty()) {
+        const std::string folder =
+            std::filesystem::u8path(programFolder() + versionOf(VersionId::Dos).folder).make_preferred().u8string();
+        if (checkDosFolder(folder).edition != Edition::None)
+            l.dosFolder = folder;
+    }
+    if (l.snesFolder.empty()) {
+        const std::string folder =
+            std::filesystem::u8path(programFolder() + versionOf(VersionId::Snes).folder).make_preferred().u8string();
+        if (checkSnesFolder(folder).edition != Edition::None)
+            l.snesFolder = folder;
+    }
 }
 
 void loadSettings(Launcher& l)
@@ -251,6 +276,8 @@ void loadSettings(Launcher& l)
                     l.version = v.id;
         } else if (key == "pop1.dos.folder")
             l.dosFolder = loadedFolder(value);
+        else if (key == "pop1.snes.folder")
+            l.snesFolder = loadedFolder(value);
         else if (key == "pop1.language")
             l.pop1Language = value;
     }
@@ -265,22 +292,26 @@ void saveSettings(const Launcher& l)
         << "game=" << (l.game == GameId::Pop2 ? "pop2" : "pop1") << "\n"
         << "version=" << versionOf(l.version).key << "\n"
         << "pop1.dos.folder=" << savedFolder(l.dosFolder) << "\n"
+        << "pop1.snes.folder=" << savedFolder(l.snesFolder) << "\n"
         << "pop1.language=" << l.pop1Language << "\n";
 }
 
 // --- The game ------------------------------------------------------------------
 
+// Each version is a program of its own (their engines share nothing)
 #ifdef _WIN32
-const char* const kGameProgram = "PrinceOfPersia.exe";
+const char* const kDosProgram = "PrinceOfPersia.exe";
+const char* const kSnesProgram = "PrinceOfPersiaSNES.exe";
 #else
-const char* const kGameProgram = "PrinceOfPersia";
+const char* const kDosProgram = "PrinceOfPersia";
+const char* const kSnesProgram = "PrinceOfPersiaSNES";
 #endif
 
-// Starts the game with those arguments; waits for it to end if asked (its
-// exit code in `exitCode`). False if it could not be started
-bool runGame(const std::vector<std::string>& args, bool wait, int* exitCode = nullptr)
+// Starts the chosen version's program with those arguments; waits for it to
+// end if asked (its exit code in `exitCode`). False if it could not be started
+bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait, int* exitCode = nullptr)
 {
-    const std::string program = programFolder() + kGameProgram;
+    const std::string program = programFolder() + (l.version == VersionId::Snes ? kSnesProgram : kDosProgram);
     std::vector<const char*> argv = {program.c_str()};
     for (const std::string& arg : args)
         argv.push_back(arg.c_str());
@@ -315,16 +346,17 @@ void loadTitlePicture(Launcher& l, SDL_Renderer* renderer)
         SDL_DestroyTexture(l.titlePicture);
         l.titlePicture = nullptr;
     }
-    if (l.check.edition != Edition::Dos13)
+    if (l.check.edition == Edition::None || l.check.edition == Edition::Unknown)
         return;
     const std::string folder = platform::userDataFolder("launcher");
     if (folder.empty())
         return;
-    const std::string path = folder + kTitlePicture;
+    const bool snes = l.version == VersionId::Snes;
+    const std::string path = folder + (snes ? kSnesTitlePicture : kTitlePicture);
     std::error_code error;
     std::filesystem::remove(std::filesystem::u8path(path), error);
     int code = 1;
-    if (!runGame({"--game-folder", l.dosFolder, "--title-picture"}, true, &code) || code != 0)
+    if (!runGame(l, {"--game-folder", folderOf(l), "--title-picture"}, true, &code) || code != 0)
         return;
     SDL_Surface* surface = SDL_LoadBMP(path.c_str());
     if (!surface)
@@ -337,7 +369,26 @@ void loadTitlePicture(Launcher& l, SDL_Renderer* renderer)
 
 void checkFolder(Launcher& l, SDL_Renderer* renderer)
 {
-    l.check = checkDosFolder(l.dosFolder);
+    if (l.version == VersionId::Snes)
+        l.check = l.snesCheck = checkSnesFolder(l.snesFolder);
+    else
+        l.check = l.dosCheck = checkDosFolder(l.dosFolder);
+    loadTitlePicture(l, renderer);
+}
+
+// At the start: every version's folder, then the chosen one's picture
+void checkAllFolders(Launcher& l, SDL_Renderer* renderer)
+{
+    l.dosCheck = checkDosFolder(l.dosFolder);
+    l.snesCheck = checkSnesFolder(l.snesFolder);
+    l.check = l.version == VersionId::Snes ? l.snesCheck : l.dosCheck;
+    loadTitlePicture(l, renderer);
+}
+
+// Another version chosen: its last check and its picture
+void versionChosen(Launcher& l, SDL_Renderer* renderer)
+{
+    l.check = l.version == VersionId::Snes ? l.snesCheck : l.dosCheck;
     loadTitlePicture(l, renderer);
 }
 
@@ -349,12 +400,17 @@ bool hasProblems(const FolderCheck& check)
 // The chosen version can be played now
 bool canPlay(const Launcher& l)
 {
-    return l.version == VersionId::Dos && (l.check.edition == Edition::Dos13 || l.check.edition == Edition::Unknown);
+    if (l.version == VersionId::Snes)
+        return l.check.edition == Edition::SnesUsa;
+    return l.version == VersionId::Dos && l.check.edition != Edition::None;
 }
 
 void play(Launcher& l)
 {
-    if (!runGame({"--game-folder", l.dosFolder, "--language", l.pop1Language}, false)) {
+    std::vector<std::string> args = {"--game-folder", folderOf(l)};
+    if (l.version != VersionId::Snes)
+        args.insert(args.end(), {"--language", l.pop1Language});
+    if (!runGame(l, args, false)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, text(l, LauncherText::NotStarted), nullptr);
         return;
     }
@@ -498,9 +554,9 @@ void drawCheckMark(float x, float y, ImU32 colour, bool tick)
 void chooseFolder(Launcher& l, SDL_Window* window, SDL_Renderer* renderer)
 {
     std::string chosen;
-    if (!chooseFolderNative(window, l.dosFolder, text(l, LauncherText::ChooseFolderTitle), chosen))
+    if (!chooseFolderNative(window, folderOf(l), text(l, LauncherText::ChooseFolderTitle), chosen))
         return;
-    l.dosFolder = chosen;
+    folderOf(l) = chosen;
     saveSettings(l);
     checkFolder(l, renderer);
 }
@@ -532,6 +588,7 @@ void drawSide(Launcher& l, const Fonts& f)
         if (pressArea(g.name, 22, y, 278, y1, l.panel == Panel::None, &hovered) && !chosen) {
             l.game = g.id;
             l.version = g.id == GameId::Pop1 ? VersionId::Dos : VersionId::Pop2Dos;
+            l.versionChanged = true;
             saveSettings(l);
         }
         d->AddRectFilled(U(22, y), U(278, y1), chosen ? kSelected : hovered ? kButton : IM_COL32(0, 0, 0, 0),
@@ -613,11 +670,11 @@ LauncherText versionState(const Launcher& l, const Version& v, ImU32& colour)
     if (!v.playable)
         return LauncherText::StateLater;
     colour = kWarn;
-    if (l.dosFolder.empty() || l.check.edition == Edition::None)
+    const bool snes = v.id == VersionId::Snes;
+    const FolderCheck& check = snes ? l.snesCheck : l.dosCheck;
+    if ((snes ? l.snesFolder : l.dosFolder).empty() || check.edition == Edition::None)
         return LauncherText::StateNoFolder;
-    if (l.check.edition == Edition::Dos10)
-        return LauncherText::StateLater;
-    if (hasProblems(l.check))
+    if (hasProblems(check) || (snes && check.edition != Edition::SnesUsa))
         return LauncherText::StateCheck;
     colour = kOk;
     return LauncherText::StateReady;
@@ -632,12 +689,11 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     // The picture and what the version is
     const float px0 = kMainLeft, py0 = 28, px1 = px0 + 266, py1 = py0 + 200;
     d->AddRectFilled(U(px0, py0), U(px1, py1), kSlot, 8 * s_scale);
-    if (l.titlePicture && l.version == VersionId::Dos)
+    if (l.titlePicture)
         d->AddImageRounded(ImTextureID(intptr_t(l.titlePicture)), U(px0, py0), U(px1, py1), ImVec2(0, 0), ImVec2(1, 1),
                            IM_COL32_WHITE, 8 * s_scale);
     else {
-        // The 1.0 will be played later: its picture too
-        const bool later = !v.playable || l.check.edition == Edition::Dos10;
+        const bool later = !v.playable;
         const char* note = text(l, later ? LauncherText::PictureSoon : LauncherText::PictureLater);
         const float tw = 226;
         const float th = f.small->CalcTextSizeA(f.small->FontSize, FLT_MAX, tw * s_scale, note).y / s_scale;
@@ -661,6 +717,7 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
         bool hovered = false;
         if (pressArea(other.key, x, 268, x + 170, 320, free, &hovered) && !chosen) {
             l.version = other.id;
+            l.versionChanged = true;
             saveSettings(l);
         }
         d->AddRectFilled(U(x, 268), U(x + 170, 320), chosen ? kSelected : hovered ? kButton : kSide, 8 * s_scale);
@@ -677,8 +734,9 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     const float browseLeft = kMainRight - 118;
     d->AddRectFilled(U(kMainLeft, 360), U(browseLeft - 10, 402), kSide, 8 * s_scale);
     d->AddRect(U(kMainLeft, 360), U(browseLeft - 10, 402), kLine, 8 * s_scale, 0, s_scale);
-    const bool hasFolder = v.playable && !l.dosFolder.empty();
-    std::string path = hasFolder ? l.dosFolder : text(l, LauncherText::FolderNone);
+    const bool snes = l.version == VersionId::Snes;
+    const bool hasFolder = v.playable && !folderOf(l).empty();
+    std::string path = hasFolder ? folderOf(l) : text(l, LauncherText::FolderNone);
     const float pathRoom = browseLeft - 10 - kMainLeft - 28;
     if (textWidth(f.normal, path.c_str()) > pathRoom) {
         while (path.size() > 4 && textWidth(f.normal, ("\xE2\x80\xA6" + path).c_str()) > pathRoom)
@@ -696,12 +754,14 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
         bool tick = false;
         std::string line;
         char part[160];
-        if (l.dosFolder.empty())
+        if (folderOf(l).empty())
             line = text(l, LauncherText::CheckNone);
+        else if (snes && (l.check.edition == Edition::None || l.check.edition == Edition::Unknown))
+            line = text(l, LauncherText::CheckNoRom);
+        else if (snes && l.check.edition == Edition::SnesJapan)
+            line = text(l, LauncherText::CheckSnesLater);
         else if (l.check.edition == Edition::None)
             line = text(l, LauncherText::CheckNotGame);
-        else if (l.check.edition == Edition::Dos10)
-            line = text(l, LauncherText::Check10);
         else if (!hasProblems(l.check)) {
             line = text(l, LauncherText::CheckOk);
             colour = kOk;
@@ -727,11 +787,17 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     d->AddRectFilled(U(kMainLeft, 472), U(kMainLeft + 240, 510), kSide, 8 * s_scale);
     d->AddRect(U(kMainLeft, 472), U(kMainLeft + 240, 510), kButtonLine, 8 * s_scale, 0, s_scale);
     LauncherText found = LauncherText::DetectedNone;
-    if (v.playable && !l.dosFolder.empty()) {
-        if (l.check.edition == Edition::Dos13)
+    if (v.playable && !folderOf(l).empty()) {
+        if (l.check.edition == Edition::SnesUsa)
+            found = LauncherText::DetectedSnesUsa;
+        else if (l.check.edition == Edition::SnesJapan)
+            found = LauncherText::DetectedSnesJapan;
+        else if (l.check.edition == Edition::Dos13)
             found = LauncherText::Detected13;
         else if (l.check.edition == Edition::Dos10)
             found = LauncherText::Detected10;
+        else if (l.check.edition == Edition::Dos10Es)
+            found = LauncherText::Detected10Es;
         else if (l.check.edition == Edition::Unknown)
             found = LauncherText::DetectedUnknown;
     }
@@ -743,15 +809,19 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     spacedText(f.label, lx, 452, kDim, text(l, LauncherText::GameLanguageLabel), 2);
     ImGui::SetCursorScreenPos(U(lx, 472));
     ImGui::SetNextItemWidth(260 * s_scale);
-    ImGui::BeginDisabled(!free);
+    // The project's translations are of the DOS version's texts
+    ImGui::BeginDisabled(!free || snes);
     ImGui::PushFont(f.normal);
-    std::string shown = text(l, LauncherText::GameLanguageEnglish);
+    // No translation: the copy's own language (the Spanish 1.0's is Spanish)
+    const LauncherText original =
+        l.check.edition == Edition::Dos10Es ? LauncherText::GameLanguageSpanish : LauncherText::GameLanguageEnglish;
+    std::string shown = text(l, original);
     for (const GameLanguage& language : l.pop1Languages) {
         if (language.code == l.pop1Language)
             shown = language.name;
     }
     if (ImGui::BeginCombo("##gameLanguage", shown.c_str())) {
-        if (ImGui::Selectable(text(l, LauncherText::GameLanguageEnglish), l.pop1Language == "en")) {
+        if (ImGui::Selectable(text(l, original), l.pop1Language == "en")) {
             l.pop1Language = "en";
             saveSettings(l);
         }
@@ -783,7 +853,7 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
         if (exit)
             l.quit = true;
     }
-    const bool needsFolder = v.playable && (l.dosFolder.empty() || l.check.edition == Edition::None);
+    const bool needsFolder = v.playable && (folderOf(l).empty() || l.check.edition == Edition::None);
     const bool ready = canPlay(l);
     const char* label = text(l, needsFolder ? LauncherText::ChooseFolder : LauncherText::Play);
     const float playLeft = kMainRight - std::max(230.0f, textWidth(f.play, label) + 22 * 2 + 30);
@@ -956,7 +1026,7 @@ int main(int argc, char* argv[])
     if (!SDL_Init(SDL_INIT_VIDEO))
         return 1;
     Launcher l;
-    std::string testShot, testPanel;
+    std::string testShot, testPanel, givenFolder;
 #if POP1_DEV_TOOLS
     // The tests' captures, for development only
     for (int k = 1; k + 1 < argc; ++k)
@@ -974,7 +1044,7 @@ int main(int argc, char* argv[])
         const std::string option = argv[k], value = argv[k + 1];
         // A folder given (from Visual Studio, or a test) when none was chosen yet
         if (option == "--game-folder" && (l.dosFolder.empty() || testing))
-            l.dosFolder = value;
+            givenFolder = value;
         else if (testing && option == "--test-language") {
             for (int n = 0; n < int(LauncherLanguage::Count); ++n)
                 if (value == languageCode(LauncherLanguage(n)))
@@ -991,6 +1061,9 @@ int main(int argc, char* argv[])
         } else if (testing && option == "--test-panel")
             testPanel = value;
     }
+    // A test: the folder of the version it shows; otherwise the DOS one
+    if (!givenFolder.empty())
+        (testing ? folderOf(l) : l.dosFolder) = givenFolder;
     findGameFolder(l);
     if (testPanel == "about")
         l.panel = Panel::About;
@@ -1036,8 +1109,7 @@ int main(int argc, char* argv[])
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
-    if (!l.dosFolder.empty())
-        checkFolder(l, renderer);
+    checkAllFolders(l, renderer);
     if (!testing) {
         saveSettings(l);
         // What the last update left, then a look for a newer version
@@ -1066,6 +1138,10 @@ int main(int argc, char* argv[])
                         l.quit = true;
                 }
             } while (SDL_PollEvent(&event));
+        }
+        if (l.versionChanged) {
+            l.versionChanged = false;
+            versionChosen(l, renderer);
         }
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();

@@ -96,6 +96,27 @@ PadKeys padKeys()
     return keys;
 }
 
+ConsoleButtons padConsoleButtons()
+{
+    ConsoleButtons held;
+    if (!pad)
+        return held;
+    const PadKeys keys = padKeys();
+    held.up = keys.up;
+    held.down = keys.down;
+    held.left = keys.left;
+    held.right = keys.right;
+    held.a = button(SDL_GAMEPAD_BUTTON_EAST);
+    held.b = button(SDL_GAMEPAD_BUTTON_SOUTH);
+    held.x = button(SDL_GAMEPAD_BUTTON_NORTH);
+    held.y = button(SDL_GAMEPAD_BUTTON_WEST);
+    held.l = button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay;
+    held.r = button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay;
+    held.start = button(SDL_GAMEPAD_BUTTON_START);
+    held.select = button(SDL_GAMEPAD_BUTTON_BACK);
+    return held;
+}
+
 void closeGamepads()
 {
     if (pad)

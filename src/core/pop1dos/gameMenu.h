@@ -47,7 +47,7 @@ public:
 
 private:
     enum class Page { Main, Video, Sound };
-    enum class Item { Continue, VideoPage, SoundPage, Quit, Screen, Graphics, Crt, Device, MusicVolume, EffectsVolume, Back };
+    enum class Item { Continue, VideoPage, SoundPage, Quit, Screen, ExactPixels, Graphics, Crt, Device, MusicVolume, EffectsVolume, Back };
 
     const std::vector<Item>& items() const;
     std::string label(Item item) const;

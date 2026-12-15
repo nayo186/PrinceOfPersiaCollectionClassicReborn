@@ -57,6 +57,18 @@ Técnicas que funcionaron (o no) y que sirven para otros juegos.
   un número entero de veces. Primero se amplía por un entero con bordes duros
   y después, suave, hasta el tamaño final: los píxeles quedan iguales y
   nítidos.
+- **Píxeles exactos** (opción): enteros distintos a lo ancho y a lo alto
+  (4×5 en 1080, 6×7 en 1440, 5×6 en 1200) con la forma a menos de un 5 %
+  de 4:3 y bordes negros; si ninguno cabe, la ampliación suave de siempre.
+  Para comprobarlo, capturar la ventana oculta a ese tamaño y compararla
+  con el cuadro del juego repetido: 0 píxeles distintos.
+- **Parpadeo que pone el monitor**: si el jugador ve temblar el fondo y los
+  cuadros del motor son idénticos, hacer un vídeo sin compresión con esos
+  cuadros (`libx264rgb -qp 0`) y que lo mire: si ahí también lo ve, es su
+  monitor (contraste dinámico o el panel con tramas finas), no el juego.
+  Un vídeo grabado con compresión no sirve: la compresión añade su propio
+  temblor en las tramas.
+- Fundir las tramas en un color liso no lo quitó: no era la trama.
 
 ## Leer el original sin copiarlo
 
@@ -380,3 +392,119 @@ efecto.
 - **Probar cada texto en su sitio sin jugar**: un archivo de idioma de
   prueba que pone cada frase en el texto del nivel (`level = ...`) y una
   captura por frase enseña toda la barra de abajo en un minuto.
+
+## Otra versión del mismo ejecutable (2026-12-13)
+
+- **Emparejar funciones por su huella**: la secuencia de instrucciones sin
+  direcciones ni desplazamientos (`FunctionPrints.java`) empareja de golpe
+  la mitad de las funciones; las demás salen siguiendo las llamadas de las
+  ya emparejadas (si A ↔ A', la n-ésima llamada de A ↔ la n-ésima de A',
+  `CallLists.java`). Después basta con comparar el descompilado
+  normalizado (sin direcciones) de cada pareja: casi todas las diferencias
+  eran solo direcciones movidas.
+- **Traducir direcciones por tramos, no una a una**: los datos se mueven en
+  bloques corridos. Comparar los dos segmentos de datos da los tramos y su
+  desplazamiento, y dentro de cada tramo cada byte distinto se explica
+  (puntero movido o cambio real). Ojo: **una tabla de punteros al código
+  sale distinta entera** y la comparación la deja fuera aunque esté en su
+  sitio; hay que mirar los huecos entre tramos y no darlos por perdidos.
+- **Código alineado byte a byte**: para trozos sin funciones claras (las
+  escenas, llamadas por punteros), alinear el código de las dos versiones
+  da la tabla de direcciones equivalentes.
+- **Un ejecutable que no se parece a nada puede estar comprimido**: un
+  tamaño distinto y el texto «Packed file is corrupt» delatan EXEPACK.
+  Descomprimido, una "versión rara" resultó ser la misma con los textos
+  traducidos y la protección quitada: se soporta gratis.
+- **Las pruebas descubren lo que la comparación no ve**: saltar de nivel
+  con el truco y mirar las capturas encontró las escenas que faltaban.
+
+
+## Estudiar un juego de consola sin emularlo en el motor (2026-12-14)
+
+- **El emulador como instrumento, no como motor**: Mesen 2 en modo de
+  prueba (`--testrunner`, sin ventana útil, sin sonido) con scripts Lua que
+  escriben archivos: qué instrucciones se ejecutan y con qué banderas, en
+  qué cuadro empieza cada rutina, qué lee de la ROM y la memoria completa
+  (RAM, vídeo, paleta, registros) en un cuadro elegido. Así se sabe dónde
+  mirar en el código y se comprueba lo hecho, pero el motor no emula nada.
+- **Desensamblar con las banderas reales**: en el 65816 el tamaño de cada
+  instrucción depende de las banderas M y X; Ghidra las pierde entre
+  rutinas. Un desensamblador propio que use las banderas grabadas en la
+  traza de Mesen sale sin errores.
+- **Comprobar byte a byte**: el descompresor se da por bueno cuando su
+  salida es igual a la memoria de Mesen justo al acabar la rutina, y cuando
+  cada recurso termina exactamente donde empieza el siguiente.
+- **Un dibujante de prueba antes que el motor**: un prototipo en Python del
+  chip de imagen alimentado con la memoria de Mesen dio el título idéntico
+  punto por punto; después el C++ se compara igual, buscando el cuadro
+  equivalente (el emulador muestra la imagen con algún cuadro de retraso).
+- **El tiempo de CPU sí se mide**: lo que la consola tarda en descomprimir
+  con la pantalla apagada no está escrito en el código; se mide en Mesen y
+  se apunta como medido.
+- **Pasar a C++ un programa lineal con esperas**: una cola de pasos (acción
+  y cuadros que espera después); los bucles con condición se vuelven a
+  poner al principio de la cola. Cada paso, con la dirección de la ROM que
+  copia.
+
+## Un programa por versión cuando los motores no comparten nada (2026-12-14)
+
+- En una trilogía con el mismo motor (*Alone in the Dark*), un solo
+  programa ahorra repetir casi todo. Con dos versiones del mismo juego que
+  por dentro son juegos distintos (PC y consola: otros datos, otro dibujo,
+  otro sonido, otros niveles), juntarlas no ahorra nada y las ata: un error
+  de compilación en una deja sin la otra y unas opciones compartidas hacen
+  que cambiar una rompa la otra.
+- Se hizo así: una biblioteca común (`util` + `platform`: ventana, sonido,
+  mando, `UserData`) y un ejecutable por versión, cada uno con su `core/` y
+  su `app/`; cada versión escribe sus opciones y su registro en su propia
+  carpeta de `UserData`; el launcher es el único que conoce todas y arranca
+  el programa de la elegida.
+- Regla: al cambiar algo de lo común se prueban todas las versiones.
+- Android pide un solo programa por aplicación: ahí se juntan al
+  empaquetar, sin mezclar el código.
+
+## Una versión de consola traducida de otra: buscar sus rutinas por las constantes
+
+- La lógica de juego de *Prince of Persia* de Super Nintendo es una
+  traducción casi línea a línea de la de Apple II (mismas variables por
+  personaje, mismos guiones de animación, mismas comparaciones), aunque los
+  gráficos y los niveles son otros. Leer el 65816 sin guía es lento; con el
+  código de Apple II al lado, cada rutina se reconoce por sus constantes.
+- Lo que funcionó: buscar en la ROM los bytes de una serie de comparaciones
+  característica de una rutina del original (por ejemplo `CMP #6`,
+  `CMP #5`, `LDA posición`, `CMP #109` de `CHECKFLOOR`) con un patrón
+  binario; aparece en un solo sitio y desde ahí se sigue a las llamadas.
+  Las tablas y constantes propias de la consola (alturas de las filas,
+  números de secuencia) se leen después en esa rutina, no se suponen.
+- Para comprobar la lógica sin imágenes: grabar en el emulador, cuadro a
+  cuadro, los 16 bytes del personaje mientras el juego se juega solo (o con
+  pulsaciones de guion), y comparar con los mismos bytes del motor propio
+  turno a turno. Si los bytes coinciden, el dibujo solo puede fallar en la
+  parte de dibujar.
+- Las capas que la consola compone a mano (losetas fabricadas juntando dos
+  piezas con máscara, por falta de capas) se pueden comprobar por el mapa y
+  las losetas en memoria antes de mirar la imagen: si memoria y vídeo son
+  iguales al emulador, la imagen también.
+
+## Comparar una demostración grabada en el emulador (2026-12-15)
+
+- **Qué funcionó**: la demostración de un juego es una partida que se juega
+  sola con un guion fijo, la misma cada vez. Grabar en el emulador, cuadro a
+  cuadro, unos pocos bytes del personaje (habitación, posición, postura) y
+  sacar los mismos con una opción de pruebas del motor (`--test-watch`), y
+  comparar solo **los cambios** (no los cuadros), encuentra el primer fallo
+  aunque los dos vayan unos cuadros desfasados. Así salió un error al cambiar
+  de habitación hacia arriba que en partida parecía una muerte sin motivo.
+- **Qué no**: alinear los dos registros buscando el desfase con más cuadros
+  iguales: al principio casi todo está quieto y cualquier desfase «acierta».
+  Mejor alinear por el primer cambio de un valor que se sabe que cambia
+  (el comienzo del nivel).
+
+## Probar estados difíciles de alcanzar escribiendo en la memoria (2026-12-15)
+
+- **Qué funcionó**: una opción de pruebas que escribe un byte de la memoria
+  del juego en un cuadro dado (`--test-poke`), lo mismo que se hace en el
+  emulador con un script. Por ejemplo, poner «siguiente nivel» en el nivel 1
+  enseña la ventana de fin de nivel y el fundido sin jugar el nivel entero, y
+  se compara con el emulador haciendo lo mismo.
+

@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "platform/gamepad.h"
 #include "platform/indexedFrame.h"
+#include "platform/rgbFrame.h"
 
 namespace platform {
 
@@ -44,6 +46,13 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys);
 // The keys held down right now (all up while the window is not in front).
 HeldKeys heldKeys();
 
+// A console's pad held right now (all up while the window is not in front):
+// the pad's buttons (padConsoleButtons) and, on the keyboard, the arrows
+// (and keypad) as the directional pad, Shift as A, Space as B, Ctrl as X,
+// T as Y, Q as L, W as R, Enter as Start (not with Alt) and Esc or
+// Backspace as Select
+ConsoleButtons consoleButtons();
+
 // Full screen (the desktop's size: the screen's resolution never changes)
 // or back to the window.
 void setFullscreen(bool fullscreen);
@@ -51,6 +60,16 @@ void setFullscreen(bool fullscreen);
 // Shows a frame in the window: as large as fits, with the 4:3 shape of the
 // monitors the game was made for, and black bands around it.
 void presentFrame(const IndexedFrame& frame);
+
+// The same for a frame with its own colours, of its own size (a console's
+// 256x224), also shown at 4:3.
+void presentFrame(const RgbFrame& frame);
+
+// Exact pixels (off at first): every pixel of the game the same whole number
+// of the screen's pixels wide and high, so that the dithered shadows do not
+// shimmer; black bands around, and a shape a little off 4:3 (at most 5 %).
+// Where no whole size fits (a small window) the frame is shown as usual.
+void setExactPixels(bool on);
 
 // The look of an old monitor over the frame (off at first): each of the
 // game's lines as a beam, bright in its middle and darker at its edges,

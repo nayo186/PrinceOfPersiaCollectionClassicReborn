@@ -663,3 +663,119 @@ Más (2026-12-13):
 | `1000:18fe` | Palacio en VGA: al cambiar de habitación, los colores de las piedras de los muros: 3 filas × 4 líneas × 11 piedras, `0x66+azar(3)` en las líneas pares y `0x61+azar(3)` en las impares, sin repetir el anterior; semilla = la habitación. |
 | `1000:b320`, `1000:b7fc` | `add_wipetable`: rectángulos de un color (hasta 300); se pintan antes de la tabla de atrás (capa 0) o antes de la de delante (capa 1). |
 | `1000:c7a3` (palacio, VGA) | Cada muro: 5 rectángulos con los colores de sus piedras y los bordes (imágenes 3-17 del grupo 7, una de dos al azar) pintados con el color 6 (`0x46`). |
+
+## La versión 1.0 (2026-12-13, rama `dos10`)
+
+Copia de trabajo: `PRINCE.EXE` de 129.504 bytes (CRC `2EA59CC1`, texto
+«PRINCE OF PERSIA  V1.0»), de trabajo en la carpeta `pop1-data-10`. La
+otra 1.0 (123.335 bytes, `D:\Abandonware\Prince of Persia\PoP1`, de trabajo
+en `pop1-data-10es`) es **la misma 1.0 traducida al español**: ver «La 1.0 en
+español» al final.
+
+- **Archivos**: `LEVELS.DAT`, `KID.DAT`, los guardias, `PV.DAT`, `FAT.DAT`,
+  `SHADOW.DAT`, `VIZIER.DAT` y los de EGA/CGA son iguales que en la 1.3.
+  Cambian (mismos números de recurso, otro contenido): `VDUNGEON.DAT` (72
+  imágenes), `VPALACE.DAT` (5), `TITLE.DAT` (3), `SKEL.DAT` (2), los
+  `DIGISND*.DAT` y los `MIDISND*.DAT`. `PRINCE.DAT` no trae los recursos 20
+  (el tinte de los niveles) ni 65535. No hay `MT32SND*.DAT` ni `SETUP.EXE`.
+- En Ghidra: `PRINCE10.EXE` en el mismo proyecto (`run.ps1 -Program
+  PRINCE10.EXE ...`), con `FixNearCalls` pasado (34 llamadas, 2 funciones
+  nuevas): 830 funciones. Cabecera de 0x18b0 bytes; entrada `26ac:02bc`;
+  **DGROUP `2ace`** (`MOV DI,0x1ace` del arranque; en la 1.3, `2ba3`).
+- **El código está repartido en muchos más segmentos** (`124f`, `1368`,
+  `147f`, `1532`, `15de`, `16cb`, `1855`, `19c2`, `1c79`, la biblioteca de C
+  en `28d5`-`29f8`...): las direcciones de código de la 1.3 no sirven.
+- **Funciones emparejadas** por su huella (`tools/ghidra/FunctionPrints.java`:
+  instrucciones sin direcciones): de las 848 de la 1.3, 418 son idénticas en
+  la 1.0, 168 casi (parecido ≥ 0,85) y 102 con cambios; 160 no tienen
+  pareja (sobre todo `1cc8:65xx`-`74xx` y `1cc8:d1xx`-`e1xx`, y teclas y
+  opciones en `1000:02xx`-`0axx`). En la 1.0 quedan 142 sin pareja (gran
+  parte en `1c79:6exx`-`8cxx`: otro código de sonido).
+- Cambiadas entre las que ya tienen nombre: `pop_main`, `load_level_graphics`
+  (sin tinte), `start_game`, `process_key`, `do_startpos`, `load_level`,
+  `save_game`/`load_game`, `get_tile`, `get_tile_to_draw`, `trigger_button`,
+  `alter_tile`, `draw_tile_anim`, `show_title` y las de abrir y descomprimir
+  los `.DAT`. Falta ver en cada una si cambia lo que hace o solo cómo está
+  compilada.
+- **Datos (DS)**: unos 11.700 de los 13.904 bytes de la 1.3 están en la 1.0,
+  en tramos corridos (p. ej. `DS:10e6`-`199c` de la 1.3 = `DS:0fd6`-`188a`
+  de la 1.0, −0x112; `DS:2386`-`2910` = −0x112). Tablas del motor sin
+  pareja en la comparación: `DS:0378` (nombres de los guardias), `DS:03b2`
+  (tinte, no existe), `DS:0f44` y `DS:0fbc` (habilidades de los guardias),
+  `DS:10b2` (escenas: punteros al código) y las de los controladores de
+  música (`DS:0215`, `DS:0224`, `1b4c`, `1b6e`, `c72e`...).
+
+### Lo que se hace distinto con la 1.0 (comprobado en Ghidra)
+
+- **Direcciones de datos**: el motor pregunta con las de la 1.3 y
+  `PrinceExe` las traduce por tramos (`kStretches10` en `princeExe.cpp`):
+  `0112` → `0a06`; `0186`-`0214` +108; `0231`-`02a5` +92; `02ea`-`03b2` +66;
+  `03d2`-`03ff` +34; `0a5a`-`0b32` −300; `0b32`-`0c51` −276; `0c51`-`2a78`
+  −274; `2a82`-`2fca` −276; `3116`-`316a` −276. En cada tramo todos los
+  bytes distintos son punteros movidos o diferencias reales que se leen
+  solas: el sonido 49 se puede cortar (`DS:261d`), la prioridad de los
+  sonidos 10 y 48 (`DS:2630`, `DS:2656`). Los punteros que guardan los
+  propios datos (secuencias, nombres de los guardias) se leen con
+  `nativeByte`/`nativeWord` en la dirección de la 1.0.
+- **Escenas**: la tabla `DS:10b2` (en la 1.0 `DS:0fa0`) guarda punteros
+  lejanos al código, `124f:xxxx` en la 1.0. El código de las escenas es el
+  mismo instrucción a instrucción (comparado: solo cambian las direcciones y
+  una llamada a `stop_sounds`); el motor convierte `034d`, `03b7`, `0525`,
+  `0584`, `05b8` en `2c95`, `2cff`, `2e75`, `2ed4`, `2f08` de la 1.3
+  (`cutsceneBeforeLevel`).
+- **Espada del esqueleto** (blitter `0x4f` en el nivel 3): no existe en la
+  1.0 (`19c2:20ca`).
+- **Tinte de los niveles**: no existe (sin `DS:03b2` ni el recurso 20).
+- **Créditos**: la página se dibuja en x = `0x1a` (la 1.3, `0x17`) y trae
+  otros nombres (Leila Bronstein; sin Michael Barrett). Traducciones: clave
+  `credits10`.
+- **Teclas** (`process_key`, `1000:04cd`): los trucos funcionan también en el
+  nivel 15. En el nivel 15, Shift+L va al nivel de `DS:009e` (el nivel de la
+  protección contra copia, como `DS:012e` de la 1.3): sin protección, el
+  motor no lo usa. La palabra de los trucos es `megahit` (la 1.3,
+  `improved`); el motor acepta las dos.
+- **Guardar** (`save_game`, `1000:1d45`): si falla, además del texto suena
+  un pitido del altavoz que el exe guarda en `1a90:0000` (1000 Hz, 20
+  interrupciones de 60 Hz); el motor lo toca con `play_speaker_data`.
+- **Arranque**: no lee `SETUP.CFG`; los números de la protección se sacan
+  antes del título (no importa: el motor no tiene protección).
+
+### Sonido y música de la 1.0
+
+- **Dispositivos** por la línea de órdenes (`1000:1f7b`): `stdsnd` 0,
+  `adlib` 1, `gblast` 2, `sblast` 3, `covox` 4 (Covox Sound Master; el motor
+  no lo tiene), `ibmg` 5 (PS/1), `tandy` 6. Instrumentos: los 1-3 usan el
+  recurso 1 de `PRINCE.DAT` (18 instrumentos en la 1.0, ninguno de
+  percusión), los 4-6 el recurso 2 (igual que en la 1.3).
+- **Secuenciador** (`1c79:866c`, `8855`; reloj en `877b`): cuando la pista 0
+  llega a su final, la canción acaba (y puede repetirse): lo que quede de
+  las otras pistas se corta. Solo las canciones 35 y 36 tienen pistas más
+  largas que la 0. `readMidiFile(..., endWithFirstTrack)`.
+- **AdLib** (`1c79:68fe`, datos en el segmento de imagen `1a73`): igual que
+  el de la 1.3 (escala de volumen, reparto de voces, sysex), pero sin
+  controladores ni curva de tono (funciones B y E vacías) y con 12
+  frecuencias en `0x30` (0x200…0x3c7). Ranuras en `0x192`.
+- **Tandy** (`1c79:890e`, datos en `1ac9`): mismas voces y envolventes, 60
+  interrupciones por segundo, sin controladores, curva de tono, sysex ni
+  transporte. Su tabla de notas (`0c79:8a59` del código) viene ya preparada
+  para el chip (byte bajo `0x80 | 4 bits`, alto 6 bits); deshecha, da los
+  mismos divisores que la 1.3. Instrumento por defecto en `1ac9:002c`.
+- **Game Blaster** (`1c79:7a28`, datos en `1a92`): el 97,7 % del código es
+  el de la 1.3; datos iguales salvo la tabla de funciones.
+- **Altavoz** (`1c79:7640`, interrupción `76a0`): igual que la 1.3.
+- `play_sound_from_buffer` (`1c79:7220`): como el de la 1.3 (tipo por los
+  bits bajos; digitalizado en `1c79:74f0`, que solo toca 8 bits).
+
+### La 1.0 en español
+
+`PRINCE.EXE` de 123.335 bytes (CRC `15F474BB`) **comprimido con EXEPACK**
+(el compresor del enlazador de Microsoft). Descomprimido
+(`util/exepack.cpp`) es la misma imagen de 123.184 bytes que la 1.0 inglesa,
+con el mismo arranque, y solo 389 bytes distintos: los textos del
+segmento de datos traducidos en su sitio («NIVEL 2», «FALTAN 60 MINS.»,
+«EN PAUSA»...) y un parche que salta la protección contra copia (código en
+`DS:0008`, llamado desde `0496:0000`; `DS:009e` = 2). De los demás
+archivos solo cambia `TITLE.DAT` (51.924 bytes: los dibujos de la historia,
+créditos «Traducido por» y letreros en español). El motor la lee como la
+1.0 (`PrinceExe` sin cabecera), así que todo lo de arriba vale igual.
+

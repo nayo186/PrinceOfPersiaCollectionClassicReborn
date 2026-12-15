@@ -7,6 +7,14 @@ namespace {
 constexpr uint16_t kCodeSegment = 0x0CC8;       // 1cc8 as the docs give it
 constexpr uint16_t kDividers = 0xC72E;          // 128 words
 constexpr uint16_t kDefaultInstrument = 0x1BA1; // segment of the init's instrument (1cc8:c3bf)
+// The 1.0's driver (1c79:890e, its data in 1ac9:0000): the same voices and
+// envelopes, with no pitch bend, controllers or system exclusive. Its table
+// of notes keeps each divider as the two bytes the chip is sent
+// (0x80 | low 4 bits, then the high 6)
+constexpr uint16_t kCodeSegment10 = 0x0C79;
+constexpr uint16_t kDividers10 = 0x8A59;
+constexpr uint16_t kDefaultInstrument10 = 0x1AC9;  // at offset 0x2c (1c79:89c3)
+constexpr uint16_t kDefaultInstrumentAt10 = 0x2C;
 constexpr int kInstrumentSize = 5;
 constexpr int kTickRate = 60;                   // the init's answer (1cc8:c3c8)
 
@@ -21,15 +29,25 @@ TandyMusic::TandyMusic() : MusicDriver(kTickRate), chip_(kRate) {}
 void TandyMusic::load(const PrinceExe& exe, const std::vector<uint8_t>& instruments)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    v10_ = exe.isV10();
     for (size_t i = 0; i < dividers_.size(); ++i) {
+        if (v10_) {
+            const uint16_t at = uint16_t(kDividers10 + i * 2);
+            const int low = exe.farByte(kCodeSegment10, at);
+            const int high = exe.farByte(kCodeSegment10, uint16_t(at + 1));
+            dividers_[i] = low == 0 && high == 0 ? 0 : uint16_t((high << 4) | (low & 0x0F));
+            continue;
+        }
         const uint16_t at = uint16_t(kDividers + i * 2);
         dividers_[i] = uint16_t(exe.farByte(kCodeSegment, at) | (exe.farByte(kCodeSegment, uint16_t(at + 1)) << 8));
     }
     chip_ = util::Sn76496(kRate);
     // init (1cc8:c3a3): one instrument of its own, the loudest volume
     bank_.clear();
-    for (int i = 0; i < kInstrumentSize; ++i)
-        bank_.push_back(exe.farByte(kDefaultInstrument, uint16_t(i)));
+    for (int i = 0; i < kInstrumentSize; ++i) {
+        bank_.push_back(v10_ ? exe.farByte(kDefaultInstrument10, uint16_t(kDefaultInstrumentAt10 + i))
+                             : exe.farByte(kDefaultInstrument, uint16_t(i)));
+    }
     instrumentCount_ = 1;
     volume_ = 15;
     reset();
@@ -74,16 +92,19 @@ void TandyMusic::dispatch(const util::MidiMessage& message)
             noteOff(channel, message.data1);
         break;
     case 0xB0:
-        controller(message.data1, message.data2);
+        if (!v10_)  // the 1.0's driver has none of these three
+            controller(message.data1, message.data2);
         break;
     case 0xC0:
         programChange(channel, message.data1);
         break;
     case 0xE0:
-        pitchBend(channel, message.data1, message.data2);
+        if (!v10_)
+            pitchBend(channel, message.data1, message.data2);
         break;
     case 0xF0:
-        sysex(message.sysex);
+        if (!v10_)
+            sysex(message.sysex);
         break;
     default:
         break;

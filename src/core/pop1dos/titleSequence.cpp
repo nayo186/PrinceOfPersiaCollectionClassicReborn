@@ -77,7 +77,7 @@ bool TitleSequence::load(const std::string& gameFolder, std::string& error)
         !loadImageSet(dat, kPalaceSet, kPalaceRowBits, palace_, error))
         return false;
     // The pages and signs in the translation's language, if there is one
-    missingLetters_ = translateTitleImages(story_, palace_);
+    missingLetters_ = translateTitleImages(story_, palace_, exe_ != nullptr && exe_->isV10());
 
     palette_.fill(0);
     for (const ImageSet* set : {&story_, &palace_})
@@ -591,7 +591,8 @@ void TitleSequence::buildSteps()
         setTimer(0x78),
         waitTimer(),
         drawOffscreen(story_, kStoryFrame, 0, 0, 0x00),
-        drawOffscreen(story_, kCredits, 0x18, 0x17, kTextColour),
+        // the 1.0's page is wider and starts at 0x1a (1000:17e6)
+        drawOffscreen(story_, kCredits, 0x18, exe_ != nullptr && exe_->isV10() ? 0x1A : 0x17, kTextColour),
         wipeLeftToRight(),
         setTimer(0x168),
         waitTimer(),

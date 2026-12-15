@@ -5,13 +5,14 @@ play (for now only for Windows):
 It configures its own build folder (build/release, or $BUILD_DIR) without the
 development tools (POP1_DEV_TOOLS=OFF) and with the version (which the
 launcher uses to look for updates), builds Release and puts together:
-  Launcher.exe and PrinceOfPersia.exe (the C++ runtime inside them, /MT:
+  Launcher.exe, PrinceOfPersia.exe (DOS) and PrinceOfPersiaSNES.exe (Super
+  Nintendo), a program for each version (the C++ runtime inside them, /MT:
   nothing else to install)
   Languages/, the translations
   README.md, LICENSE and the licences of the libraries and the fonts
   (licenses/)
-  Game/Prince of Persia/MS-DOS/, where the game's files may be copied
-  (optional: else the launcher asks for the folder)
+  Game/Prince of Persia/MS-DOS/ and .../Super Nintendo/, where the game's
+  files may be copied (optional: else the launcher asks for the folder)
 No file of the games goes into it: each player uses their own copy.
 
 Usage:
@@ -36,14 +37,23 @@ LICENSES = [
 ]
 
 
-GAME_FOLDER = os.path.join('Game', 'Prince of Persia', 'MS-DOS')
-GAME_FOLDER_NOTE = '''Optional: copy here the files of your Prince of Persia for DOS (1.3, in
+GAME_FOLDERS = [
+    (os.path.join('Game', 'Prince of Persia', 'MS-DOS'),
+     '''Optional: copy here the files of your Prince of Persia for DOS (1.3, in
 English: PRINCE.EXE, LEVELS.DAT, the other .DAT files...), and the launcher
 finds the game by itself the first time it starts, wherever the package is
 carried.
 
 Without it, choose the game's folder in the launcher with Browse...
-'''
+'''),
+    (os.path.join('Game', 'Prince of Persia', 'Super Nintendo'),
+     '''Optional: copy here the ROM of your Prince of Persia for the Super
+Nintendo (the American one, a .sfc or .smc file), and the launcher finds the
+game by itself the first time it starts, wherever the package is carried.
+
+Without it, choose the ROM's folder in the launcher with Browse...
+'''),
+]
 
 
 def visual_studio(cmake):
@@ -91,11 +101,12 @@ def main():
     staging = os.path.join(build, 'package', name)
     shutil.rmtree(staging, ignore_errors=True)
     os.makedirs(os.path.join(staging, 'licenses'))
-    os.makedirs(os.path.join(staging, GAME_FOLDER))
-    with open(os.path.join(staging, GAME_FOLDER, 'Put the game here (optional).txt'), 'w', newline='\r\n') as f:
-        f.write(GAME_FOLDER_NOTE)
+    for folder, note in GAME_FOLDERS:
+        os.makedirs(os.path.join(staging, folder))
+        with open(os.path.join(staging, folder, 'Put the game here (optional).txt'), 'w', newline='\r\n') as f:
+            f.write(note)
     binaries = os.path.join(build, 'src', 'Release')
-    for file in ('Launcher.exe', 'PrinceOfPersia.exe'):
+    for file in ('Launcher.exe', 'PrinceOfPersia.exe', 'PrinceOfPersiaSNES.exe'):
         shutil.copy2(os.path.join(binaries, file), staging)
     shutil.copytree(os.path.join(ROOT, 'languages'), os.path.join(staging, 'Languages'))
     shutil.copy2(os.path.join(ROOT, 'README.md'), staging)

@@ -1,6 +1,8 @@
-// The files of each version (see knownFiles.h)
+// The files of the DOS versions (see knownFilesDos.h)
 
-#include "knownFiles.h"
+#include "knownFilesDos.h"
+
+#include "util/crc32.h"
 
 #include <array>
 #include <cctype>
@@ -39,28 +41,24 @@ const KnownFile kDos10[] = {
     {"GUARD1.DAT", 117, 0x4C32B5A2},     {"GUARD2.DAT", 117, 0xA5B5DE91},    {"IBM_SND1.DAT", 3684, 0xA5BCB241},
     {"IBM_SND2.DAT", 3784, 0x79DE3DCB},  {"KID.DAT", 37149, 0x90E5EDB6},     {"LEVELS.DAT", 37031, 0xDD46EEFC},
     {"MIDISND1.DAT", 9368, 0x258D38A5},  {"MIDISND2.DAT", 18408, 0x7B6CED71}, {"PRINCE.DAT", 3278, 0x31793851},
+    {"PRINCE.EXE", 129504, 0x2EA59CC1},  {"PV.DAT", 25829, 0x772E7706},      {"SHADOW.DAT", 4715, 0xD886B145},
+    {"SKEL.DAT", 3864, 0x12DF3C20},      {"TITLE.DAT", 36725, 0xA9A01505},   {"VDUNGEON.DAT", 14220, 0x80A8CABA},
+    {"VIZIER.DAT", 6111, 0x6010D5CA},    {"VPALACE.DAT", 14226, 0xE0A66994},
+};
+
+// The 1.0 translated to Spanish: the same files but PRINCE.EXE (its texts,
+// packed with EXEPACK) and TITLE.DAT (its pictures)
+const KnownFile kDos10Es[] = {
+    {"CDUNGEON.DAT", 9407, 0x8DFD8A32},  {"CPALACE.DAT", 12889, 0xD99B4D4D}, {"DIGISND1.DAT", 48545, 0xBF4D0F41},
+    {"DIGISND2.DAT", 29143, 0x1F7A6563}, {"DIGISND3.DAT", 31000, 0x61875378}, {"EDUNGEON.DAT", 10165, 0xD0001FC6},
+    {"EPALACE.DAT", 13876, 0x2D059E03},  {"FAT.DAT", 6521, 0x955CE8C6},      {"GUARD.DAT", 6950, 0x594674D6},
+    {"GUARD1.DAT", 117, 0x4C32B5A2},     {"GUARD2.DAT", 117, 0xA5B5DE91},    {"IBM_SND1.DAT", 3684, 0xA5BCB241},
+    {"IBM_SND2.DAT", 3784, 0x79DE3DCB},  {"KID.DAT", 37149, 0x90E5EDB6},     {"LEVELS.DAT", 37031, 0xDD46EEFC},
+    {"MIDISND1.DAT", 9368, 0x258D38A5},  {"MIDISND2.DAT", 18408, 0x7B6CED71}, {"PRINCE.DAT", 3278, 0x31793851},
     {"PRINCE.EXE", 123335, 0x15F474BB},  {"PV.DAT", 25829, 0x772E7706},      {"SHADOW.DAT", 4715, 0xD886B145},
     {"SKEL.DAT", 3864, 0x12DF3C20},      {"TITLE.DAT", 51924, 0xC20F5020},   {"VDUNGEON.DAT", 14220, 0x80A8CABA},
     {"VIZIER.DAT", 6111, 0x6010D5CA},    {"VPALACE.DAT", 14226, 0xE0A66994},
 };
-
-uint32_t crc32(const std::string& bytes)
-{
-    static const std::array<uint32_t, 256> table = [] {
-        std::array<uint32_t, 256> t{};
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k)
-                c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            t[i] = c;
-        }
-        return t;
-    }();
-    uint32_t crc = 0xFFFFFFFFu;
-    for (const char byte : bytes)
-        crc = table[(crc ^ uint8_t(byte)) & 0xFF] ^ (crc >> 8);
-    return crc ^ 0xFFFFFFFFu;
-}
 
 // The file of the folder with that name, whatever its letter case (the DOS
 // names are capitals; a copy may have them in small letters); empty if none
@@ -95,7 +93,8 @@ bool readFile(const std::filesystem::path& path, std::string& bytes)
 
 bool matches(const std::string& bytes, const KnownFile& known)
 {
-    return bytes.size() == known.size && crc32(bytes) == known.crc;
+    return bytes.size() == known.size &&
+           util::crc32(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()) == known.crc;
 }
 
 // The entry of PRINCE.EXE in a table
@@ -128,6 +127,10 @@ FolderCheck checkDosFolder(const std::string& folder)
         check.edition = Edition::Dos10;
         table = kDos10;
         count = std::size(kDos10);
+    } else if (matches(bytes, exeOf(kDos10Es))) {
+        check.edition = Edition::Dos10Es;
+        table = kDos10Es;
+        count = std::size(kDos10Es);
     } else {
         // Another PRINCE.EXE: its other files compared with the 1.3's
         check.edition = Edition::Unknown;

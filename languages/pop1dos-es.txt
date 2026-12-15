@@ -31,6 +31,7 @@ menu.screen = PANTALLA
 menu.fullScreen = COMPLETA
 menu.window = VENTANA
 menu.graphics = GRÁFICOS
+menu.exactPixels = PÍXELES EXACTOS
 menu.crtFilter = FILTRO CRT
 menu.on = SÍ
 menu.off = NO
@@ -48,3 +49,5 @@ story1 = En ausencia del sultán, gobierna el gran visir Jaffar, con el puño de
 story2 = morir en una hora... o casarse con Jaffar. La Princesa solo confía en el valiente muchacho al cual ama. Pero él ya está preso en las mazmorras de Jaffar...
 victory = Terminó el reinado del tirano Jaffar. Ha muerto, y su poder se ha hecho añicos. En todo el país, el pueblo de Persia aclama a su Princesa... y al valiente muchacho, su salvador. Nunca más será un forastero, y desde hoy se le conocerá como... PRÍNCIPE DE PERSIA.
 credits = Programado por / Lance Groody|Gráficos de / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Diseño de sonido de / Tom Rettig|/ Michael Barrett|Música compuesta por / Francis Mechner|Producido por / Brian Eheler|Dirigido por / Jordan Mechner
+# The credits of version 1.0 (other people than the 1.3)
+credits10 = Programado por / Lance Groody|Gráficos de / Leila Bronstein|/ Avril Harrison|/ James St. Louis|Diseño de sonido de / Tom Rettig|Música compuesta por / Francis Mechner|Producido por / Brian Eheler|Dirigido por / Jordan Mechner

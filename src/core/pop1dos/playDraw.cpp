@@ -296,7 +296,8 @@ void Play::add_objtable(int type)
             part.blit = 3;
             ++part.xl;
         } else if (type == 3 && graphics_->guardType == 2 && kid_.direction != int8_t(objDirection_) &&
-                   graphicsMode() != GraphicsMode::Ega) {
+                   graphicsMode() != GraphicsMode::Ega && !exe_->isV10()) {
+            // only the 1.3: the 1.0 draws every sword the same (19c2:20ca)
             part.blit = 0x4F;
         }
         object.parts.push_back(part);

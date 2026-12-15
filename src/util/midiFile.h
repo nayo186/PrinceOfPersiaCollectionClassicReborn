@@ -27,7 +27,10 @@ struct MidiSong {
 };
 
 // Reads a MIDI file from memory. Returns false if it is not one; `error` says
-// why. Meta events other than the tempo are skipped.
-bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error);
+// why. Meta events other than the tempo are skipped. With endWithFirstTrack
+// the song ends where the first track does (its end-of-track event): the
+// events of the other tracks after it are left out.
+bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error,
+                  bool endWithFirstTrack = false);
 
 } // namespace util

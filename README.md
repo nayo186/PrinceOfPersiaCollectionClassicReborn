@@ -20,7 +20,7 @@ and
 
 | Game | Version | State |
 |---|---|---|
-| *Prince of Persia* (1989) | DOS 1.3, English | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving |
+| *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving |
 | *Prince of Persia*, other versions | Other computers and consoles, other languages | Planned |
 | *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS | Planned |
 
@@ -33,7 +33,8 @@ sound, controllers, launcher, languages, updates) is written once.
   which is checked file by file (it tells which version you have).
 - **Controllers**, played like the keyboard; the mouse pointer hides while
   you play with one.
-- **Full screen** and an optional **CRT filter**, the picture always in 4:3.
+- **Full screen** and an optional **CRT filter**, the picture always in 4:3;
+  optional **exact pixels**: every pixel of the game the same size.
 - **Every graphics mode** of the original: VGA, EGA, CGA, Tandy and Hercules,
   chosen in the game's menu (Esc).
 - **Every sound card** of the original: AdLib and Sound Blaster (with an
@@ -65,9 +66,9 @@ cmake -G "Visual Studio 18 2026" -A x64 -S . -B build\vs2026
 
 Then open `build\vs2026\PrinceOfPersia.slnx` (or `.sln`) in Visual Studio and
 build. The programs are in `build\vs2026\src\<Config>\`: `Launcher.exe`
-(choose the game, its version and the folder of your copy, then Play) and
-`PrinceOfPersia.exe`, the game, with the `Languages` folder of the
-translations. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
+(choose the game, its version and the folder of your copy, then Play),
+`PrinceOfPersia.exe`, the DOS version, with the `Languages` folder of the
+translations, and `PrinceOfPersiaSNES.exe`, the Super Nintendo version. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
 download.
 
 **Translations.** The original exists only in English. Each language is a
@@ -129,11 +130,18 @@ it, never the ones above: that way every part can be understood, tested and
 changed on its own. When a lower layer has to tell an upper one about
 something, it calls a hook (a function the upper layer registers).
 
+Each version is **a program of its own**, since their engines share nothing
+of their own: `PrinceOfPersia.exe` (DOS) is built from `core/pop1dos` and
+`app/pop1dos`, `PrinceOfPersiaSNES.exe` (Super Nintendo) from `core/pop1snes`
+and `app/pop1snes`; both on the common library `PopCommon` (`util` and
+`platform`). A change in one version never touches the other.
+
 ```
-app/        the program as the player sees it: start-up, menus, options
-  ↓
+app/        the programs as the player sees them: start-up, menus, options
+  ↓            app/pop1dos/   PrinceOfPersia.exe     app/pop1snes/  PrinceOfPersiaSNES.exe
 core/       the games: their file formats and their logic
-  ↓            core/pop1dos/  Prince of Persia, DOS 1.3
+  ↓            core/pop1dos/  Prince of Persia, DOS 1.3 and 1.0
+               core/pop1snes/ Prince of Persia, Super Nintendo
 platform/   window, drawing, sound, keyboard, controllers, UserData
   ↓
 util/       general support, nothing of the games

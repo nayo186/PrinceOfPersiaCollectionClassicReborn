@@ -232,6 +232,11 @@ salida, el 15, lleva `0x81` y va a 2750 Hz):
   muestras, sin signo, de 8 bits y en mono (cabecera de 10 bytes en total).
 - **2, MIDI**: un archivo MIDI normal (`MThd`, formato 0, 480 pasos por
   negra) justo detrás.
+- **En la 1.0** el digitalizado es más corto: tipo, frecuencia (2 bytes),
+  número de muestras (2 bytes), 2 bytes, bits (1 byte, tiene que ser 8) y
+  las muestras desde el byte 8. Sus MIDI son de formato 1 (5 a 10 pistas,
+  480 pasos, el tempo solo en la pista 0); la canción acaba con la pista 0
+  (`PRINCE_EXE.md`, «Sonido y música de la 1.0»).
 - **0, altavoz del PC** (`IBM_SND*.DAT`, comprobado en `PRINCE.EXE`,
   `1cc8:6a6c` y `6add`): el byte de tipo (`0x80`: vuelve a empezar al
   acabar, como la puerta de salida, el 15), una palabra con las
@@ -296,3 +301,19 @@ dibujada en `y = 0x8e` con OR.
 - `PRINCE.HOF`: 176 bytes: una palabra con el número de entradas y 6
   entradas de 29 bytes (nombre de hasta 24 letras acabado en 0, minutos,
   ticks). El orden: más tiempo restante primero.
+
+### `PRINCE.EXE` comprimido con EXEPACK (la 1.0 en español)
+
+Un `.EXE` normal (cabecera MZ) cuyo programa va comprimido; `CS:IP` de la
+cabecera apunta a un trozo que lo descomprime en memoria. En `CS:0` hay una
+cabecera: IP, CS, inicio de memoria, tamaño del trozo, SP, SS, tamaño
+descomprimido (en párrafos de 16 bytes) y la firma `RB`. Los datos
+comprimidos están entre la cabecera MZ y `CS:0` y se leen **hacia atrás**
+(saltando el relleno de `0xFF` del final), escribiendo desde el final del
+tamaño descomprimido: un byte de orden, una palabra con la cuenta, y
+después `0xB0`/`0xB1` un byte repetido cuenta veces, o `0xB2`/`0xB3` cuenta
+bytes tal cual; la orden con el bit 0 puesto es la última. Las
+reubicaciones van detrás del mensaje «Packed file is corrupt» (16 grupos
+por segmento de 64 KB); el motor no las necesita porque lee la imagen sin
+reubicar, como la guarda un `.EXE` sin comprimir (`util/exepack.cpp`).
+

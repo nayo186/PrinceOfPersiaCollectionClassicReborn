@@ -9,7 +9,8 @@ the ones that already work:
 
 | Folder | Game |
 |---|---|
-| `pop1dos/` | *Prince of Persia* (1989), DOS version 1.3 |
+| `pop1dos/` | *Prince of Persia* (1989), DOS versions 1.3 and 1.0 |
+| `pop1snes/` | *Prince of Persia* for the Super Nintendo (1992), the American ROM |
 
 Pieces shared by several games go directly in `core/` only once a second
 game really needs them.

@@ -61,7 +61,8 @@ bool Sound::load(const std::string& gameFolder, const PrinceExe& exe, std::strin
     gameBlaster_.load(exe, instruments_);
     playing_ = driver(device_);
     // The speaker's sounds (the setup's "Standard PC Internal Speaker")
-    speakerSounds_.assign(kSoundCount, std::vector<uint8_t>());
+    // One more at the end for play_speaker_data
+    speakerSounds_.assign(kSoundCount + 1, std::vector<uint8_t>());
     for (const char* name : { "IBM_SND1.DAT", "IBM_SND2.DAT" })
         loadSpeakerFile(folder + name);
     platform::setMusicSource(MusicDriver::kRate, [this](int16_t* stereo, int frames) { renderMusic(stereo, frames); });
@@ -258,13 +259,18 @@ bool Sound::loadFile(const std::string& path, std::string& error)
         Entry entry;
         // The type is told by its low bits only (play_sound_from_buffer,
         // 1cc8:6698): the exit door's sound (15) is 0x81
-        if ((data[0] & 1) != 0 && data.size() > 10) {
+        const bool v10 = exe_ != nullptr && exe_->isV10();
+        if ((data[0] & 1) != 0 && data.size() > (v10 ? 8u : 10u)) {
             // Digitized: type, rate (word), bits, sample count (word), 4 bytes
-            // more; then the samples, unsigned 8-bit
+            // more; then the samples, unsigned 8-bit. The 1.0's header is
+            // shorter: type, rate, sample count (word), 2 bytes, bits; it
+            // plays only 8 bits (1c79:74f0)
             entry.type = 1;
             entry.rate = data[1] | (data[2] << 8);
-            const size_t count = size_t(data[4] | (data[5] << 8));
-            const size_t first = 10;
+            if (v10 && data[7] != 8)
+                continue;
+            const size_t count = v10 ? size_t(data[3] | (data[4] << 8)) : size_t(data[4] | (data[5] << 8));
+            const size_t first = v10 ? 8 : 10;
             const size_t last = std::min(data.size(), first + count);
             entry.samples.assign(data.begin() + first, data.begin() + last);
             if (entry.rate > 0)
@@ -273,7 +279,9 @@ bool Sound::loadFile(const std::string& path, std::string& error)
             // A standard MIDI file after the type
             entry.type = 2;
             std::string why;
-            if (!util::readMidiFile(data.data() + 1, data.size() - 1, entry.song, why)) {
+            // The 1.0's songs have several tracks; its sequencer ends the
+            // song when the first one ends (1c79:87c6)
+            if (!util::readMidiFile(data.data() + 1, data.size() - 1, entry.song, why, v10)) {
                 error = path + ", sound " + std::to_string(id) + ": " + why;
                 return false;
             }
@@ -297,6 +305,17 @@ void Sound::play_sound(int id)
     if (sounds_[size_t(id)].type < 0)
         return;
     nextSound_ = id;
+}
+
+void Sound::play_speaker_data(const std::vector<uint8_t>& data)
+{
+    if (!enabled_ || speakerSounds_.empty())
+        return;
+    const int id = int(speakerSounds_.size()) - 1;
+    speakerSounds_[size_t(id)] = data;
+    const int ticks = startSpeaker(id, 0, false);
+    if (effectsOnSpeaker(device_))
+        digiTicksLeft_ = ticks;
 }
 
 void Sound::setEnabled(bool enabled)

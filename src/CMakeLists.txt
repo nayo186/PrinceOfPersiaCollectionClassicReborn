@@ -1,21 +1,39 @@
-# The program, by layers (bottom to top): util -> platform -> core -> app.
+# The programs, by layers (bottom to top): util -> platform -> core -> app.
 # A layer never includes a header of a layer above it. Every .cpp and .h of
 # these folders is compiled (re-run CMake after adding or removing a file).
+#
+# One program for each version, since their engines share nothing of their
+# own: a mistake in one never stops the other from building or running.
+#   PopCommon            util + platform: the window, sound, pad, UserData
+#   PrinceOfPersia       Prince of Persia for DOS: core/pop1dos + app/pop1dos
+#   PrinceOfPersiaSNES   Prince of Persia for the Super Nintendo:
+#                        core/pop1snes + app/pop1snes
 # The launcher (launcher/, below) is a separate program on top of platform.
 
-set(LAYERS util platform core app)
+# Every .cpp and .h of these folders
+function(pop_sources out)
+    set(files "")
+    foreach(folder ${ARGN})
+        file(GLOB_RECURSE folder_files CONFIGURE_DEPENDS "${folder}/*.cpp" "${folder}/*.h")
+        source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${folder_files})
+        list(APPEND files ${folder_files})
+    endforeach()
+    set(${out} ${files} PARENT_SCOPE)
+endfunction()
 
-set(SOURCES "")
-foreach(layer ${LAYERS})
-    file(GLOB_RECURSE layer_files CONFIGURE_DEPENDS "${layer}/*.cpp" "${layer}/*.h")
-    source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${layer_files})
-    list(APPEND SOURCES ${layer_files})
-endforeach()
-
-add_executable(PrinceOfPersia WIN32 ${SOURCES})
+pop_sources(COMMON_SOURCES util platform)
+add_library(PopCommon STATIC ${COMMON_SOURCES})
 # Headers are included by their layer: #include "platform/window.h"
-target_include_directories(PrinceOfPersia PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(PrinceOfPersia PRIVATE SDL3::SDL3-static NukedOPL3)
+target_include_directories(PopCommon PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(PopCommon PUBLIC SDL3::SDL3-static)
+
+pop_sources(DOS_SOURCES core/pop1dos app/pop1dos)
+add_executable(PrinceOfPersia WIN32 ${DOS_SOURCES})
+target_link_libraries(PrinceOfPersia PRIVATE PopCommon NukedOPL3)
+
+pop_sources(SNES_SOURCES core/pop1snes app/pop1snes)
+add_executable(PrinceOfPersiaSNES WIN32 ${SNES_SOURCES})
+target_link_libraries(PrinceOfPersiaSNES PRIVATE PopCommon)
 
 # The translations (languages/ of the project) go next to the program, in
 # its Languages folder: copied on every build, so that a text changed
@@ -40,6 +58,12 @@ set(POP1_GAME_FOLDER "" CACHE PATH "Game folder used when debugging from Visual 
 if(POP1_GAME_FOLDER)
     set_target_properties(PrinceOfPersia PROPERTIES
         VS_DEBUGGER_COMMAND_ARGUMENTS "--game-folder \"${POP1_GAME_FOLDER}\" improved")
+endif()
+# The same for the Super Nintendo's: the folder of the ROM
+set(POP1_SNES_FOLDER "" CACHE PATH "ROM folder used when debugging the Super Nintendo version from Visual Studio")
+if(POP1_SNES_FOLDER)
+    set_target_properties(PrinceOfPersiaSNES PROPERTIES
+        VS_DEBUGGER_COMMAND_ARGUMENTS "--game-folder \"${POP1_SNES_FOLDER}\"")
 endif()
 
 # Launcher.exe: the window before the games (the games and their versions,
@@ -66,6 +90,7 @@ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${LAUNCHER_SOURCES})
 set(POP_VERSION "dev" CACHE STRING "Version of this build (release tag without v)")
 
 add_executable(Launcher WIN32 ${LAUNCHER_SOURCES} "${LAUNCHER_ASSET_CODE}" platform/userData.cpp platform/userData.h
+    util/crc32.cpp util/crc32.h
     "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_draw.cpp" "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp" "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
     "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
@@ -76,8 +101,8 @@ target_compile_definitions(Launcher PRIVATE POP_VERSION="${POP_VERSION}")
 if(MSVC)
     target_compile_definitions(Launcher PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
-# Building it builds the game next to it, so it always starts the game as it is
-add_dependencies(Launcher PrinceOfPersia)
+# Building it builds the games next to it, so it always starts them as they are
+add_dependencies(Launcher PrinceOfPersia PrinceOfPersiaSNES)
 set_target_properties(Launcher PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Launcher>")
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Launcher)
 if(POP1_GAME_FOLDER)
@@ -85,9 +110,10 @@ if(POP1_GAME_FOLDER)
 endif()
 
 if(POP1_DEV_TOOLS)
-    target_compile_definitions(PrinceOfPersia PRIVATE POP1_DEV_TOOLS=1)
-    target_compile_definitions(Launcher PRIVATE POP1_DEV_TOOLS=1)
+    set(DEV_TOOLS 1)
 else()
-    target_compile_definitions(PrinceOfPersia PRIVATE POP1_DEV_TOOLS=0)
-    target_compile_definitions(Launcher PRIVATE POP1_DEV_TOOLS=0)
+    set(DEV_TOOLS 0)
 endif()
+foreach(target PrinceOfPersia PrinceOfPersiaSNES Launcher)
+    target_compile_definitions(${target} PRIVATE POP1_DEV_TOOLS=${DEV_TOOLS})
+endforeach()

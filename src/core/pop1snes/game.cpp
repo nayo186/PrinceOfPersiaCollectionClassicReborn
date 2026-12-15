@@ -1,0 +1,277 @@
+#include "core/pop1snes/game.h"
+
+#include "core/pop1snes/level.h"
+#include "core/pop1snes/picture.h"
+#include "core/pop1snes/room.h"
+#include "core/pop1snes/text.h"
+#include "platform/audio.h"
+
+namespace pop1snes {
+
+bool Game::start(const std::string& folder, std::string& error)
+{
+    if (!rom_.load(folder, error))
+        return false;
+    if (rom_.edition() != RomEdition::Usa) {
+        error = rom_.edition() == RomEdition::Japan
+                    ? "the Japanese ROM is not playable yet: only the American one (USA)"
+                    : "this ROM is not Prince of Persia (USA) for the Super Nintendo";
+        return false;
+    }
+    console_ = std::make_unique<Console>(rom_);
+    // 00:8028: the sound program and instruments sent at the start; the
+    // samples it makes go to the sound's output
+    console_->sound.start();
+    Sound* sound = &console_->sound;
+    platform::setMusicSource(32000, [sound](int16_t* stereo, int frames) { sound->fill(stereo, frames); });
+    menus_ = std::make_unique<Menus>(*console_);
+    menus_->powerOn();
+    intro_ = std::make_unique<Intro>(*console_, script_);
+    sprites_ = std::make_unique<Sprites>(*console_);
+    story_ = std::make_unique<Story>(*console_, script_, *sprites_);
+    return true;
+}
+
+Game::~Game()
+{
+    if (console_)
+        platform::setMusicSource(0, nullptr);
+}
+
+void Game::tick()
+{
+    if (!console_)
+        return;
+    console_->sound.runFrame();
+    // A menu's window: the rest waits
+    if (menus_->active()) {
+        menus_->tick(held_, pressed_);
+        console_->frameInterrupt();
+        return;
+    }
+    if (inLevel_) {
+        if (play_)
+            play_->tick();
+        console_->frameInterrupt();
+        // 00:804c: the levels left: Jaffar dead, the start again;
+        // otherwise (the game lost or ended) the menu's screen
+        if (play_ && play_->over()) {
+            const bool won = *console_->ram(0x7e04b5) != 0;
+            const bool demo = demo_;
+            demo_ = false;
+            play_.reset();
+            inLevel_ = false;
+            console_->sound.stopSongs();
+            if (demo && *console_->ram(0x7e0579) != 0xfc) {
+                // 03:8049: the demo's moves done: a wait, the title again
+                afterDemo_ = true;
+                script_.clear();
+                script_.add([] {}, 0x3c);
+            } else if (!won) {
+                menuScreen();   // (a button in the demo: $0579 fc, 03:8053)
+            }
+        }
+        return;
+    }
+    // 03:803c (03:93a9): after the hall, the princess's scene (02:c821)
+    if (storyScene_) {
+        if (pressed_) {
+            // 02:cf51: a button ends it, and the start (03:93b3: the menu's screen)
+            storyScene_ = false;
+            play_.reset();
+            console_->stopFade();
+            console_->sound.stopSongs();
+            menuScreen();
+            return;
+        }
+        play_->tick();
+        console_->frameInterrupt();
+        if (play_->sceneOver()) {
+            storyScene_ = false;
+            play_.reset();
+            story_->princessText();
+            startStep_ = 2;
+        }
+        return;
+    }
+    // 03:a298 (in the waits of the start, most of it): any button leaves
+    // it (03:8053: the menu's screen)
+    if (pressed_ && !inMenuScreen_) {
+        script_.clear();
+        console_->stopFade();
+        console_->sound.stopSongs();
+        menuScreen();
+        return;
+    }
+    if (script_.done() && !inMenuScreen_) {
+        if (startStep_ == 1) {
+            startStep_ = 0;
+            storyScene_ = true;
+            play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
+            play_->startScene(0, 0);
+            return;
+        }
+        if (startStep_ == 2) {
+            // 03:8056: songs stopped, a wait, then the demo's level (0x15,
+            // its moves' place cleared: $0a75-$0b74) played by itself
+            startStep_ = 0;
+            console_->sound.stopSongs();
+            script_.add([this] {
+                for (uint32_t k = 0; k < 0x100; ++k)
+                    *console_->ram(0x7e0a75 + k) = 0;
+                *console_->ram(0x7e0456) = 0;
+                demo_ = true;
+                startLevel(0x15);
+            }, 0);
+            script_.addFirst([] {}, 0x3c);
+            return;
+        }
+        if (afterDemo_)
+            intro_->startTitle();
+        else
+            intro_->start();
+        afterDemo_ = false;
+        story_->start();
+        startStep_ = 1;
+    }
+    script_.run();
+    console_->frameInterrupt();
+}
+
+void Game::startLevel(int level, int room)
+{
+    if (!console_)
+        return;
+    inLevel_ = true;
+    inMenuScreen_ = false;
+    startStep_ = 0;
+    play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
+    play_->startLevel(level, room);
+}
+
+// 03:9bf0: the menu's screen: the balcony (picture 8) and its song (0x10),
+// faded in; the title's menu; then faded out and the level it chose
+void Game::menuScreen()
+{
+    script_.clear();
+    inMenuScreen_ = true;
+    startStep_ = 0;
+    script_.add([this] {
+        Console& c = *console_;
+        // 03:9c4b: BG3's map blank (tile 0x200 in front)
+        for (uint32_t k = 0; k < 0x800; k += 2)
+            c.setRamWord(0x7ee000 + k, 0x2200);
+        c.clearVideo();             // 00:9b4e
+        c.screenOff();
+        c.screenPreset(1);          // 00:9b40
+        loadBoxFont(c);             // 00:9b5c
+        loadPicture(c, 8);          // 00:b519
+        // 02:d131: the picture's last 4 rows empty, then to video memory
+        for (uint32_t k = 0; k < 0x100; k += 2)
+            c.setRamWord(0x7e2700 + k, 0x0380);
+        c.copyListed(0x02d1d2);
+        c.copyListed(0x02d1db);
+        c.copyToVram(0x7ee000, 0x7c00, 0x800);
+        c.paletteRow(4, 0x0c);      // 00:f69c (00:f7ce)
+        c.sound.stopSongs();        // 00:f8d6
+        c.sound.loadSong(0x10);     // 00:f897, 00:f8c5
+        c.sound.playLoadedSong();
+    }, kMenuUnpackFrames);
+    script_.add([this] {
+        console_->fadeIn();          // 03:a2d3
+        console_->screenOn();
+    }, 0x2d);
+    script_.add([this] {
+        *console_->ram(0x7e0579) = 0;
+        menus_->titleMenu();         // 00:9148
+    }, 1);
+    script_.add([this] { console_->fadeOut(2); }, 0x2d);   // 03:a2f4
+    script_.add([this] { startChosenLevel(); });
+}
+
+// 00:8048 (01:ed23): the level from the menu: a new game (0), the training
+// (0x16) or the password's (0xfd)
+void Game::startChosenLevel()
+{
+    console_->stopFade();
+    const int level = *console_->ram(0x7e0579);
+    inLevel_ = true;
+    inMenuScreen_ = false;
+    play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
+    if (level == 0xfd) {
+        play_->startFromPassword();
+        play_->startLevel(*console_->ram(0x7e0e5d));
+    } else {
+        play_->startLevel(level);
+    }
+}
+
+void Game::setKeptMemory(const std::vector<uint8_t>& bytes)
+{
+    if (!menus_)
+        return;
+    menus_->setKeptMemory(bytes);
+    menus_->powerOn();
+}
+
+void Game::startScene(int scene)
+{
+    // The level each scene comes before (01:f79e)
+    // (-1: the end's, after the last level, then the start)
+    static const int kNext[] = {0, 0x01, 0x03, 0x06, 0x0d, 0x0f, -1, -1, 0x0c, 0x01};
+    if (!console_ || scene < 0 || scene > 9)
+        return;
+    if (scene == 0) {
+        // The story's: its pages after it, then the start
+        storyScene_ = true;
+        play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
+        play_->startScene(0, 0);
+        return;
+    }
+    const int next = kNext[scene];
+    startLevel(next > 0 ? next - 1 : 0x13);
+    play_->startScene(scene, next);
+}
+
+void Game::setPad(uint16_t buttons)
+{
+    pressed_ = uint16_t(buttons & ~held_);
+    held_ = buttons;
+    // (not while a menu waits: its buttons are its own)
+    if (play_ && !menus_->active())
+        play_->setPad(buttons);
+}
+
+void Game::showRoom(int level, int room)
+{
+    if (!console_)
+        return;
+    inLevel_ = true;
+    loadLevel(*console_, level);
+    drawRoom(*console_, room);
+    console_->setBrightness(0x0f);
+    console_->screenOn();
+}
+
+void Game::showNeighbour(int direction)
+{
+    if (!console_ || !inLevel_)
+        return;
+    const int room = *console_->ram(0x7e024f);
+    const int next = *console_->ram(levelData::kLinks + uint32_t(room) * 4 + uint32_t(direction));
+    if (next < 0x18)
+        drawRoom(*console_, next);
+}
+
+const platform::RgbFrame& Game::frame()
+{
+    frame_.width = util::SnesPpu::kWidth;
+    frame_.height = util::SnesPpu::kHeight;
+    if (console_)
+        console_->ppu.render(frame_.pixels);
+    else
+        frame_.pixels.assign(size_t(frame_.width) * size_t(frame_.height), 0);
+    return frame_;
+}
+
+} // namespace pop1snes

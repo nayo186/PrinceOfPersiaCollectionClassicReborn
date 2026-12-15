@@ -1,7 +1,7 @@
 # core/pop1dos
 
-*Prince of Persia* (Jordan Mechner / Broderbund, 1989), **DOS version 1.3**,
-English: the formats of its `.DAT` files and the game's logic, as `PRINCE.EXE`
+*Prince of Persia* (Jordan Mechner / Broderbund, 1989), **DOS versions 1.3
+and 1.0**, English (and the 1.0 translated to Spanish): the formats of its `.DAT` files and the game's logic, as `PRINCE.EXE`
 does it. What is learned about the formats is written in `docs/FORMATOS.md`,
 and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 
@@ -11,7 +11,7 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `image.h/.cpp` | Decodes an image (its five compression methods). |
 | `imageSet.h/.cpp` | A set of images with its palette ("chtab"), and drawing its images into the frame with the VGA drawing modes; the graphics card (VGA, EGA, CGA, Tandy, Hercules): the images' colours, transparency and palette of each. |
 | `titleSequence.h/.cpp` | The title sequence (palace, texts, story pages, credits, Hall of Fame) with the original's timing, fades and wipes; the victory and the name entry; the picture of the game's name for the launcher. |
-| `princeExe.h/.cpp` | Reads the tables the original keeps in its data segment, from the player's `PRINCE.EXE` (no game data in the code). |
+| `princeExe.h/.cpp` | Reads the tables the original keeps in its data segment, from the player's `PRINCE.EXE` (no game data in the code); with the 1.0, the 1.3's addresses are moved to where its data are, and a packed `PRINCE.EXE` is unpacked first. |
 | `level.h/.cpp` | Loads a level of `LEVELS.DAT` and prepares its tiles as the original does after loading. |
 | `levelGraphics.h/.cpp` | Loads the image sets of a level (swords, flames, the prince, scenery, walls, the guards) and its colours. |
 | `roomRenderer.h/.cpp` | Draws a room: every part of every tile, in the original's order and with its drawing modes; the functions keep the original names. |

@@ -44,7 +44,19 @@ uint16_t Play::cutsceneBeforeLevel(const PrinceExe& exe, int level)
 {
     if (level < 0 || level > 15)
         return 0;
-    return exe.word(uint16_t(kTblCutscenes + level * 4));
+    const uint16_t scene = exe.word(uint16_t(kTblCutscenes + level * 4));
+    if (!exe.isV10())
+        return scene;
+    // The 1.0 keeps the same scenes (the same code, compared instruction by
+    // instruction) in segment 124f: its offsets, as the 1.3's
+    switch (scene) {
+    case 0x034D: return 0x2C95;
+    case 0x03B7: return 0x2CFF;
+    case 0x0525: return 0x2E75;
+    case 0x0584: return 0x2ED4;
+    case 0x05B8: return 0x2F08;
+    default: return 0;
+    }
 }
 
 void Play::startCutscene(const PrinceExe& exe, const LevelGraphics& graphics, uint16_t scene)

@@ -82,7 +82,7 @@ void GameMenu::open(const Settings& settings)
 const std::vector<GameMenu::Item>& GameMenu::items() const
 {
     static const std::vector<Item> main = { Item::Continue, Item::VideoPage, Item::SoundPage, Item::Quit };
-    static const std::vector<Item> video = { Item::Screen, Item::Graphics, Item::Crt, Item::Back };
+    static const std::vector<Item> video = { Item::Screen, Item::ExactPixels, Item::Graphics, Item::Crt, Item::Back };
     static const std::vector<Item> sound = { Item::Device, Item::MusicVolume, Item::EffectsVolume, Item::Back };
     return page_ == Page::Main ? main : page_ == Page::Video ? video : sound;
 }
@@ -95,6 +95,7 @@ std::string GameMenu::label(Item item) const
     case Item::SoundPage: return tr("menu.sound", "SOUND");
     case Item::Screen: return tr("menu.screen", "SCREEN");
     case Item::Graphics: return tr("menu.graphics", "GRAPHICS");
+    case Item::ExactPixels: return tr("menu.exactPixels", "EXACT PIXELS");
     case Item::Crt: return tr("menu.crtFilter", "CRT FILTER");
     case Item::Quit: return tr("menu.quit", "QUIT GAME");
     case Item::Device: return tr("menu.device", "DEVICE");
@@ -118,6 +119,8 @@ std::string GameMenu::value(Item item) const
         case GraphicsMode::Hercules: return "HERCULES";
         default: return "VGA";
         }
+    case Item::ExactPixels:
+        return settings_.exactPixels ? tr("menu.on", "ON") : tr("menu.off", "OFF");
     case Item::Crt:
         return settings_.crtFilter ? tr("menu.on", "ON") : tr("menu.off", "OFF");
     case Item::Device:
@@ -147,6 +150,9 @@ GameMenu::Action GameMenu::change(Item item, int step)
         return Action::Changed;
     case Item::Graphics:
         settings_.graphics = GraphicsMode(next(int(settings_.graphics), kGraphicsCount, step));
+        return Action::Changed;
+    case Item::ExactPixels:
+        settings_.exactPixels = !settings_.exactPixels;
         return Action::Changed;
     case Item::Crt:
         settings_.crtFilter = !settings_.crtFilter;

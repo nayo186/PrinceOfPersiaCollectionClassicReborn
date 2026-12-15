@@ -486,11 +486,16 @@ Image writePage(const Sources& sources, const PageLayout& page, const std::strin
 }
 
 // The credits: a line for each job, "job / names", the names in a column
-// (as the original's, which starts them all at the same place)
-Image writeCredits(const Sources& sources, const std::string& text, std::string& missing)
+// (as the original's, which starts them all at the same place). The lines'
+// baselines are those of the original's page: each line's top + 8.
+constexpr int kCreditBases13[] = {8, 26, 40, 54, 72, 86, 103, 121, 139};
+constexpr int kCreditBases10[] = {8, 28, 42, 56, 76, 96, 116, 136};
+
+Image writeCredits(const Sources& sources, const std::string& text, bool v10, std::string& missing)
 {
     constexpr int kPicture = 4;
-    constexpr int kBases[] = {8, 26, 40, 54, 72, 86, 103, 121, 139};
+    const int* const kBasesBegin = v10 ? std::begin(kCreditBases10) : std::begin(kCreditBases13);
+    const size_t kBasesCount = v10 ? std::size(kCreditBases10) : std::size(kCreditBases13);
     constexpr int kMaxWidth = 272;
     const Image& original = sources.story[kPicture];
     const Style style{&smallFont(), false, 2};
@@ -531,7 +536,7 @@ Image writeCredits(const Sources& sources, const std::string& text, std::string&
     }
     const int column = jobs > 0 ? jobs + space : 0;
     auto baseOf = [&](size_t i) {
-        return i < std::size(kBases) ? kBases[i] : kBases[std::size(kBases) - 1] + int(i - std::size(kBases) + 1) * 18;
+        return i < kBasesCount ? kBasesBegin[i] : kBasesBegin[kBasesCount - 1] + int(i - kBasesCount + 1) * 18;
     };
     Image image;
     image.width = std::min(std::max(original.width, column + names + 2), kMaxWidth);
@@ -600,7 +605,7 @@ Image rewriteSign(const Sources& sources, int picture, int signY, int top, int b
 }
 } // namespace
 
-std::string translateTitleImages(ImageSet& story, ImageSet& palace)
+std::string translateTitleImages(ImageSet& story, ImageSet& palace, bool v10)
 {
     const Translation& t = translation();
     if (story.images.size() < 5 || palace.images.size() < 3)
@@ -613,8 +618,8 @@ std::string translateTitleImages(ImageSet& story, ImageSet& palace)
         story.images[size_t(kPage2.picture)] = writePage(sources, kPage2, *text, missing);
     if (const std::string* text = t.find("victory"))
         story.images[size_t(kVictory.picture)] = writePage(sources, kVictory, *text, missing);
-    if (const std::string* text = t.find("credits"))
-        story.images[4] = writeCredits(sources, *text, missing);
+    if (const std::string* text = t.find(v10 ? "credits10" : "credits"))
+        story.images[4] = writeCredits(sources, *text, v10, missing);
     if (const std::string* text = t.find("presents"))
         palace.images[kPresents] = rewriteSign(sources, kPresents, kPresentsY, 33, 47, 42, *text, missing);
     if (const std::string* text = t.find("gameBy"))

@@ -31,6 +31,7 @@ menu.screen = TELA
 menu.fullScreen = CHEIA
 menu.window = JANELA
 menu.graphics = GRÁFICOS
+menu.exactPixels = PIXELS EXATOS
 menu.crtFilter = FILTRO CRT
 menu.on = SIM
 menu.off = NÃO
@@ -48,3 +49,5 @@ story1 = Na ausência do sultão, o grão-vizir Jaffar governa com o punho de fe
 story2 = morrer dentro de uma hora... ou casar com Jaffar. A Princesa só confia no jovem valente que ama. Mas ele já está preso nas masmorras de Jaffar...
 victory = Terminou o reinado do tirano Jaffar. Ele está morto, e seu poder foi destruído. Em todo o país, o povo da Pérsia aclama sua Princesa... e o jovem valente que a salvou. Ele não é mais um forasteiro, e a partir de hoje será conhecido como... PRÍNCIPE DA PÉRSIA.
 credits = Programação / Lance Groody|Gráficos / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Efeitos sonoros / Tom Rettig|/ Michael Barrett|Música / Francis Mechner|Produção / Brian Eheler|Direção / Jordan Mechner
+# The credits of version 1.0 (other people than the 1.3)
+credits10 = Programação / Lance Groody|Gráficos / Leila Bronstein|/ Avril Harrison|/ James St. Louis|Efeitos sonoros / Tom Rettig|Música / Francis Mechner|Produção / Brian Eheler|Direção / Jordan Mechner

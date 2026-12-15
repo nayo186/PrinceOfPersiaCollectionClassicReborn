@@ -32,6 +32,19 @@ bool gamepadEvent(const SDL_Event& event, int& key);
 // stick pushed past half way, and button A.
 PadKeys padKeys();
 
+// A console's pad (the Super Nintendo's): its buttons by where they sit,
+// as on Nintendo's pads (A right, B below, X above, Y left)
+struct ConsoleButtons {
+    bool up = false, down = false, left = false, right = false;
+    bool a = false, b = false, x = false, y = false;
+    bool l = false, r = false, start = false, select = false;
+};
+
+// The pad's buttons held right now, as a console's: the directional pad or
+// the left stick, the four face buttons by their places (south B, east A,
+// north X, west Y), the shoulders L and R, Start, and Back as Select
+ConsoleButtons padConsoleButtons();
+
 // Closes the pad.
 void closeGamepads();
 

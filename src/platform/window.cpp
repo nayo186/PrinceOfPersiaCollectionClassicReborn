@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <cmath>
+#include <initializer_list>
 
 #include "platform/gamepad.h"
 
@@ -11,12 +12,18 @@ namespace platform {
 namespace {
 SDL_Window* window = nullptr;
 SDL_Renderer* renderer = nullptr;
-SDL_Texture* frameTexture = nullptr;    // 320x200, the frame's colours
+SDL_Texture* frameTexture = nullptr;    // the frame's colours, frameWidth x frameHeight
+int frameWidth = IndexedFrame::kWidth;
+int frameHeight = IndexedFrame::kHeight;
 SDL_Texture* sharpTexture = nullptr;    // the frame enlarged by a whole number
 int sharpScale = 0;
+int sharpWidth = 0;
+int sharpHeight = 0;
 SDL_Texture* scanlineTexture = nullptr; // 1 wide: the shade of each of the window's rows
 int scanlineHeight = 0;
+int scanlineFrameHeight = 0;  // the frame's height the shade was made for
 bool crtFilter = false;
+bool exactPixels = false;
 std::string capturePath;
 
 // The CRT filter: how dark a line's edges get (0-1), and how much of the
@@ -28,7 +35,7 @@ constexpr float kBrightnessAdded = 0.25f;
 // the middle of each of the game's lines and darkest at their edges
 bool prepareScanlines(int height)
 {
-    if (scanlineTexture && height == scanlineHeight)
+    if (scanlineTexture && height == scanlineHeight && frameHeight == scanlineFrameHeight)
         return true;
     if (scanlineTexture)
         SDL_DestroyTexture(scanlineTexture);
@@ -37,7 +44,7 @@ bool prepareScanlines(int height)
         return false;
     std::vector<Uint32> rows(static_cast<size_t>(height), 0);
     for (int y = 0; y < height; ++y) {
-        const double line = (y + 0.5) * IndexedFrame::kHeight / height;
+        const double line = (y + 0.5) * frameHeight / height;
         const double edge = std::abs(line - std::floor(line) - 0.5) * 2.0;    // 0 middle, 1 edge
         const Uint32 alpha = Uint32(std::lround(255.0 * kScanlineDepth * edge * edge));
         rows[size_t(y)] = alpha << 24;
@@ -46,6 +53,44 @@ bool prepareScanlines(int height)
     SDL_SetTextureBlendMode(scanlineTexture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(scanlineTexture, SDL_SCALEMODE_NEAREST);
     scanlineHeight = height;
+    scanlineFrameHeight = frameHeight;
+    return true;
+}
+
+// How far from 4:3 the shape may be with exact pixels (5 %: a 1080-row
+// screen gets 4 by 5, 4 % narrower)
+constexpr double kShapeTolerance = 0.05;
+
+// Exact pixels: the largest rectangle that fits where each pixel of the game
+// is a whole number of the output's pixels wide and high (the same for all
+// of them, so the dithered shadows do not shimmer) and the shape stays near
+// 4:3; false when none does (a small window)
+bool exactTarget(int outputWidth, int outputHeight, SDL_FRect& target)
+{
+    int bestWidth = 0;
+    int bestHeight = 0;
+    double bestShape = 1.0;
+    for (int high = 1; high * frameHeight <= outputHeight; ++high) {
+        for (int wide = 1; wide * frameWidth <= outputWidth; ++wide) {
+            const int width = wide * frameWidth;
+            const int height = high * frameHeight;
+            const double shape = std::abs(width * 3.0 / (height * 4.0) - 1.0);
+            if (shape > kShapeTolerance)
+                continue;
+            const bool larger = width * height > bestWidth * bestHeight;
+            if (larger || (width * height == bestWidth * bestHeight && shape < bestShape)) {
+                bestWidth = width;
+                bestHeight = height;
+                bestShape = shape;
+            }
+        }
+    }
+    if (bestWidth == 0)
+        return false;
+    target.w = float(bestWidth);
+    target.h = float(bestHeight);
+    target.x = float((outputWidth - bestWidth) / 2);
+    target.y = float((outputHeight - bestHeight) / 2);
     return true;
 }
 
@@ -54,21 +99,23 @@ bool prepareScanlines(int height)
 // and its edges stay sharp, without the uneven rows of a direct enlargement.
 bool prepareSharpTexture(int outputHeight)
 {
-    int scale = (outputHeight + IndexedFrame::kHeight - 1) / IndexedFrame::kHeight;
+    int scale = (outputHeight + frameHeight - 1) / frameHeight;
     if (scale < 1)
         scale = 1;
     if (scale > 8)
         scale = 8;
-    if (sharpTexture && scale == sharpScale)
+    if (sharpTexture && scale == sharpScale && sharpWidth == frameWidth && sharpHeight == frameHeight)
         return true;
     if (sharpTexture)
         SDL_DestroyTexture(sharpTexture);
     sharpTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET,
-                                     IndexedFrame::kWidth * scale, IndexedFrame::kHeight * scale);
+                                     frameWidth * scale, frameHeight * scale);
     if (!sharpTexture)
         return false;
     SDL_SetTextureScaleMode(sharpTexture, SDL_SCALEMODE_LINEAR);
     sharpScale = scale;
+    sharpWidth = frameWidth;
+    sharpHeight = frameHeight;
     return true;
 }
 } // namespace
@@ -100,6 +147,26 @@ bool openWindow(const char* title, int width, int height, bool hidden)
 }
 
 namespace {
+// The frame's texture at this size (made again when the size changes)
+bool prepareFrameTexture(int width, int height)
+{
+    if (frameTexture && width == frameWidth && height == frameHeight)
+        return true;
+    if (frameTexture)
+        SDL_DestroyTexture(frameTexture);
+    frameTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+    if (!frameTexture) {
+        SDL_Log("SDL_CreateTexture failed: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureScaleMode(frameTexture, SDL_SCALEMODE_NEAREST);
+    frameWidth = width;
+    frameHeight = height;
+    return true;
+}
+
+// Shows the frame's texture (already filled): 4:3 or exact pixels, sharp, CRT filter
+void presentFrameTexture();
 // The mouse's pointer hides while the pad is played (a button, a stick or a
 // trigger pushed past a third) and shows again when the mouse moves or is
 // clicked, or a key is pressed (as in the other Classic Reborn games)
@@ -184,6 +251,32 @@ HeldKeys heldKeys()
     return held;
 }
 
+ConsoleButtons consoleButtons()
+{
+    if (!window || (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) == 0)
+        return {};
+    ConsoleButtons held = padConsoleButtons();
+    const bool* state = SDL_GetKeyboardState(nullptr);
+    auto key = [&](bool& button, std::initializer_list<SDL_Scancode> codes) {
+        for (SDL_Scancode code : codes)
+            button = button || state[code];
+    };
+    key(held.up, {SDL_SCANCODE_UP, SDL_SCANCODE_KP_8});
+    key(held.down, {SDL_SCANCODE_DOWN, SDL_SCANCODE_KP_2});
+    key(held.left, {SDL_SCANCODE_LEFT, SDL_SCANCODE_KP_4});
+    key(held.right, {SDL_SCANCODE_RIGHT, SDL_SCANCODE_KP_6});
+    key(held.a, {SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT});
+    key(held.b, {SDL_SCANCODE_SPACE});
+    key(held.x, {SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL});
+    key(held.y, {SDL_SCANCODE_T});
+    key(held.l, {SDL_SCANCODE_Q});
+    key(held.r, {SDL_SCANCODE_W});
+    if (!state[SDL_SCANCODE_LALT] && !state[SDL_SCANCODE_RALT])
+        key(held.start, {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER});
+    key(held.select, {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE});
+    return held;
+}
+
 void setFullscreen(bool fullscreen)
 {
     if (!window)
@@ -195,6 +288,8 @@ void setFullscreen(bool fullscreen)
 
 void presentFrame(const IndexedFrame& frame)
 {
+    if (!prepareFrameTexture(IndexedFrame::kWidth, IndexedFrame::kHeight))
+        return;
     void* pixels = nullptr;
     int pitch = 0;
     if (SDL_LockTexture(frameTexture, nullptr, &pixels, &pitch)) {
@@ -207,25 +302,52 @@ void presentFrame(const IndexedFrame& frame)
         }
         SDL_UnlockTexture(frameTexture);
     }
+    presentFrameTexture();
+}
+
+void presentFrame(const RgbFrame& frame)
+{
+    if (frame.width <= 0 || frame.height <= 0 || !prepareFrameTexture(frame.width, frame.height))
+        return;
+    void* pixels = nullptr;
+    int pitch = 0;
+    if (SDL_LockTexture(frameTexture, nullptr, &pixels, &pitch)) {
+        for (int y = 0; y < frame.height; ++y) {
+            Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(pixels) + y * pitch);
+            for (int x = 0; x < frame.width; ++x)
+                row[x] = frame.pixels[size_t(y) * size_t(frame.width) + size_t(x)];
+        }
+        SDL_UnlockTexture(frameTexture);
+    }
+    presentFrameTexture();
+}
+
+namespace {
+void presentFrameTexture()
+{
 
     int outputWidth = 0;
     int outputHeight = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &outputWidth, &outputHeight);
-    // The largest 4:3 rectangle that fits, in the middle
+    // With exact pixels, their rectangle; otherwise the largest 4:3 one that
+    // fits. In the middle
     SDL_FRect target;
-    if (outputWidth * 3 > outputHeight * 4) {
-        target.h = float(outputHeight);
-        target.w = target.h * 4.0f / 3.0f;
-    } else {
-        target.w = float(outputWidth);
-        target.h = target.w * 3.0f / 4.0f;
+    const bool exact = exactPixels && exactTarget(outputWidth, outputHeight, target);
+    if (!exact) {
+        if (outputWidth * 3 > outputHeight * 4) {
+            target.h = float(outputHeight);
+            target.w = target.h * 4.0f / 3.0f;
+        } else {
+            target.w = float(outputWidth);
+            target.h = target.w * 3.0f / 4.0f;
+        }
+        target.x = (float(outputWidth) - target.w) / 2.0f;
+        target.y = (float(outputHeight) - target.h) / 2.0f;
     }
-    target.x = (float(outputWidth) - target.w) / 2.0f;
-    target.y = (float(outputHeight) - target.h) / 2.0f;
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_Texture* picture = frameTexture;
-    if (prepareSharpTexture(int(target.h))) {
+    if (!exact && prepareSharpTexture(int(target.h))) {
         SDL_SetRenderTarget(renderer, sharpTexture);
         SDL_RenderTexture(renderer, frameTexture, nullptr, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
@@ -236,7 +358,7 @@ void presentFrame(const IndexedFrame& frame)
     SDL_SetTextureAlphaModFloat(picture, 1.0f);
     SDL_RenderTexture(renderer, picture, nullptr, &target);
     const int lines = int(std::lround(target.h));
-    if (crtFilter && lines >= IndexedFrame::kHeight * 2 && prepareScanlines(lines)) {
+    if (crtFilter && lines >= frameHeight * 2 && prepareScanlines(lines)) {
         // The brightness the shade takes, added again, then the shade
         SDL_SetTextureBlendMode(picture, SDL_BLENDMODE_ADD);
         SDL_SetTextureAlphaModFloat(picture, kBrightnessAdded);
@@ -254,6 +376,12 @@ void presentFrame(const IndexedFrame& frame)
         capturePath.clear();
     }
     SDL_RenderPresent(renderer);
+}
+} // namespace
+
+void setExactPixels(bool on)
+{
+    exactPixels = on;
 }
 
 void setCrtFilter(bool on)

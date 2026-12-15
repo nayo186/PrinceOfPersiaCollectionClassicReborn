@@ -86,7 +86,7 @@ bool loadLevelGraphics(const std::string& gameFolder, const PrinceExe& exe, int 
     graphics.guardType = exe.signedWord(uint16_t(kTblGuardType + number * 2));
     if (graphics.guardType >= 0 && graphics.guardType <= 4) {
         const std::string guardName =
-            exe.cString(exe.word(uint16_t(kGuardDatNames + graphics.guardType * 2)));
+            exe.nativeCString(exe.word(uint16_t(kGuardDatNames + graphics.guardType * 2)));
         DatFile guard;
         if (!guard.open(folder + guardName)) {
             error = guard.error();

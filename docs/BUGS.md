@@ -72,3 +72,80 @@ nada mientras suena.
 - **Comprobado**: capturas de las habitaciones 6 y 1 del nivel 1, del 2 y
   del palacio (nivel 4) en CGA: muros completos.
 
+## Sin escenas de la princesa en la 1.0 (2026-12-13)
+
+- **Qué pasó**: con la 1.0, al pasar a los niveles 4, 6, 8, 9 y 12 no salía
+  la escena de la princesa (la del nivel 2 sí).
+- **Por qué**: la tabla de escenas (`DS:10b2` en la 1.3) guarda punteros al
+  código, que en la 1.0 son otros; por eso, al comparar los datos de las dos
+  versiones byte a byte, el tramo `10ba`-`10e6` salía distinto y quedó fuera
+  de la traducción de direcciones. Las entradas desde el nivel 2 leían 0.
+- **Arreglo**: el tramo `0c51`-`2a78` va entero con el mismo desplazamiento
+  (−274); los valores se convierten a los de la 1.3 en
+  `cutsceneBeforeLevel`.
+- **Comprobado**: capturas saltando de nivel con Shift+L desde los niveles
+  1, 3, 7, 8 y 11 de la 1.0: sale cada escena y después el nivel.
+
+
+## Super Nintendo: los cuadros de la princesa y de los guardias salían de la tabla del príncipe (2026-12-15)
+
+- **Qué pasó**: en las escenas, la princesa salía arrodillada y con otro
+  dibujo en vez de de pie junto al reloj de arena.
+- **Por qué**: `getFrameInfo` solo leía la tabla de cuadros del príncipe
+  (`02:8000`). La ROM (`01:b1cf`) usa otra tabla según el personaje: la
+  princesa y Jaffar `02:870e`, el ratón `02:8ae0`, otros IDs las suyas, y los
+  guardias `02:85a0` para sus cuadros de espada (0x96-0xbd). También los
+  guardias usaban por error la del príncipe en esos cuadros.
+- **Arreglo**: `Play::getFrameInfo` elige la tabla como `01:b1cf`.
+- **Comprobado**: la escena antes del nivel 2 es igual píxel a píxel que en
+  Mesen; la del principio (escena 0), igual salvo las llamas (al azar); la
+  prueba del príncipe en el nivel 1 sigue igual; un guardia peleando en el
+  nivel 2 se ve bien.
+
+
+## Super Nintendo: al trepar por arriba se pasaba a la habitación de abajo (2026-12-15)
+
+- **Qué pasó**: en partida, una muerte sin motivo; la demostración se separaba
+  de la de la consola: al trepar fuera de la habitación por arriba, el
+  príncipe aparecía en la de abajo y caía.
+- **Por qué**: `cutCheck` subía solo con la fila 0. La ROM (`01:82a5`)
+  resta 1 y mira el signo: sube con la fila 0 y también con la −1 (la que
+  tiene el príncipe al trepar por encima del techo).
+- **Arreglo**: `int8_t(fila - 1) < 0` como la ROM.
+- **Comprobado**: la demostración (nivel 0x15) pasa por las mismas
+  habitaciones que en Mesen (1, 2, 3, 0x0d, 0x0e...); la prueba del
+  príncipe en el nivel 1 sigue igual; nadie muere quieto en los niveles 1-20
+  salvo los dos que lo hacen también en la consola (10: hay que agarrarse
+  al caer; 15: un guardia al lado).
+
+## Super Nintendo: el menú tras una partida salía con dibujos rotos (2026-12-15)
+
+- **Qué pasó**: al volver al menú tras jugar, el balcón salía hecho cuadros
+  de colores.
+- **Por qué**: la ROM borra toda la memoria de vídeo y los sprites antes de
+  esa pantalla (`00:9b4e` → `00:9e0b`); nosotros no, y quedaban los gráficos
+  del nivel.
+- **Arreglo**: `Console::clearVideo` como `00:9e0b`, llamado al abrir la
+  pantalla del menú.
+- **Comprobado**: GAME END desde Select → el menú igual que tras el
+  principio.
+
+## Super Nintendo: puertas de entrada y salida siempre abiertas (2026-12-15)
+
+- **Qué pasó**: la puerta por la que se entra al nivel no se cerraba y la de
+  salida no se veía abrirse.
+- **Por qué**: la ROM dibuja las puertas aparte al montar cada casilla: una
+  lista de las casillas a las que llega cada puerta (`00:c09d`) y su dibujo
+  bajado según su estado (`00:e928`, `00:e98a`). No estaba hecho.
+- **Arreglo**: `doorFlag` y `drawDoorPart` en `room.cpp`.
+- **Comprobado**: el entrenamiento 1 cierra su puerta como en Mesen.
+
+## Super Nintendo: más cosas que no hacía la ROM así (2026-12-15)
+
+- Los botones de las acciones se volvían a los de fábrica en cada nivel; la
+  ROM solo lo hace al encender (`00:aa09`). Ahora, en `Menus::powerOn`.
+- El punto de control (`$0627`) y el tiempo del nivel (`$054b`) no se
+  borraban al pasar de nivel (`01:f769`). Ahora sí.
+- El registro (`play.log`) solo guardaba la cabecera: se reescribía en cada
+  línea. Ahora añade.
+

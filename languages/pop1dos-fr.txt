@@ -31,6 +31,7 @@ menu.screen = ÉCRAN
 menu.fullScreen = PLEIN ÉCRAN
 menu.window = FENÊTRE
 menu.graphics = GRAPHISMES
+menu.exactPixels = PIXELS EXACTS
 menu.crtFilter = FILTRE CRT
 menu.on = OUI
 menu.off = NON
@@ -48,3 +49,5 @@ story1 = En l'absence du sultan, le grand vizir Jaffar gouverne d'une main de fe
 story2 = mourir dans l'heure... ou épouser Jaffar. La Princesse ne compte que sur le brave jeune homme qu'elle aime. Mais il est déjà dans les cachots de Jaffar...
 victory = Le règne du tyran Jaffar est fini. Il est mort, et son pouvoir est brisé. Dans tout le pays, le peuple de Perse acclame sa Princesse... et le jeune homme courageux qui l'a sauvée. Il n'est plus un étranger, et dès ce jour on l'appellera... PRINCE DE PERSE.
 credits = Programmation / Lance Groody|Graphismes / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Conception sonore / Tom Rettig|/ Michael Barrett|Musique / Francis Mechner|Production / Brian Eheler|Réalisation / Jordan Mechner
+# The credits of version 1.0 (other people than the 1.3)
+credits10 = Programmation / Lance Groody|Graphismes / Leila Bronstein|/ Avril Harrison|/ James St. Louis|Conception sonore / Tom Rettig|Musique / Francis Mechner|Production / Brian Eheler|Réalisation / Jordan Mechner

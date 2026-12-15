@@ -21,6 +21,7 @@ constexpr uint16_t kWallDistFromRight = 0x25D2;
 // seqtbl_offset_char (1000:627e)
 void Play::seqtbl_offset_char(int seq)
 {
+    // The sequences are kept by their own version's offsets (see play_seq)
     char_.currSeq = exe_->word(uint16_t(kSeqtblOffsets + seq * 2));
 }
 
@@ -28,13 +29,13 @@ void Play::seqtbl_offset_char(int seq)
 void Play::play_seq()
 {
     for (;;) {
-        const uint8_t item = exe_->byte(char_.currSeq++);
+        const uint8_t item = exe_->nativeByte(char_.currSeq++);
         switch (item) {
         case 0xF1:  // the level is done
             ++nextLevel_;
             break;
         case 0xF2: {  // a sound
-            const uint8_t which = exe_->byte(char_.currSeq++);
+            const uint8_t which = exe_->nativeByte(char_.currSeq++);
             // The guards hear the silent "sound", the footsteps and the bumps
             if (which == 0) {
                 isGuardNotice_ = 1;
@@ -56,7 +57,7 @@ void Play::play_seq()
             break;
         }
         case 0xF3:  // he takes the object (potion, sword)
-            if (exe_->byte(char_.currSeq++) == 1)
+            if (exe_->nativeByte(char_.currSeq++) == 1)
                 proc_get_object();
             break;
         case 0xF4:
@@ -72,20 +73,20 @@ void Play::play_seq()
                 char_.currSeq = uint16_t(char_.currSeq + 2);
                 break;
             }
-            char_.currSeq = exe_->word(char_.currSeq);
+            char_.currSeq = exe_->nativeWord(char_.currSeq);
             break;
         case 0xF8:
-            char_.fallX = exe_->signedByte(char_.currSeq++);
-            char_.fallY = exe_->signedByte(char_.currSeq++);
+            char_.fallX = int8_t(exe_->nativeByte(char_.currSeq++));
+            char_.fallY = int8_t(exe_->nativeByte(char_.currSeq++));
             break;
         case 0xF9:
-            char_.action = exe_->signedByte(char_.currSeq++);
+            char_.action = int8_t(exe_->nativeByte(char_.currSeq++));
             break;
         case 0xFA:
-            char_.y = uint8_t(char_.y + exe_->signedByte(char_.currSeq++));
+            char_.y = uint8_t(char_.y + int8_t(exe_->nativeByte(char_.currSeq++)));
             break;
         case 0xFB:
-            char_.x = uint8_t(char_dx_forward(exe_->signedByte(char_.currSeq++)));
+            char_.x = uint8_t(char_dx_forward(int8_t(exe_->nativeByte(char_.currSeq++))));
             break;
         case 0xFC:  // a row down
             ++char_.currRow;
@@ -99,7 +100,7 @@ void Play::play_seq()
             char_.direction = int8_t(~char_.direction);
             break;
         case 0xFF:
-            char_.currSeq = exe_->word(char_.currSeq);
+            char_.currSeq = exe_->nativeWord(char_.currSeq);
             break;
         default:
             char_.frame = item;

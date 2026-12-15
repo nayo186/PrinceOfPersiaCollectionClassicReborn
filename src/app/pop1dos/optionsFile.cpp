@@ -1,4 +1,4 @@
-#include "app/optionsFile.h"
+#include "app/pop1dos/optionsFile.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -65,6 +65,8 @@ pop1dos::Settings loadOptions()
             settings.fullscreen = value == "1";
         else if (name == "crt")
             settings.crtFilter = value == "1";
+        else if (name == "exactPixels")
+            settings.exactPixels = value == "1";
         else if (name == "graphics")
             settings.graphics = GraphicsMode(indexOf(kGraphicsNames, kGraphicsCount, value, int(settings.graphics)));
         else if (name == "sound") {
@@ -113,6 +115,7 @@ bool saveOptions(const pop1dos::Settings& settings)
     std::fprintf(file, "fullscreen=%d\n", settings.fullscreen ? 1 : 0);
     std::fprintf(file, "graphics=%s\n", kGraphicsNames[int(settings.graphics)]);
     std::fprintf(file, "crt=%d\n", settings.crtFilter ? 1 : 0);
+    std::fprintf(file, "exactPixels=%d\n", settings.exactPixels ? 1 : 0);
     std::fprintf(file, "sound=%s\n", kSoundNames[int(settings.sound)]);
     std::fprintf(file, "musicVolume=%d\n", settings.musicVolume);
     std::fprintf(file, "effectsVolume=%d\n", settings.effectsVolume);

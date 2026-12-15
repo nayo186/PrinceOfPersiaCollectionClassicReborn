@@ -7,6 +7,9 @@ namespace pop1dos {
 namespace {
 // The driver's data segment, in the program's image (1cc8:b657 loads it)
 constexpr uint16_t kDriverData = 0x1B6E;
+// The 1.0's driver (1c79:7a28) is the 1.3's with its functions numbered
+// one lower; its data, at 1a92:0000, are the same
+constexpr uint16_t kDriverData10 = 0x1A92;
 constexpr uint16_t kDefaultInstrument = 0x3B;   // the init's own (1cc8:b6ac)
 constexpr uint16_t kInitPairs = 0x54;           // 13 pairs (1cc8:b6a3)
 constexpr uint16_t kResetPairs = 0x56;          // 9 pairs (1cc8:b79e)
@@ -45,7 +48,8 @@ GameBlasterMusic::GameBlasterMusic()
 void GameBlasterMusic::load(const PrinceExe& exe, const std::vector<uint8_t>& instruments)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto byte = [&](uint16_t at) { return exe.farByte(kDriverData, at); };
+    const uint16_t segment = exe.isV10() ? kDriverData10 : kDriverData;
+    auto byte = [&](uint16_t at) { return exe.farByte(segment, at); };
     auto bytes = [&](uint16_t at, int count) {
         std::vector<uint8_t> out;
         for (int i = 0; i < count; ++i)

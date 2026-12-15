@@ -116,7 +116,8 @@ bool readTrack(Reader& file, size_t end, int& order, std::vector<TickEvent>& eve
 }
 } // namespace
 
-bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error)
+bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error,
+                  bool endWithFirstTrack)
 {
     song = MidiSong();
     Reader file{ data, size };
@@ -135,6 +136,8 @@ bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string&
     }
     std::vector<TickEvent> events;
     uint64_t lastTick = 0;
+    uint64_t firstTrackEnd = 0;
+    bool firstTrackRead = false;
     int order = 0;
     for (uint32_t t = 0; t < tracks; ++t) {
         if (!file.has(8)) {
@@ -152,10 +155,22 @@ bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string&
             file.at = end;
             continue;
         }
-        if (!readTrack(file, end, order, events, lastTick)) {
+        uint64_t trackEnd = 0;
+        if (!readTrack(file, end, order, events, trackEnd)) {
             error = "bad MIDI track";
             return false;
         }
+        lastTick = std::max(lastTick, trackEnd);
+        if (!firstTrackRead) {
+            firstTrackRead = true;
+            firstTrackEnd = trackEnd;
+        }
+    }
+    if (endWithFirstTrack && firstTrackRead) {
+        lastTick = firstTrackEnd;
+        events.erase(std::remove_if(events.begin(), events.end(),
+                                    [&](const TickEvent& e) { return e.tick >= firstTrackEnd; }),
+                     events.end());
     }
     std::stable_sort(events.begin(), events.end(), [](const TickEvent& a, const TickEvent& b) {
         return a.tick != b.tick ? a.tick < b.tick : a.order < b.order;

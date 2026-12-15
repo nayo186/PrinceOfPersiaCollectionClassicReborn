@@ -345,7 +345,8 @@ bool Play::process_key()
     default:
         break;
     }
-    if (cheats_ && currentLevel_ != 15)
+    // The 1.3 leaves the cheats out on level 15; the 1.0 does not (1000:04cd)
+    if (cheats_ && (currentLevel_ != 15 || exe_->isV10()))
         process_cheat_key(code, message);
     if (!message.empty()) {
         display_text_bottom(message);
@@ -449,6 +450,14 @@ void Play::save_game()
     }
     display_text_bottom(exeText(saved ? 0x0BA2 : 0x0BAE));
     textTimeTotal_ = textTimeRemaining_ = 24;
+    // The 1.0 beeps when it cannot save (1000:1d45): a speaker sound of its
+    // own at 1a90:0000 of the image, 1000 Hz for 20 ticks
+    if (!saved && exe_->isV10() && sound_) {
+        std::vector<uint8_t> beep;
+        for (uint16_t i = 0; i < 32; ++i)
+            beep.push_back(exe_->farByte(0x1A90, i));
+        sound_->play_speaker_data(beep);
+    }
 }
 
 bool Play::readSavedGame(SavedGame& game)

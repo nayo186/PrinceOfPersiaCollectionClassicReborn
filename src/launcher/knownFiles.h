@@ -1,20 +1,21 @@
 #pragma once
 
-// The files of each version the collection knows, by size and CRC-32, to
-// tell which version a folder holds and whether its files are all there and
-// as they should be. Only the files the engine reads (not SETUP.EXE).
-// Prince of Persia for DOS: 1.0 and 1.3 share most files; PRINCE.EXE tells
-// them apart.
+// What the check of a version's folder found: the same for every version.
+// Each version has its own check (knownFilesDos.h, knownFilesSnes.h), so
+// that adding one never touches the others.
 
 #include <string>
 #include <vector>
 
 // What a folder holds
 enum class Edition {
-    None,       // no PRINCE.EXE: not the game's folder
-    Unknown,    // a PRINCE.EXE of another version (or changed)
+    None,       // not the game's folder (no PRINCE.EXE, no ROM)
+    Unknown,    // the game's main file, but of another version (or changed)
     Dos10,      // Prince of Persia 1.0 for DOS (English)
+    Dos10Es,    // Prince of Persia 1.0 for DOS translated to Spanish
     Dos13,      // Prince of Persia 1.3 for DOS (English)
+    SnesUsa,    // Prince of Persia for the Super Nintendo, American ROM
+    SnesJapan,  // Prince of Persia for the Super Nintendo, Japanese ROM
 };
 
 struct FolderCheck {
@@ -22,6 +23,3 @@ struct FolderCheck {
     std::vector<std::string> missing;    // files of that edition not found
     std::vector<std::string> different;  // found, but not of that edition
 };
-
-// Reads the folder's files (a few hundred KB) and says what it holds
-FolderCheck checkDosFolder(const std::string& folder);

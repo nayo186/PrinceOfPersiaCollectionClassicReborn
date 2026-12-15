@@ -26,7 +26,9 @@ public:
 
     // Reads the driver's tables from the exe and the instruments (PRINCE.DAT
     // resource 1: their number, then 16 bytes each); starts the driver as
-    // the game does when it starts (init, instruments, full volume).
+    // the game does when it starts (init, instruments, full volume). The
+    // 1.0's driver (1c79:68fe) is the same but for the pitch bend and the
+    // controllers, which it leaves out.
     void load(const PrinceExe& exe, const std::vector<uint8_t>& instruments);
 
 private:
@@ -52,6 +54,7 @@ private:
     void setFrequency(int voice, int channel, int note);            // 1cc8:b55d
 
     std::unique_ptr<_opl3_chip> chip_;
+    bool v10_ = false;                  // the 1.0's driver
 
     // From the exe (1b4c:xxxx)
     std::array<int, 14> fnumbers_{};    // 0x30: note -1 to 12 of an octave

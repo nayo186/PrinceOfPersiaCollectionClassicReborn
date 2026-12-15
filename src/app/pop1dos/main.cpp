@@ -10,6 +10,7 @@
 //   --title-picture          for the launcher: writes the title screen to
 //                            UserData/launcher/pop1dos-title.bmp and ends
 //   improved                 the original's cheat word: cheat keys on
+//                            ("megahit", the 1.0's, does the same)
 //   improved <0-14>          ... and start at that level (no title screen)
 //   --level <0-15> --room <1-24>   start at that room of that level (0: the demo)
 //   --start <room>,<tile>    with --level: the prince starts at that tile
@@ -37,6 +38,8 @@
 //                            tandy or hercules
 //   --test-window            with --test-shot: also what the window shows at
 //                            the end, as <name>_window.bmp
+//   --test-window-size <w>x<h>  with --test-window: the hidden window's size
+//                            (960x720 if not given), e.g. 1920x1080
 //   --test-shots <n>         with --test-steps: also a capture every n ticks,
 //                            <name>_0001.bmp, <name>_0002.bmp...
 
@@ -51,7 +54,7 @@
 #include <string>
 #include <vector>
 
-#include "app/optionsFile.h"
+#include "app/pop1dos/optionsFile.h"
 #include "core/pop1dos/game.h"
 #include "core/pop1dos/titleSequence.h"
 #include "core/pop1dos/translation.h"
@@ -86,6 +89,8 @@ struct Options {
     bool testCrt = false;   // --test-crt
     std::string testGraphics;   // --test-graphics
     bool testWindow = false;    // --test-window
+    int testWindowWidth = kWindowWidth;     // --test-window-size
+    int testWindowHeight = kWindowHeight;
     std::string language = "en";    // --language
     bool titlePicture = false;      // --title-picture
 };
@@ -132,6 +137,14 @@ Options readOptions(int argc, char* argv[])
             options.testCrt = true;
         else if (std::strcmp(argv[i], "--test-window") == 0)
             options.testWindow = true;
+        else if (std::strcmp(argv[i], "--test-window-size") == 0 && hasValue) {
+            const char* text = argv[++i];
+            const char* x = std::strchr(text, 'x');
+            if (x && std::atoi(text) > 0 && std::atoi(x + 1) > 0) {
+                options.testWindowWidth = std::atoi(text);
+                options.testWindowHeight = std::atoi(x + 1);
+            }
+        }
         else if (std::strcmp(argv[i], "--test-shots") == 0 && hasValue)
             options.testShots = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--level") == 0 && hasValue)
@@ -146,8 +159,9 @@ Options readOptions(int argc, char* argv[])
         }
 #endif
         // The original's words, as its start-up (1000:0000) reads them:
-        // "improved", and with it a level number from 0 to 14
-        else if (SDL_strcasecmp(argv[i], "improved") == 0)
+        // "improved" (the 1.0's is "megahit"), and with it a level number
+        // from 0 to 14
+        else if (SDL_strcasecmp(argv[i], "improved") == 0 || SDL_strcasecmp(argv[i], "megahit") == 0)
             options.improved = true;
         else if (isNumber(argv[i]) && std::atoi(argv[i]) <= 14)
             options.improvedLevel = std::atoi(argv[i]);
@@ -163,7 +177,11 @@ std::string windowTitle(const std::string& gameFolder)
 {
     std::error_code error;
     const auto size = std::filesystem::file_size(std::filesystem::u8path(gameFolder) / "PRINCE.EXE", error);
-    const char* version = error ? nullptr : size == 129472 ? "MS-DOS 1.3" : size == 123335 ? "MS-DOS 1.0" : nullptr;
+    // The 1.0: 129504 bytes, or 123335 packed (the Spanish translation)
+    const char* version = error              ? nullptr
+                          : size == 129472   ? "MS-DOS 1.3"
+                          : size == 129504 || size == 123335 ? "MS-DOS 1.0"
+                                             : nullptr;
     std::string title = "Prince of Persia";
     if (version)
         title += std::string(" \xC2\xB7 ") + version;
@@ -309,7 +327,9 @@ int main(int argc, char* argv[])
     if (options.titlePicture)
         return writeTitlePicture(options);
     const bool testing = !options.testShot.empty() || options.testMusic >= 0;
-    if (!platform::openWindow(windowTitle(options.gameFolder).c_str(), kWindowWidth, kWindowHeight, testing))
+    const int windowWidth = testing ? options.testWindowWidth : kWindowWidth;
+    const int windowHeight = testing ? options.testWindowHeight : kWindowHeight;
+    if (!platform::openWindow(windowTitle(options.gameFolder).c_str(), windowWidth, windowHeight, testing))
         return 1;
     // The pad, played as the keyboard; not in the tests, which play their
     // own keys
@@ -350,6 +370,7 @@ int main(int argc, char* argv[])
         ok = false;
     }
     platform::setCrtFilter(settings.crtFilter);
+    platform::setExactPixels(settings.exactPixels);
     game.setSettings(settings);
     if (ok && options.room > 0 && !game.showRoom(options.room)) {
         error = "level " + std::to_string(startLevel) + " has no room " + std::to_string(options.room);
@@ -457,6 +478,7 @@ int main(int argc, char* argv[])
             settings = game.settings();
             platform::setFullscreen(settings.fullscreen);
             platform::setCrtFilter(settings.crtFilter);
+            platform::setExactPixels(settings.exactPixels);
             saveOptions(settings);
         }
         if (game.wantsQuit())

@@ -1,0 +1,1134 @@
+#include "core/pop1snes/menus.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace pop1snes {
+
+namespace {
+constexpr uint32_t kMap = 0x7ee000, kKeptMap = 0x7ef800;   // BG3's map and its copy
+constexpr uint32_t Level = 0x7e0579, NextLevel = 0x7e0544;
+constexpr uint32_t Buttons = 0x7e0e1d;          // 6 buttons' actions, then the repeat ($0e23)
+constexpr uint32_t Repeat = 0x7e0e23;
+constexpr uint32_t Entered = 0x7e0e2d;          // the password typed (and the options' copy)
+constexpr uint32_t Length = 0x7e0e3a, Place = 0x7e0e3b;
+constexpr uint32_t Checked = 0x7e0e4d;          // the letters checked
+constexpr uint32_t Read = 0x7e0e5d;             // level, strength, 0, time (2), 0, 0
+constexpr uint32_t Mono = 0x7e106e, Debug = 0x7e106f;
+constexpr uint32_t KeptButtons = 0x7e1076, BestTimes = 0x7e107e, LastPassword = 0x7e10be;
+constexpr uint32_t PlayTime = 0x7e054b;         // 3 bytes: the level's time
+constexpr uint32_t kLetters = 0x02dc38;         // the password's 32 letters
+constexpr uint32_t kFirstPassword = 0x02ddf2;
+constexpr uint32_t kGrid = 0x02d583;            // the entry's 40 letters and keys
+constexpr uint32_t kGridColumns = 0x02d5ab, kGridRows = 0x02d5d3;
+constexpr uint32_t kOptionColumns = 0x02e2e7, kOptionRows = 0x02e2f8;
+constexpr int kTimeOver = 0xc738;               // 01:e93b: no time left from here
+
+std::vector<uint8_t> place(int column, int row)
+{
+    return {1, uint8_t(column), uint8_t(row)};
+}
+} // namespace
+
+Menus::~Menus() = default;
+
+// --- The windows ------------------------------------------------------------------
+
+void Menus::keepMap()
+{
+    for (uint32_t k = 0; k < 0x800; k += 2)
+        console_.setRamWord(kKeptMap + k, console_.ramWord(kMap + k));
+}
+
+void Menus::restoreMap()
+{
+    for (uint32_t k = 0; k < 0x800; k += 2)
+        console_.setRamWord(kMap + k, console_.ramWord(kKeptMap + k));
+}
+
+void Menus::openWindow(int x, int y, int width, int height, bool keep)
+{
+    if (keep)
+        keepMap();
+    // 00:8acc: the screen upside down ($04db): the window from below
+    const bool flipped = at(0x7e04db) != 0;
+    if (flipped)
+        y = 0x1a - y - height;
+    auto put = [&](int column, int row, uint16_t word) {
+        console_.setRamWord(kMap + uint32_t((row & 0x1f) * 0x40 + (column & 0x1f) * 2), word);
+    };
+    // 00:8b40, 00:8b7b, 00:8bd2: the top, the middle rows, the bottom
+    const bool menu = style != 0;
+    const uint16_t inside = flipped ? 0xbe20 : 0x3e20;
+    for (int r = 0; r < height; ++r) {
+        uint16_t first, middle, last;
+        if (r == 0) {
+            first = menu ? 0x3eb0 : 0x3e18;
+            middle = menu ? 0x3eb4 : 0x3e1c;
+            last = menu ? 0x3eb1 : 0x3e19;
+        } else if (r == height - 1) {
+            first = menu ? 0x3eb2 : 0x3e1a;
+            middle = menu ? 0x3eb5 : 0x3e1d;
+            last = menu ? 0x3eb3 : 0x3e1b;
+        } else {
+            first = menu ? 0x3eb6 : 0x3e1e;
+            middle = inside;
+            last = menu ? 0x3eb7 : 0x3e1f;
+        }
+        put(x, y + r, first);
+        for (int c = 1; c < width - 1; ++c)
+            put(x + c, y + r, middle);
+        put(x + width - 1, y + r, last);
+    }
+    left_ = x + 1;
+    top_ = y + 1;
+    right_ = x + width - 1;
+    bottom_ = y + height - 1;
+    column_ = row_ = 0;
+}
+
+void Menus::print(const std::vector<uint8_t>& text)
+{
+    otherLetters_ = false;
+    const bool flipped = at(0x7e04db) != 0;
+    int x = left_ + column_;
+    int y = flipped ? bottom_ - row_ - 1 : top_ + row_;
+    auto nextLine = [&] {   // 00:8d7d
+        x = left_;
+        column_ = 0;
+        if (y + 1 < bottom_) {
+            ++y;
+            ++row_;
+        }
+    };
+    for (size_t k = 0; k < text.size(); ++k) {
+        int c = text[k];
+        if (c == 0)
+            break;
+        if (c == 1 && k + 2 < text.size()) {   // 00:8d9f: a place in the window
+            column_ = text[++k];
+            x = left_ + column_;
+            row_ = text[++k];
+            y = flipped ? bottom_ - row_ - 1 : top_ + row_;
+            continue;
+        }
+        if (c == 2 || c == 3) {
+            otherLetters_ = c == 3;
+            continue;
+        }
+        if (c == 0x0d) {
+            nextLine();
+            continue;
+        }
+        // 00:8d2e: the letter's code as the tile (the other letters: a0-bf
+        // and c0-df swapped)
+        if (otherLetters_ && c >= 0xa0 && c < 0xe0)
+            c = c < 0xc0 ? c - 0x20 : c + 0x20;
+        at(kMap + uint32_t((y & 0x1f) * 0x40 + (x & 0x1f) * 2)) = uint8_t(c);
+        if (x + 1 < right_) {
+            ++x;
+            ++column_;
+        } else {
+            nextLine();
+        }
+    }
+}
+
+void Menus::printRom(uint32_t address)
+{
+    std::vector<uint8_t> text;
+    for (;;) {
+        const uint8_t c = console_.rom().byte(address++);
+        text.push_back(c);
+        if (c == 0 || text.size() > 0x400)
+            break;
+        if (c == 1) {
+            text.push_back(console_.rom().byte(address++));
+            text.push_back(console_.rom().byte(address++));
+        }
+    }
+    print(text);
+}
+
+void Menus::mark(int column, int row, int letter)
+{
+    print({1, uint8_t(column), uint8_t(row), uint8_t(letter), 0});
+}
+
+void Menus::sendMap()
+{
+    // 00:8c23: where the screen's preset keeps BG3's map
+    const int preset = at(0x7e020a);
+    const uint16_t vram = (preset == 2 || preset == 4) ? 0x5800 : 0x7c00;
+    console_.copyToVram(kMap, vram, 0x800);
+}
+
+void Menus::closeWindow()
+{
+    restoreMap();
+    sendMap();
+}
+
+int Menus::keyOf(uint16_t pressed)
+{
+    const int high = pressed >> 8, low = pressed & 0xff;
+    for (int bit = 0; bit < 8; ++bit)
+        if (high & (1 << bit))
+            return bit + 1;
+    for (int bit = 0; bit < 4; ++bit)
+        if (low & (0x80 >> bit))
+            return 9 + bit;
+    return 0;
+}
+
+// --- The screens' stack -------------------------------------------------------------
+
+void Menus::push(std::unique_ptr<Screen> screen)
+{
+    stack_.push_back(std::move(screen));
+    stack_.back()->open();
+}
+
+void Menus::finish(int result)
+{
+    if (stack_.empty())
+        return;
+    done_.push_back(std::move(stack_.back()));
+    stack_.pop_back();
+    if (!stack_.empty())
+        stack_.back()->resume(result);
+}
+
+void Menus::tick(uint16_t held, uint16_t pressed)
+{
+    done_.clear();
+    if (releaseWait_) {
+        if (held == 0)
+            releaseWait_ = false;
+        return;
+    }
+    // 00:8eba: a button pressed this frame
+    if (!stack_.empty() && pressed)
+        stack_.back()->key(keyOf(pressed));
+}
+
+// --- Time -----------------------------------------------------------------------------
+
+void Menus::minutesLeft()
+{
+    // 01:e93b: the minutes and seconds left, in decimal digits
+    const int t = at(0x7e052d) | at(0x7e052e) << 8;
+    auto digits = [](int n, int most) {
+        const int v = n < most ? most - n : 0;
+        return uint8_t((v / 10) << 4 | (v % 10));
+    };
+    if (t >= kTimeOver) {
+        at(0x7e0527) = at(0x7e0529) = 0;
+        return;
+    }
+    at(0x7e0527) = digits(t / 0x1a9, 0x78);
+    at(0x7e0529) = digits((t % 0x1a9) / 7, 0x3c);
+}
+
+std::vector<uint8_t> Menus::timeText()
+{
+    minutesLeft();
+    // 02:e309: the minutes shown one less while seconds are left (decimal
+    // digits: a tens of 0x0a-0x0c is 100-120)
+    int minutes = at(0x7e0527);
+    const int seconds = at(0x7e0529);
+    if (minutes) {
+        minutes = (minutes + (seconds == 0x60 ? 0 : 0xff)) & 0xff;
+        if ((minutes & 0x0f) >= 0x0a)
+            minutes -= 6;
+    }
+    std::vector<uint8_t> text = {' '};
+    if (minutes >= 0xa0) {
+        minutes -= 0xa0;
+        text[0] = '1';
+    }
+    text.push_back(uint8_t('0' + (minutes >> 4)));
+    text.push_back(uint8_t('0' + (minutes & 0x0f)));
+    text.push_back(':');
+    const int s = seconds == 0x60 ? 0 : seconds;
+    text.push_back(uint8_t('0' + (s >> 4)));
+    text.push_back(uint8_t('0' + (s & 0x0f)));
+    text.push_back(0);
+    return text;
+}
+
+std::vector<uint8_t> Menus::clockText(int count)
+{
+    // 02:e3fd: the minutes in 3 places (blank before), at least 2 digits;
+    // ':'; the seconds (at most 59) in 2
+    const int minutes = count / 0x1a9;
+    const int seconds = std::min((count % 0x1a9) / 7, 0x3b);
+    std::vector<uint8_t> text(7, ' ');
+    const int units = minutes % 10, tens = (minutes / 10) % 10, hundreds = (minutes / 100) % 10;
+    text[2] = uint8_t('0' + units);
+    if (hundreds) {
+        text[0] = uint8_t('0' + hundreds);
+        text[1] = uint8_t('0' + tens);
+    } else {
+        text[1] = uint8_t(tens ? '0' + tens : '0');
+    }
+    text[3] = ':';
+    text[4] = uint8_t('0' + seconds / 10);
+    text[5] = uint8_t('0' + seconds % 10);
+    text[6] = 0;
+    return text;
+}
+
+// --- The password ------------------------------------------------------------------------
+
+namespace {
+// 02:dbd1: the password's check: a sum of the 7 values (5 bits) and a
+// remainder of 12 bits (02:dc08: each value's 4 bits shifted in, 0x1600
+// taken away past 0x1000) whose top 4 bits are kept
+void passwordCheck(const uint8_t* v, int& high, int& sum)
+{
+    int h = 6;
+    for (int i = 0; i < 8; ++i) {
+        int s = (h << 8) | ((v[i] << 4) & 0xff);
+        for (int k = 0; k < 4; ++k) {
+            s <<= 1;
+            if (s >= 0x1000)
+                s ^= 0x1600;
+        }
+        h = s >> 8;
+    }
+    high = h;
+    sum = 0;
+    for (int i = 0; i < 7; ++i)
+        sum += v[i];
+    sum &= 0x1f;
+}
+} // namespace
+
+std::string Menus::password()
+{
+    // 02:d894: the level (at most 19), the strength (at most 15) and the
+    // time at the level's start, a bit at a time into 7 values of 5 bits
+    const int level = std::min<int>(at(Level), 0x13);
+    const int strength = std::min<int>(at(0x7e051d), 0x0f);
+    const int t0 = at(0x7e054e), t1 = at(0x7e054f);
+    uint8_t v[13] = {};
+    auto spread = [&](int bit, int value, std::initializer_list<int> slots) {
+        for (int s : slots) {
+            if (value & 1)
+                v[s] = uint8_t(v[s] | bit);
+            value >>= 1;
+        }
+    };
+    spread(0x08, level, {0, 1, 2, 3, 4});
+    spread(0x04, strength, {3, 2, 1, 0});
+    spread(0x02, t0, {0, 1, 2, 3});
+    spread(0x01, t0 >> 4, {3, 2, 1, 0});
+    auto bit = [](int value, int n) { return (value >> n) & 1; };
+    v[4] = uint8_t(v[4] | bit(t1, 0) << 1 | bit(t1, 1));
+    v[5] = uint8_t(v[5] | bit(t1, 2) << 3 | bit(t1, 3) << 2 | bit(t1, 4) << 1 | bit(t1, 5));
+    v[6] = uint8_t(v[6] | bit(t1, 6) << 1 | bit(t1, 7));
+    int high = 0, sum = 0;
+    passwordCheck(v, high, sum);
+    spread(0x10, high, {0, 1, 2, 3});
+    spread(0x10, sum, {4, 5, 6});
+    v[6] = uint8_t(v[6] | (bit(sum, 3) << 1 | bit(sum, 4)) << 2);
+    std::string text;
+    for (int i = 0; i < 7; ++i)
+        text += char(console_.rom().byte(kLetters + v[i]));
+    return text;
+}
+
+bool Menus::readPassword()
+{
+    // 02:daa0: each letter's place in the 32
+    uint8_t v[12] = {};
+    for (uint32_t i = 0; i < 7; ++i) {
+        int found = -1;
+        for (int x = 0x1f; x >= 0 && found < 0; --x)
+            if (console_.rom().byte(kLetters + uint32_t(x)) == at(Checked + i))
+                found = x;
+        if (found < 0)
+            return false;
+        v[i] = uint8_t(found);
+    }
+    // 02:daca: the check made of their low bits
+    uint8_t low[8] = {};
+    for (int i = 0; i < 6; ++i)
+        low[i] = v[i] & 0x0f;
+    low[6] = v[6] & 3;
+    int high = 0, sum = 0;
+    passwordCheck(low, high, sum);
+    // 02:db14 ff: the values taken back a bit at a time
+    auto bit = [&](int i, int n) { return (v[i] >> n) & 1; };
+    const int t1 = bit(4, 1) | bit(4, 0) << 1 | bit(5, 3) << 2 | bit(5, 2) << 3 | bit(5, 1) << 4 | bit(5, 0) << 5 |
+                   bit(6, 1) << 6 | bit(6, 0) << 7;
+    const int t0 = bit(0, 1) | bit(1, 1) << 1 | bit(2, 1) << 2 | bit(3, 1) << 3 | bit(3, 0) << 4 | bit(2, 0) << 5 |
+                   bit(1, 0) << 6 | bit(0, 0) << 7;
+    const int strength = bit(3, 2) | bit(2, 2) << 1 | bit(1, 2) << 2 | bit(0, 2) << 3;
+    const int level = bit(0, 3) | bit(1, 3) << 1 | bit(2, 3) << 2 | bit(3, 3) << 3 | bit(4, 3) << 4;
+    at(Read + 0) = uint8_t(level);
+    at(Read + 1) = uint8_t(strength);
+    at(Read + 2) = 0;
+    at(Read + 3) = uint8_t(t0);
+    at(Read + 4) = uint8_t(t1);
+    if (level >= 0x14)
+        return false;
+    at(Read + 5) = at(Read + 6) = 0;
+    const int readHigh = bit(0, 4) | bit(1, 4) << 1 | bit(2, 4) << 2 | bit(3, 4) << 3;
+    const int readSum = bit(4, 4) | bit(5, 4) << 1 | bit(6, 4) << 2 | bit(6, 3) << 3 | bit(6, 2) << 4;
+    return readHigh == high && readSum == sum;
+}
+
+void Menus::startFromPassword()
+{
+    // 02:d7e5: the time, level, strength and checkpoint read
+    at(0x7e052d) = at(0x7e054e) = at(Read + 3);
+    at(0x7e052e) = at(0x7e054f) = at(Read + 4);
+    at(0x7e052f) = at(0x7e0550) = 0;
+    at(Level) = at(NextLevel) = at(Read);
+    at(0x7e0627) = at(Read + 2);
+    at(0x7e051d) = at(Read + 1);
+    at(0x7e0548) = at(Read + 5);
+    at(0x7e0549) = at(Read + 6);
+    at(0x7e054a) = 0;
+}
+
+// --- Power on, and the memory kept ------------------------------------------------------
+
+namespace {
+// 00:aa09: what each button does (A, B, X, Y, L, R) and the repeat off
+void buttonDefaults(Menus& m)
+{
+    static const uint8_t kButtons[] = {0x51, 0x62, 0x4a, 0x81, 0x06, 0x06, 0x00};
+    for (uint32_t k = 0; k < sizeof(kButtons); ++k)
+        m.at(Buttons + k) = kButtons[k];
+}
+} // namespace
+
+void Menus::powerOn()
+{
+    // 00:8055: the password's letters blank
+    for (uint32_t k = 0; k < 8; ++k)
+        at(0x7e0e25 + k) = 0x20;
+    buttonDefaults(*this);
+    // 02:dd91 (02:dde1): the password kept good: the buttons kept back
+    for (uint32_t k = 0; k < 11; ++k)
+        at(Checked + k) = at(LastPassword + k);
+    if (readPassword()) {
+        for (uint32_t k = 0; k < 8; ++k)
+            at(Buttons + k) = at(KeptButtons + k);
+    } else {
+        for (uint32_t k = 0; k < 0x40; ++k)
+            at(BestTimes + k) = 0;
+        for (uint32_t k = 0; k < 8; ++k)
+            at(Mono + k) = 0;
+        for (uint32_t k = 0; k < 8; ++k)
+            at(KeptButtons + k) = at(Buttons + k);
+        for (uint32_t k = 0; k < 11; ++k)
+            at(LastPassword + k) = console_.rom().byte(kFirstPassword + k);
+    }
+    console_.sound.setMono(at(Mono));
+}
+
+std::vector<uint8_t> Menus::keptMemory()
+{
+    std::vector<uint8_t> bytes;
+    for (uint32_t a = Buttons; a < Buttons + 8; ++a)
+        bytes.push_back(at(a));
+    for (uint32_t a = Mono; a < LastPassword + 11; ++a)
+        bytes.push_back(at(a));
+    return bytes;
+}
+
+void Menus::setKeptMemory(const std::vector<uint8_t>& bytes)
+{
+    if (bytes.size() != 8 + (LastPassword + 11 - Mono))
+        return;
+    size_t k = 0;
+    for (uint32_t a = Buttons; a < Buttons + 8; ++a)
+        at(a) = bytes[k++];
+    for (uint32_t a = Mono; a < LastPassword + 11; ++a)
+        at(a) = bytes[k++];
+}
+
+void Menus::recordBestTime()
+{
+    // 02:d836: levels 1-20 (the last only with Jaffar dead, not from his
+    // room), a time below the counter's end, better than the one kept
+    const int next = at(NextLevel), level = at(Level);
+    if (next >= 0x15)
+        return;
+    if (next == 0x14 && at(0x7e04b5) == 0)
+        return;
+    if (next == 0x13 && level == 0x14)
+        return;
+    if (level >= 0x20 || at(PlayTime + 2) >= 2)
+        return;
+    const int t = at(PlayTime) | at(PlayTime + 1) << 8;
+    if (t >= kTimeOver)
+        return;
+    const uint32_t slot = BestTimes + uint32_t(level) * 2;
+    const int best = at(slot) | at(slot + 1) << 8;
+    if (best == 0 || t < best) {
+        at(slot) = uint8_t(t);
+        at(slot + 1) = uint8_t(t >> 8);
+    }
+}
+
+// --- The screens ------------------------------------------------------------------------
+
+namespace {
+
+bool trainingLevel(int level)
+{
+    return level >= 0x16 && level < 0x1b;
+}
+
+// 02:d5fd: the best time of each level
+struct BestTimesScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        m.soundOpen();
+        m.openWindow(5, 7, 0x15, 0x0e, true);
+        m.printRom(0x02d6dc);
+        // 02:d630: the levels with a time kept
+        for (int i = 0; i < 0x14; ++i) {
+            const uint32_t slot = BestTimes + uint32_t(i) * 2;
+            const int t = m.at(slot) | m.at(slot + 1) << 8;
+            if (t == 0)
+                continue;
+            m.print({1, uint8_t(i < 10 ? 3 : 0x0d), uint8_t(i % 10 + 2), 0});
+            m.print(Menus::clockText(t));
+        }
+        m.sendMap();
+    }
+    void key(int) override
+    {
+        m.soundClose();
+        m.closeWindow();
+        m.waitRelease();
+        m.finish();
+    }
+};
+
+// 02:ddfd: the options
+struct OptionsScreen : Menus::Screen {
+    using Screen::Screen;
+    int saved = 0;
+    void open() override
+    {
+        saved = m.cursor;
+        m.cursor = 0;
+        // 02:e0e9: the buttons and the sound kept, to put back on cancel
+        m.at(0x7e0e35) = m.at(Mono);
+        for (uint32_t k = 0; k < 6; ++k)
+            m.at(Entered + k) = m.at(Buttons + k);
+        m.soundOpen();
+        m.openWindow(3, 6, 0x19, 0x0f, true);
+        draw();
+    }
+    // 02:dfc2: everything written, then the cursor
+    void draw()
+    {
+        m.printRom(0x02e1dd);
+        for (int y = 0; y < 6; ++y) {
+            const int v = m.at(Buttons + uint32_t(y));
+            // 02:e00b: the button's move
+            m.print(place(3, y + 2));
+            uint32_t label = 0x02e255;
+            if (v & 0x04)
+                label = 0x02e262;
+            else if (v & 0x10)
+                label = 0x02e26f;
+            else if (v & 0x20)
+                label = 0x02e27c;
+            else if (v & 0x40)
+                label = 0x02e289;
+            else if (v & 0x80)
+                label = 0x02e296;
+            else if (m.at(Debug) >= 2 && (v & 0x08))
+                label = 0x02e2a3;
+            m.printRom(label);
+            // 02:e093: in a fight
+            m.print(place(0x11, y + 2));
+            m.printRom(v & 1 ? 0x02e2b7 : v & 2 ? 0x02e2be : 0x02e2b0);
+        }
+        m.printRom(m.at(Mono) ? 0x02e2cf : 0x02e2c5);
+        m.printRom(m.at(Repeat) ? 0x02e2d9 : 0x02e2e0);
+        cursor(0x7f);
+        m.sendMap();
+    }
+    void cursor(int letter)
+    {
+        const uint32_t c = uint32_t(m.cursor);
+        m.mark(m.console().rom().byte(kOptionColumns + c), m.console().rom().byte(kOptionRows + c), letter);
+    }
+    void key(int code) override
+    {
+        cursor(0x20);
+        if (code)
+            m.soundMove();
+        int& c = m.cursor;
+        int result = 0;
+        switch (code) {
+        case 3:   // 02:df5a: down
+            c = c == 0x0f ? 0x10 : c == 0x10 ? 0x0c : c == 5 || c == 0x0b ? 0x0f : c < 0x0b ? c + 1 : c == 0x0e ? 6 : 0;
+            break;
+        case 4:   // 02:df92: up
+            c = c == 0 ? 0x0c : c == 6 ? 0x0e : c == 0x0f ? 5 : c == 0x10 ? 0x0f : c >= 0x0c ? 0x10 : c - 1;
+            break;
+        case 2:   // 02:df02: left
+            c = c < 6 ? c + 6 : c < 0x0c ? c - 6 : c == 0x0c ? 0x0e : c >= 0x0f ? c : c - 1;
+            break;
+        case 1:   // 02:df2e: right
+            c = c < 6 ? c + 6 : c < 0x0c ? c - 6 : c == 0x0e ? 0x0c : c >= 0x0f ? c : c + 1;
+            break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8: result = 0xfe; break;
+        case 9: result = c + 1; break;
+        default: break;
+        }
+        if (result == 0) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        if (result >= 0xfe) {
+            cancel();
+            return leave();
+        }
+        const int item = result - 1;
+        if (item >= 0x11) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        if (item < 0x0c) {
+            change(item);
+        } else if (item == 0x0c) {
+            // 00:99cc: OK, the buttons kept
+            for (uint32_t k = 0; k < 8; ++k)
+                m.at(KeptButtons + k) = m.at(Buttons + k);
+            return leave();
+        } else if (item == 0x0d) {
+            cancel();
+            return leave();
+        } else if (item == 0x0e) {
+            // 02:e1ca: initialize
+            buttonDefaults(m);
+            m.at(Mono) = 0;
+            m.console().sound.setMono(0);
+            m.at(Repeat) = 0;
+        } else if (item == 0x0f) {
+            m.at(Mono) = m.at(Mono) ? 0 : 0xff;   // 02:e1a8
+            m.console().sound.setMono(m.at(Mono));
+        } else {
+            m.at(Repeat) = m.at(Repeat) ? 0 : 0xff;   // 02:e1bb
+        }
+        draw();
+    }
+    // 02:e11a: the next move of a button, or its use in a fight
+    void change(int item)
+    {
+        if (item < 6) {
+            uint8_t& v = m.at(Buttons + uint32_t(item));
+            int next;
+            if (v & 0x10)
+                next = 0x60;
+            else if (v & 0x20)
+                next = 0x40;
+            else if (v & 0x40)
+                next = 0x80;
+            else if (v & 0x80)
+                next = 0x00;
+            else if ((v & 0xfc) == 0)
+                next = 0x04;
+            else if (m.at(Debug) >= 2 && (v & 0x04))
+                next = 0x08;
+            else
+                next = 0x50;
+            v = uint8_t((v & 3) | next);
+        } else {
+            uint8_t& v = m.at(Buttons + uint32_t(item - 6));
+            const int next = (v & 1) ? 2 : (v & 2) ? 0 : 1;
+            v = uint8_t((v & 0xfc) | next);
+        }
+    }
+    // 02:e0d7: the buttons and sound as they were
+    void cancel()
+    {
+        m.at(Mono) = m.at(0x7e0e35);
+        m.console().sound.setMono(m.at(Mono));
+        for (uint32_t k = 0; k < 6; ++k)
+            m.at(Buttons + k) = m.at(Entered + k);
+    }
+    // 02:de70
+    void leave()
+    {
+        m.soundClose();
+        m.closeWindow();
+        m.waitRelease();
+        m.cursor = saved;
+        m.finish();
+    }
+};
+
+// 02:d1f6: the password typed
+struct PasswordEntryScreen : Menus::Screen {
+    using Screen::Screen;
+    int saved = 0;
+    void open() override
+    {
+        saved = m.cursor;
+        // 02:d49e: the last password shown, the cursor on OK if it is good
+        m.cursor = 0;
+        m.at(Length) = 0;
+        for (uint32_t k = 0; k < 11; ++k)
+            m.at(Checked + k) = m.at(Entered + k) = m.at(LastPassword + k);
+        if (m.readPassword()) {
+            m.at(Length) = 7;
+            m.cursor = 0x27;
+        }
+        m.at(Place) = m.at(Length);
+        m.soundOpen();
+        m.openWindow(5, 8, 0x17, 0x0b, true);
+        draw();
+    }
+    // 02:d39f: the window's text, the letters typed, the mark under the next
+    void draw()
+    {
+        m.printRom(0x02d4d7);
+        m.print({1, 0x0b, 2, 0});
+        m.at(Entered + m.at(Length)) = 0;
+        std::vector<uint8_t> typed;
+        for (uint32_t k = 0; k < 11 && m.at(Entered + k); ++k)
+            typed.push_back(m.at(Entered + k));
+        typed.push_back(0);
+        m.print(typed);
+        m.print({1, uint8_t(m.at(Place) + 0x0b), 3, 0x14, 0});
+        cursor(0x7f);
+        m.sendMap();
+    }
+    void cursor(int letter)
+    {
+        const uint32_t c = uint32_t(m.cursor);
+        m.mark(m.console().rom().byte(kGridColumns + c), m.console().rom().byte(kGridRows + c), letter);
+    }
+    void key(int code) override
+    {
+        cursor(0x20);
+        if (code)
+            m.soundMove();
+        int& c = m.cursor;
+        int result = 0;
+        switch (code) {
+        case 3:   // 02:d32e
+            c = c == 0x27 ? 6 : c >= 0x24 ? c - 0x24 : c >= 0x1e ? 0x27 : c + 9;
+            break;
+        case 4:   // 02:d30b
+            c = c < 3 ? c + 0x24 : c < 9 ? 0x27 : c == 0x27 ? 0x21 : c - 9;
+            break;
+        case 2:   // 02:d353
+            c = (c == 0 || c == 9 || c == 0x12 || c == 0x1b) ? c + 8 : c == 0x24 ? 0x27 : c - 1;
+            break;
+        case 1:   // 02:d378
+            c = (c == 8 || c == 0x11 || c == 0x1a || c == 0x23) ? c - 8 : c == 0x27 ? 0x24 : c + 1;
+            break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8: result = 0xfe; break;
+        case 9: result = c + 1; break;
+        default: break;
+        }
+        if (result == 0 || result == 0xff) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        if (result == 0xfe) {
+            back();
+            return draw();
+        }
+        // 02:d3fa: the letter or key under the cursor
+        const int letter = m.console().rom().byte(kGrid + uint32_t(result - 1));
+        if (letter >= 0x20) {
+            const int at = m.at(Place);
+            if (at < 7) {
+                m.at(Place) = uint8_t(at + 1);
+                m.at(Entered + uint32_t(at)) = uint8_t(letter);
+                if (m.at(Place) >= m.at(Length))
+                    m.at(Length) = m.at(Place);
+                if (m.at(Place) == 7)
+                    c = 0x27;
+            }
+            return draw();
+        }
+        if (letter == 0x08) {
+            back();
+            return draw();
+        }
+        if (letter == 0x09) {   // 02:d26b
+            if (m.at(Place) < m.at(Length))
+                ++m.at(Place);
+            return draw();
+        }
+        if (letter == 0x0d) {
+            if (!accept())
+                return draw();
+        }
+        // 02:d259: done (OK with a good password, or CANCEL)
+        m.soundClose();
+        m.closeWindow();
+        m.waitRelease();
+        m.cursor = saved;
+        m.finish();
+    }
+    void back()   // 02:d277
+    {
+        if (m.at(Place))
+            --m.at(Place);
+    }
+    // 02:d43d: OK: 7 letters, not the ROM's secret word, a good password
+    bool accept()
+    {
+        if (m.at(Length) != 7)
+            return false;
+        bool secret = true;
+        for (uint32_t k = 0; k < 7; ++k)
+            secret = secret && m.at(Entered + k) == m.console().rom().byte(0x02d497 + k);
+        if (secret) {
+            m.console().sound.effect(0x14, 7);
+            if (m.at(Debug) == 0)
+                m.at(Debug) = 1;
+            return false;
+        }
+        for (uint32_t k = 0; k < 11; ++k)
+            m.at(Checked + k) = m.at(Entered + k);
+        if (!m.readPassword()) {
+            m.soundClose();
+            return false;
+        }
+        for (uint32_t k = 0; k < 11; ++k)
+            m.at(LastPassword + k) = m.at(Entered + k);
+        m.at(NextLevel) = 0xfd;
+        return true;
+    }
+};
+
+// 00:90c7 (02:dd39): the password of the level played (or "TRAINING MODE")
+struct PasswordWindowScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        if (trainingLevel(m.at(Level))) {
+            m.openWindow(7, 0x0b, 0x12, 3, true);
+            m.printRom(0x0090f2);
+        } else {
+            m.openWindow(6, 0x0c, 0x13, 3, true);
+            m.printRom(0x02dd7c);
+            std::vector<uint8_t> text = {1, 0x0a, 0};
+            for (char c : m.password())
+                text.push_back(uint8_t(c));
+            text.push_back(0);
+            m.print(text);
+        }
+        m.sendMap();
+    }
+    void key(int) override
+    {
+        m.closeWindow();
+        m.finish();
+    }
+};
+
+// 00:9148: the title's menu
+struct TitleMenuScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        m.style = 0xff;
+        m.cursor = 0;
+        m.at(NextLevel) = m.at(Level);
+        show();
+    }
+    void show()   // 00:9163
+    {
+        m.soundOpen();
+        m.openWindow(3, 3, 0x0d, 8, true);
+        m.printRom(0x00925c);
+        cursor(0x7f);
+        m.sendMap();
+    }
+    void cursor(int letter) { m.mark(0, m.cursor + 1, letter); }
+    void key(int code) override
+    {
+        cursor(0x20);
+        if (code)
+            m.soundMove();
+        int result = 0;
+        switch (code) {   // 00:9205
+        case 3: m.cursor = (m.cursor + 1) % 5; break;
+        case 4: m.cursor = m.cursor ? m.cursor - 1 : 4; break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8: result = 0xfe; break;
+        case 9: result = m.cursor + 1; break;
+        default: break;
+        }
+        if (result == 0 || result >= 6) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        m.soundClose();
+        m.closeWindow();
+        switch (result) {
+        case 1: return done();
+        case 2: return m.push(std::make_unique<PasswordEntryScreen>(m));
+        case 3:
+            m.at(Level) = 0x16;
+            return done();
+        case 4: return m.push(std::make_unique<BestTimesScreen>(m));
+        default: return m.push(std::make_unique<OptionsScreen>(m));
+        }
+    }
+    void resume(int) override
+    {
+        // After the password: a good one starts its level
+        if (m.at(NextLevel) != m.at(Level)) {
+            m.at(Level) = m.at(NextLevel);
+            return done();
+        }
+        show();
+    }
+    void done()   // 00:91c4
+    {
+        m.waitRelease();
+        m.style = 0;
+        m.finish();
+    }
+};
+
+// 00:8f0a: Select's menu in a level
+struct SelectMenuScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        m.cursor = 0;
+        m.style = 0xff;
+        show();
+    }
+    void show()   // 00:8f1d
+    {
+        m.soundOpen();
+        m.openWindow(0x0a, 0x13, 0x0b, 5, true);
+        m.printRom(0x0090a2);
+        levelText();
+        if (!trainingLevel(m.at(Level))) {   // 00:9079
+            std::vector<uint8_t> text = {1, 3, 2};
+            const std::vector<uint8_t> time = m.timeText();
+            text.insert(text.end(), time.begin(), time.end());
+            m.print(text);
+        }
+        m.openWindow(4, 4, 0x0c, 7, false);
+        m.printRom(0x009106);
+        cursor(0x7f);
+        m.sendMap();
+    }
+    // 00:9022: the level's number (training: its own number)
+    void levelText()
+    {
+        int v = m.at(Level) + 1;
+        if (v >= 0x14) {
+            if (v == 0x15)
+                v = 0x14;
+            else if (v >= 0x17 && v < 0x1d)
+                v -= 0x16;
+        }
+        std::vector<uint8_t> text = {1, 0, 2, ' ', uint8_t('0' + v % 10), 0};
+        if (v >= 10)
+            text[3] = uint8_t('0' + v / 10);
+        m.print(text);
+    }
+    void cursor(int letter) { m.mark(0, m.cursor + 1, letter); }
+    void key(int code) override
+    {
+        cursor(0x20);
+        if (code)
+            m.soundMove();
+        int result = 0;
+        switch (code) {   // 00:8fcd
+        case 3: m.cursor = (m.cursor + 1) % 4; break;
+        case 4: m.cursor = m.cursor ? m.cursor - 1 : 3; break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8: result = 0xfe; break;
+        case 9: result = m.cursor + 1; break;
+        default: break;
+        }
+        if (result == 0) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        m.soundClose();
+        m.closeWindow();
+        switch (result) {
+        case 1: return m.push(std::make_unique<BestTimesScreen>(m));
+        case 2:
+            m.soundOpen();
+            return m.push(std::make_unique<PasswordWindowScreen>(m));
+        case 3:   // 00:901c: the game ended
+            m.at(Level) = 0xfe;
+            return done();
+        case 4: return m.push(std::make_unique<OptionsScreen>(m));
+        default: return done();
+        }
+    }
+    void resume(int) override
+    {
+        show();
+    }
+    void done()   // 00:8f8c
+    {
+        m.waitRelease();
+        m.style = 0;
+        m.finish();
+    }
+};
+
+// 01:fa04 (02:dc58): the level's time and the next one's password
+struct ClearWindowScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        // 01:fa1d: the password of the next level, with the strength now
+        // and the time at its start; kept as the last one ($10be)
+        const uint8_t level = m.at(Level), strength = m.at(0x7e051d);
+        m.at(Level) = m.at(NextLevel);
+        m.at(0x7e051d) = m.at(0x7e050a);
+        m.at(0x7e0548) = m.at(0x7e0549) = m.at(0x7e054a) = 0;
+        for (uint32_t k = 0; k < 3; ++k)
+            m.at(0x7e054e + k) = m.at(0x7e052d + k);
+        const std::string next = m.password();
+        for (uint32_t k = 0; k < 11; ++k)
+            m.at(LastPassword + k) = k < next.size() ? uint8_t(next[k]) : 0;
+        m.openWindow(6, 0x0c, 0x14, 4, true);
+        m.printRom(0x02dd0b);
+        // 02:dc9e: the time, if it was counted
+        const int t = m.at(PlayTime) | m.at(PlayTime + 1) << 8;
+        if (m.at(PlayTime + 2) < 2 && t < kTimeOver)
+            m.print(Menus::clockText(t));
+        // 02:dc80
+        std::vector<uint8_t> text = {1, 0x0b, 1};
+        for (char c : next)
+            text.push_back(uint8_t(c));
+        text.push_back(0);
+        m.print(text);
+        m.sendMap();
+        m.at(0x7e051d) = strength;
+        m.at(Level) = level;
+    }
+    void key(int) override
+    {
+        m.closeWindow();
+        m.finish();
+    }
+};
+
+// 02:e840: the sound test: songs 1-34 in a list of 10, one played
+struct SoundTestScreen : Menus::Screen {
+    using Screen::Screen;
+    int top = 0;   // $0054
+    void open() override
+    {
+        top = 0;
+        m.cursor = 0;
+        m.openWindow(6, 5, 0x0c, 0x0c, true);
+        list();
+        cursor(0x7f);
+        m.sendMap();
+    }
+    // 02:e888: " SOUND nn" for the 10 songs from `top`
+    void list()
+    {
+        for (int k = 0; k < 10; ++k) {
+            std::vector<uint8_t> text = {1, 0, uint8_t(k)};
+            for (uint32_t a = 0x02e966; m.console().rom().byte(a); ++a)
+                text.push_back(m.console().rom().byte(a));
+            const int n = top + k + 1;   // 02:e983
+            text[3 + 7] = uint8_t(n >= 10 ? '0' + n / 10 : ' ');
+            text[3 + 8] = uint8_t('0' + n % 10);
+            text.push_back(0);
+            m.print(text);
+        }
+    }
+    void cursor(int letter) { m.mark(0, m.cursor, letter); }
+    void key(int code) override
+    {
+        cursor(0x20);
+        int result = 0;
+        switch (code) {   // 02:e8ef
+        case 3:
+            if (m.cursor + 1 < 10) {
+                ++m.cursor;
+            } else {
+                top = top + 1 < 0x19 ? top + 1 : 0;
+                list();
+                m.cursor = top ? 9 : 0;
+            }
+            break;
+        case 4:
+            if (m.cursor) {
+                --m.cursor;
+            } else {
+                top = (top ? top : 0x19) - 1;
+                list();
+                m.cursor = top == 0x18 ? 9 : 0;
+            }
+            break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8:
+        case 9: result = m.cursor + top + 1; break;
+        default: break;
+        }
+        if (result == 0) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        if (result - 1 < 0x22)
+            m.console().sound.playSong(result - 1);   // 00:f993
+        m.waitRelease();
+        m.closeWindow();
+        m.finish();
+    }
+};
+
+} // namespace
+
+void Menus::soundTest()
+{
+    push(std::make_unique<SoundTestScreen>(*this));
+}
+
+void Menus::titleMenu()
+{
+    push(std::make_unique<TitleMenuScreen>(*this));
+}
+
+void Menus::selectMenu()
+{
+    push(std::make_unique<SelectMenuScreen>(*this));
+}
+
+void Menus::clearWindow()
+{
+    push(std::make_unique<ClearWindowScreen>(*this));
+}
+
+} // namespace pop1snes
