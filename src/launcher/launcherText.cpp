@@ -76,8 +76,9 @@ const Texts kTexts[] = {
     {LauncherText::Update, "Update", "Actualizar", "Mettre \xC3\xA0 jour"},
     {LauncherText::NotNow, "Not now", "Ahora no", "Plus tard"},
     {LauncherText::UpdateInstalling, "Installing %s\xE2\x80\xA6", "Instalando la %s\xE2\x80\xA6", "Installation de la %s\xE2\x80\xA6"},
-    {LauncherText::UpdateDone, "Installed. Close the launcher and open it again.",
-     "Instalada. Cierra el launcher y vuelve a abrirlo.", "Install\xC3\xA9" "e. Fermez le lanceur et rouvrez-le."},
+    {LauncherText::UpdateDone, "Updated to %s. The launcher will close now: open it again to use the new version.",
+     "Actualizado a la %s. El launcher se va a cerrar: vuelve a abrirlo para usar la versi\xC3\xB3n nueva.",
+     "Mis \xC3\xA0 jour vers la %s. Le lanceur va se fermer\xC2\xA0: rouvrez-le pour utiliser la nouvelle version."},
     {LauncherText::UpdateFailed, "It could not be installed; nothing was changed.",
      "No se pudo instalar; no se cambi\xC3\xB3 nada.", "Impossible de l'installer ; rien n'a \xC3\xA9t\xC3\xA9 modifi\xC3\xA9."},
     {LauncherText::UpdateChecking, "Looking for a new version\xE2\x80\xA6", "Buscando una versi\xC3\xB3n nueva\xE2\x80\xA6",
@@ -91,6 +92,7 @@ const Texts kTexts[] = {
      "Ceci est une version de d\xC3\xA9veloppement : elle ne cherche pas de mises \xC3\xA0 jour."},
     {LauncherText::UpdateTitle, "Updates", "Actualizaciones", "Mises \xC3\xA0 jour"},
     {LauncherText::Close, "Close", "Cerrar", "Fermer"},
+    {LauncherText::CloseLauncher, "Close the launcher", "Cerrar el launcher", "Fermer le lanceur"},
     {LauncherText::AboutText,
      "A new engine, made from scratch, to play the classic Prince of Persia games well on modern computers. It includes no "
      "file of the games: everyone plays with their own copy.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. Made with SDL, "
@@ -206,7 +208,8 @@ const MoreTexts kMoreTexts[] = {
     {LauncherText::Update, "Atualizar", "Обновить"},
     {LauncherText::NotNow, "Agora não", "Не сейчас"},
     {LauncherText::UpdateInstalling, "Instalando a %s…", "Установка %s…"},
-    {LauncherText::UpdateDone, "Instalada. Feche o launcher e abra-o de novo.", "Установлено. Закройте лаунчер и откройте его снова."},
+    {LauncherText::UpdateDone, "Atualizado para a %s. O launcher vai fechar: abra-o de novo para usar a versão nova.",
+     "Обновлено до %s. Лаунчер закроется: откройте его снова, чтобы пользоваться новой версией."},
     {LauncherText::UpdateFailed, "Não foi possível instalar; nada foi alterado.", "Не удалось установить; ничего не изменено."},
     {LauncherText::UpdateChecking, "Procurando uma nova versão…", "Поиск новой версии…"},
     {LauncherText::UpdateLatest, "Você tem a versão mais recente (%s).", "У вас последняя версия (%s)."},
@@ -215,6 +218,7 @@ const MoreTexts kMoreTexts[] = {
      "Это сборка для разработки: она не ищет обновления."},
     {LauncherText::UpdateTitle, "Atualizações", "Обновления"},
     {LauncherText::Close, "Fechar", "Закрыть"},
+    {LauncherText::CloseLauncher, "Fechar o launcher", "Закрыть лаунчер"},
     {LauncherText::AboutText,
      "Um motor novo, feito do zero, para jogar bem os Prince of Persia clássicos nos computadores modernos. "
      "Não inclui nenhum arquivo dos jogos: cada um joga com a sua própria cópia.\n\n"

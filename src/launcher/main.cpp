@@ -677,8 +677,7 @@ void drawSide(Launcher& l, const Fonts& f)
 void drawUpdateBox(Launcher& l, const Fonts& f)
 {
     const UpdateState state = updaterState();
-    const bool shown = state == UpdateState::Installing || state == UpdateState::Installed
-                       || state == UpdateState::InstallFailed
+    const bool shown = state == UpdateState::Installing || state == UpdateState::InstallFailed
                        || (state == UpdateState::Available && !l.updateDismissed);
     if (!shown)
         return;
@@ -696,7 +695,6 @@ void drawUpdateBox(Launcher& l, const Fonts& f)
     case UpdateState::Installing:
         std::snprintf(line, sizeof(line), text(l, LauncherText::UpdateInstalling), latest.c_str());
         break;
-    case UpdateState::Installed: std::snprintf(line, sizeof(line), "%s", text(l, LauncherText::UpdateDone)); break;
     default: std::snprintf(line, sizeof(line), "%s", text(l, LauncherText::UpdateFailed)); break;
     }
     wrappedText(f.small, 36, 540, 228, state == UpdateState::InstallFailed ? kWarn : kDim, line);
@@ -708,9 +706,6 @@ void drawUpdateBox(Launcher& l, const Fonts& f)
         if (button("notNow", 44 + w, 580, 44 + w + textWidth(f.normal, text(l, LauncherText::NotNow)) + 24, 612, f.normal,
                    text(l, LauncherText::NotNow), false, free))
             l.updateDismissed = true;
-    } else if (state == UpdateState::Installed) {
-        if (button("reopen", 36, 580, 136, 612, f.bold, text(l, LauncherText::Close), true, free))
-            l.quit = true;
     }
 }
 
@@ -1023,7 +1018,7 @@ void drawPanels(Launcher& l, const Fonts& f)
                 std::snprintf(line, sizeof(line), text(l, LauncherText::UpdateInstalling), latest.c_str());
                 break;
             case UpdateState::Installed:
-                std::snprintf(line, sizeof(line), "%s", text(l, LauncherText::UpdateDone));
+                std::snprintf(line, sizeof(line), text(l, LauncherText::UpdateDone), latest.c_str());
                 colour = kOk;
                 break;
             case UpdateState::InstallFailed:
@@ -1041,7 +1036,9 @@ void drawPanels(Launcher& l, const Fonts& f)
             }
         }
         if (state == UpdateState::Installed && updatesEnabled()) {
-            if (button("closeAll", 630, 388, 770, 422, f.normal, text(l, LauncherText::Close), false))
+            // The only way on: the new launcher must be opened
+            const char* label = text(l, LauncherText::CloseLauncher);
+            if (button("closeAll", 770 - textWidth(f.bold, label) - 36, 388, 770, 422, f.bold, label, true))
                 l.quit = true;
         } else if (state != UpdateState::Installing
                    && button("closeUpdates", 630, 388, 770, 422, f.normal, text(l, LauncherText::Close), false))
@@ -1223,6 +1220,8 @@ int main(int argc, char* argv[])
                     const UpdateState update = updaterState();
                     if (update == UpdateState::Installing)
                         ;  // it waits for the updater
+                    else if (update == UpdateState::Installed)
+                        l.quit = true;  // the new launcher must be opened
                     else if (l.panel != Panel::None)
                         l.panel = Panel::None;
                     else
@@ -1245,6 +1244,10 @@ int main(int argc, char* argv[])
                          | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse
                          | ImGuiWindowFlags_NoBackground);
         draw()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, kBackground);
+        // An update installed: its notice over everything, until the
+        // launcher is closed (the old one must not go on)
+        if (updaterState() == UpdateState::Installed && updatesEnabled())
+            l.panel = Panel::Updates;
         drawSide(l, fonts);
         drawUpdateBox(l, fonts);
         drawLanguageRow(l, fonts);

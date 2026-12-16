@@ -14,7 +14,7 @@ enum class LauncherText {
     GameLanguageLabel, GameLanguageEnglish, GameLanguageSpanish, GameLanguageJapanese, GameLanguageNote,
     Play, ChooseFolder, Updates, About, Exit, InterfaceLanguage,
     UpdateNew, UpdateNewText, Update, NotNow, UpdateInstalling, UpdateDone, UpdateFailed,
-    UpdateChecking, UpdateLatest, UpdateCheckFailed, UpdatesDev, UpdateTitle, Close,
+    UpdateChecking, UpdateLatest, UpdateCheckFailed, UpdatesDev, UpdateTitle, Close, CloseLauncher,
     AboutText, WarningTitle, WarningText, PlayAnyway, Cancel, NotStarted,
     HeroDosYear, HeroDosText, HeroSnesYear, HeroSnesText, HeroFmtYear, HeroFmtText,
     HeroPop2Year, HeroPop2Text, PictureLater, PictureSoon, PictureLoading,
