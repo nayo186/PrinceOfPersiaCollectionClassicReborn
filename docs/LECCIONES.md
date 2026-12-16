@@ -508,3 +508,71 @@ efecto.
   enseña la ventana de fin de nivel y el fundido sin jugar el nivel entero, y
   se compara con el emulador haciendo lo mismo.
 
+
+## Comparar por turnos y no por cuadros (2026-12-15)
+
+- **Qué funcionó**: cuando el juego piensa en turnos (varios cuadros cada
+  uno), volcar la misma zona de memoria al principio de cada turno en el
+  emulador (un punto de parada en la dirección del turno) y en el motor, y
+  emparejar turno con turno. El primer turno distinto dice qué falta, aunque
+  la consola tarde a veces más cuadros que el motor. Con eso salieron cosas
+  que no se ven en pantalla: una lista de memoria que la ROM borra al empezar
+  el nivel (con la semilla del azar), un fondo animado que gasta números al
+  azar, un contador que salta una comprobación dos turnos.
+- **Qué no**: comparar capturas en el mismo cuadro: los retrasos de la
+  consola (copias a vídeo con un tope por cuadro) las desfasan y todo parece
+  distinto.
+
+## Separar el volumen de la música y de los efectos en un chip que los mezcla (2026-12-15)
+
+- **Qué funcionó**: si el chip de sonido mezcla todo, mirar con qué muestra
+  suena cada voz. En este juego el programa de sonido numera las muestras de
+  los efectos aparte (desde 0x40); el mezclador aplica a cada voz el volumen
+  del grupo de su muestra, en cada momento.
+- **Qué no**: separar por voces. Los efectos usan siempre las voces 6 y 7,
+  pero la música también las usa cuando no hay efecto; volcar los registros
+  del mezclador en varios momentos de una canción lo enseñó.
+- **Cuidado**: aplicar el volumen solo al mezclar, no a la salida de la voz,
+  porque la voz siguiente puede usarla para modular su tono.
+
+## Una consulta que deja su resultado en una variable común (2026-12-15)
+
+- **Qué pasó**: el original pregunta por tres casillas una tras otra y usa,
+  después de cada pregunta, la columna que esa pregunta dejó en una variable
+  global. Traducido como «pedir las tres y luego mirar», la variable era
+  siempre la de la última y el personaje se colocaba mal.
+- **Lección**: al traducir código de ensamblador, mantener el orden de las
+  llamadas cuando dejan algo en memoria común, aunque parezcan funciones
+  puras.
+
+## Dos ediciones de una ROM con un solo motor (2026-12-15)
+
+- **Qué funcionó**: alinear las dos ROM por trozos de código iguales (buscar
+  secuencias de bytes de una en la otra) para ver qué se movió y cuánto. Lo
+  que solo se movió va por pares de direcciones (una pequeña estructura con
+  las dos y una función que elige según la ROM cargada); comprobar cada par
+  byte a byte antes de usarlo. Lo que de verdad es distinto (otro logo, otras
+  escenas, otra fuente) se escribe aparte y se elige igual.
+- **Qué funcionó también**: dentro de un trozo grande movido, la distancia
+  suele ser fija por tramos; medirla con dos o tres puntos ahorra buscar
+  cada dirección.
+- **Qué no**: dar por hecho que lo que falta en una edición no se nota en la
+  otra. Un borrado de la memoria de vídeo que faltaba no se veía en la
+  americana y en la japonesa dejaba basura: comparar las dos con el
+  emulador destapa errores viejos.
+- **Cómo se comprobó**: las mismas pruebas para las dos (demo grabada en el
+  emulador comparada cambio a cambio, capturas de los mismos cuadros).
+
+## Traducciones de aficionados como parches en memoria (2026-12-16)
+
+- **Qué funcionó**: aplicar el parche IPS a la copia de la ROM en memoria al
+  arrancar, nunca al archivo. Se comprueba dos veces por CRC: la ROM antes
+  (la que el parche espera) y el resultado después (el de la traducción
+  buena). Si algo no cuadra, el juego sale en su idioma y el registro dice
+  por qué. Una ROM ya parcheada por el jugador se reconoce por el CRC del
+  resultado.
+- **Qué hubo que cambiar**: un motor reconstruido solo ve la traducción en
+  lo que lee de la ROM. Los textos que el código escribía a mano (letreros)
+  se pasaron a leer de la ROM, como hace su propio código. Un parche que
+  cambie código, no datos, no tendría efecto en un motor así.
+

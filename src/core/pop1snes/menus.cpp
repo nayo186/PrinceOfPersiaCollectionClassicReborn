@@ -1039,9 +1039,10 @@ struct ClearWindowScreen : Menus::Screen {
     }
 };
 
-// 02:e840: the sound test: songs 1-34 in a list of 10, one played
-struct SoundTestScreen : Menus::Screen {
-    using Screen::Screen;
+// 02:e840 / 02:e642: a list of 10 numbered lines (" SOUND nn", " LEVEL
+// nn") that scrolls one line at a time past its ends, one of them chosen
+struct NumberListScreen : Menus::Screen {
+    NumberListScreen(Menus& menus, uint32_t text, int tops) : Screen(menus), text_(text), tops_(tops) {}
     int top = 0;   // $0054
     void open() override
     {
@@ -1052,14 +1053,14 @@ struct SoundTestScreen : Menus::Screen {
         cursor(0x7f);
         m.sendMap();
     }
-    // 02:e888: " SOUND nn" for the 10 songs from `top`
+    // 02:e888 / 02:e68e: the 10 lines from `top`, each with its number (02:e983)
     void list()
     {
         for (int k = 0; k < 10; ++k) {
             std::vector<uint8_t> text = {1, 0, uint8_t(k)};
-            for (uint32_t a = 0x02e966; m.console().rom().byte(a); ++a)
+            for (uint32_t a = text_; m.console().rom().byte(a); ++a)
                 text.push_back(m.console().rom().byte(a));
-            const int n = top + k + 1;   // 02:e983
+            const int n = top + k + 1;
             text[3 + 7] = uint8_t(n >= 10 ? '0' + n / 10 : ' ');
             text[3 + 8] = uint8_t('0' + n % 10);
             text.push_back(0);
@@ -1071,12 +1072,12 @@ struct SoundTestScreen : Menus::Screen {
     {
         cursor(0x20);
         int result = 0;
-        switch (code) {   // 02:e8ef
+        switch (code) {   // 02:e8ef / 02:e6f5
         case 3:
             if (m.cursor + 1 < 10) {
                 ++m.cursor;
             } else {
-                top = top + 1 < 0x19 ? top + 1 : 0;
+                top = top + 1 < tops_ ? top + 1 : 0;
                 list();
                 m.cursor = top ? 9 : 0;
             }
@@ -1085,9 +1086,9 @@ struct SoundTestScreen : Menus::Screen {
             if (m.cursor) {
                 --m.cursor;
             } else {
-                top = (top ? top : 0x19) - 1;
+                top = (top ? top : tops_) - 1;
                 list();
-                m.cursor = top == 0x18 ? 9 : 0;
+                m.cursor = top == tops_ - 1 ? 9 : 0;
             }
             break;
         case 5:
@@ -1101,11 +1102,89 @@ struct SoundTestScreen : Menus::Screen {
             m.sendMap();
             return;
         }
-        if (result - 1 < 0x22)
-            m.console().sound.playSong(result - 1);   // 00:f993
+        chosen(result);
         m.waitRelease();
         m.closeWindow();
         m.finish();
+    }
+    virtual void chosen(int result) = 0;   // 1-based; 0xff: none
+    uint32_t text_;
+    int tops_;
+};
+
+// 02:e840: the sound test: songs 1-34 (the Japanese ROM's 1-33), one
+// played; the list's last top (02:e91e) and the songs (02:e871) as the
+// ROM's code has them
+struct SoundTestScreen : NumberListScreen {
+    explicit SoundTestScreen(Menus& menus)
+        : NumberListScreen(menus, 0x02e966, menus.console().rom().byte(0x02e91e))
+    {
+    }
+    void chosen(int result) override
+    {
+        if (result - 1 < m.console().rom().byte(0x02e871))
+            m.console().sound.playSong(result - 1);   // 00:f993
+    }
+};
+
+// 02:e642: the test mode's level select: levels 1-20, the level ended and
+// the one chosen next ($0579 0x80, as a level's exit)
+struct LevelSelectScreen : NumberListScreen {
+    explicit LevelSelectScreen(Menus& menus) : NumberListScreen(menus, 0x02e768, 0x0b) {}
+    void chosen(int result) override
+    {
+        if (result - 1 < 0x14) {
+            m.at(NextLevel) = uint8_t(result - 1);
+            m.at(Level) = 0x80;
+        }
+    }
+};
+
+// 02:e51d: the test mode's menu (Start and Select in the pause once the
+// test mode is on): LEVEL SELECT, SOUND SELECT, BOOST METER (one more life
+// point, up to 15, all of them full)
+struct TestMenuScreen : Menus::Screen {
+    using Screen::Screen;
+    void open() override
+    {
+        m.cursor = 0;
+        m.openWindow(4, 4, 0x12, 5, true);
+        m.printRom(0x02e612);
+        cursor(0x7f);
+        m.sendMap();
+    }
+    void cursor(int letter) { m.mark(0, m.cursor, letter); }
+    void key(int code) override
+    {
+        cursor(0x20);
+        int result = 0;
+        switch (code) {   // 02:e5cd
+        case 3: m.cursor = m.cursor + 1 < 3 ? m.cursor + 1 : 0; break;
+        case 4: m.cursor = (m.cursor ? m.cursor : 3) - 1; break;
+        case 5:
+        case 6: result = 0xff; break;
+        case 8:
+        case 9: result = m.cursor + 1; break;
+        default: break;
+        }
+        if (result == 0) {
+            cursor(0x7f);
+            m.sendMap();
+            return;
+        }
+        m.closeWindow();   // 00:8c1f
+        m.finish();
+        if (result == 1)
+            return m.push(std::make_unique<LevelSelectScreen>(m));
+        if (result == 2)
+            return m.push(std::make_unique<SoundTestScreen>(m));
+        if (result == 3) {   // 02:e56c
+            if (m.at(0x7e050a) < 0x0f)
+                ++m.at(0x7e050a);
+            m.at(0x7e0508) = m.at(0x7e050a);
+            m.at(0x7e0509) = 0;
+        }
+        m.waitRelease();   // 00:8edc
     }
 };
 
@@ -1114,6 +1193,11 @@ struct SoundTestScreen : Menus::Screen {
 void Menus::soundTest()
 {
     push(std::make_unique<SoundTestScreen>(*this));
+}
+
+void Menus::testMenu()
+{
+    push(std::make_unique<TestMenuScreen>(*this));
 }
 
 void Menus::titleMenu()

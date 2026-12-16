@@ -22,9 +22,28 @@ void loadBoxFont(Console& console);
 // 03:c23e (or 03:9c4b): the letters' map blank (tile 0x200, in front)
 void clearText(Console& console);
 
+// Before a page: the same, but the Japanese ROM's (03:c49f) blanks it with
+// its own font's first tile (tile 0)
+void clearPage(Console& console);
+
 // 03:c045 as 03:80c2 calls it: a page of the ROM (its first byte: its
-// lines; then its text, \r a new row, 0 the end), centred in the 28 rows
+// lines; then its text, \r a new row, 0 the end), centred in the 28 rows.
+// The Japanese ROM's (03:c277): from column 2, each letter 2 bytes looked
+// up in 03:c33c and drawn as 2x2 tiles of its font's map (7e:f800), its
+// lines two rows each
 void writePage(Console& console, uint32_t page);
+
+// The Japanese ROM only: its font (picture 15) over the letters, after the
+// usual font. 03:c0b9: the picture's first two planes (2 bits a point) as
+// tiles; 03:c1d3 for screen preset 4 (tiles at 2000, map 5800) or 03:c182
+// for the others (4000, 7c00): the map's last rows blank, in front, kept
+// at 7e:f800 for the letters, and the tiles and the blank page sent
+void loadJapaneseFont(Console& console, int preset);
+
+// 03:c277 (the Japanese ROM): the letters from `from` (2 bytes each, codes
+// below 0x20 one byte: 0x0d two rows down, 0 the end) into the letters'
+// map, each 2x2 tiles, from `row` and `column`; returns where its 0 is
+uint32_t writeJapaneseText(Console& console, uint32_t from, int row, int column);
 
 // 03:c276: the letters' map to video memory, where the screen preset
 // keeps BG3's map (5800 for preset 4, 7c00 for the others)

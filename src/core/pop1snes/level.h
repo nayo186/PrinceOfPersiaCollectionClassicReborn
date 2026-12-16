@@ -35,4 +35,8 @@ constexpr uint32_t kPieceTiles = 0x7f0000;   // 256 tiles of 64 bytes: picture, 
 // play's screen settings (preset 0)
 void loadLevel(Console& console, int level);
 
+// 00:aa9d: resource `n`'s background blocks (7e:8000) and their tiles of 4
+// colours (video memory 0x4000): a level's back, or the ending's big letters
+void loadBackGraphics(Console& console, int n);
+
 } // namespace pop1snes

@@ -53,7 +53,6 @@ const Texts kTexts[] = {
     {LauncherText::Detected10, "MS-DOS 1.0 \xC2\xB7 English", "MS-DOS 1.0 \xC2\xB7 ingl\xC3\xA9s", "MS-DOS 1.0 \xC2\xB7 anglais"},
     {LauncherText::Detected10Es, "MS-DOS 1.0 \xC2\xB7 Spanish", "MS-DOS 1.0 \xC2\xB7 espa\xC3\xB1ol", "MS-DOS 1.0 \xC2\xB7 espagnol"},
     {LauncherText::CheckNoRom, "This folder does not hold the game's ROM (a .sfc or .smc file)", "Esta carpeta no tiene la ROM del juego (un archivo .sfc o .smc)", "Ce dossier ne contient pas la ROM du jeu (un fichier .sfc ou .smc)"},
-    {LauncherText::CheckSnesLater, "Only the American (USA) ROM can be played for now; the Japanese one will come later", "Por ahora solo se juega la ROM americana (USA); la japonesa llegar\xC3\xA1 m\xC3\xA1s adelante", "Pour l'instant, seule la ROM am\xC3\xA9ricaine (USA) se joue ; la japonaise viendra plus tard"},
     {LauncherText::DetectedSnesUsa, "Super Nintendo \xC2\xB7 USA", "Super Nintendo \xC2\xB7 EE. UU.", "Super Nintendo \xC2\xB7 \xC3\x89tats-Unis"},
     {LauncherText::DetectedSnesJapan, "Super Nintendo \xC2\xB7 Japan", "Super Nintendo \xC2\xB7 Jap\xC3\xB3n", "Super Nintendo \xC2\xB7 Japon"},
     {LauncherText::DetectedUnknown, "Unknown", "Desconocida", "Inconnue"},
@@ -61,9 +60,10 @@ const Texts kTexts[] = {
     {LauncherText::GameLanguageLabel, "GAME LANGUAGE", "IDIOMA DEL JUEGO", "LANGUE DU JEU"},
     {LauncherText::GameLanguageEnglish, "English (original)", "English (original)", "English (original)"},
     {LauncherText::GameLanguageSpanish, "Espa\xC3\xB1ol (original)", "Espa\xC3\xB1ol (original)", "Espa\xC3\xB1ol (original)"},
-    {LauncherText::GameLanguageNote, "\"Original\" is your copy's own language; the others are the project's translations.",
-     "\"Original\" es el idioma de tu copia; los otros son traducciones del proyecto.",
-     "\"Original\" est la langue de votre copie ; les autres sont des traductions du projet."},
+    {LauncherText::GameLanguageJapanese, "Japanese (original)", "Japon\xC3\xA9s (original)", "Japonais (original)"},
+    {LauncherText::GameLanguageNote, "\"Original\" is your copy's own language; the others are translations (by their authors, named, or the project's).",
+     "\"Original\" es el idioma de tu copia; los otros son traducciones (de sus autores, nombrados, o del proyecto).",
+     "\"Original\" est la langue de votre copie ; les autres sont des traductions (de leurs auteurs, nomm\xC3\xA9s, ou du projet)."},
     {LauncherText::Play, "PLAY", "JUGAR", "JOUER"},
     {LauncherText::ChooseFolder, "CHOOSE THE FOLDER", "ELIGE LA CARPETA", "CHOISIR LE DOSSIER"},
     {LauncherText::Updates, "Updates", "Actualizaciones", "Mises \xC3\xA0 jour"},
@@ -94,14 +94,16 @@ const Texts kTexts[] = {
     {LauncherText::AboutText,
      "A new engine, made from scratch, to play the classic Prince of Persia games well on modern computers. It includes no "
      "file of the games: everyone plays with their own copy.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. Made with SDL, "
-     "Dear ImGui and Nuked OPL3, and the Inter and Cinzel fonts (SIL Open Font License).",
+     "Dear ImGui and Nuked OPL3, and the Inter and Cinzel fonts (SIL Open Font License). Super Nintendo version in Spanish: "
+     "translation by Traducciones Wave (2023).",
      "Un motor nuevo, hecho desde cero, para jugar bien los Prince of Persia cl\xC3\xA1sicos en equipos modernos. No incluye "
      "ning\xC3\xBAn archivo de los juegos: cada uno juega con su propia copia.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. "
-     "Hecho con SDL, Dear ImGui y Nuked OPL3, y las letras Inter y Cinzel (SIL Open Font License).",
+     "Hecho con SDL, Dear ImGui y Nuked OPL3, y las letras Inter y Cinzel (SIL Open Font License). Versi\xC3\xB3n de Super "
+     "Nintendo en espa\xC3\xB1ol: traducci\xC3\xB3n de Traducciones Wave (2023).",
      "Un nouveau moteur, \xC3\xA9" "crit de z\xC3\xA9ro, pour bien jouer aux Prince of Persia classiques sur les ordinateurs "
      "modernes. Il ne contient aucun fichier des jeux : chacun joue avec sa propre copie.\n\nPrince of Persia \xC2\xA9 "
      "Jordan Mechner. R\xC3\xA9" "alis\xC3\xA9 avec SDL, Dear ImGui et Nuked OPL3, et les polices Inter et Cinzel (SIL Open "
-     "Font License)."},
+     "Font License). Version Super Nintendo en espagnol : traduction de Traducciones Wave (2023)."},
     {LauncherText::WarningTitle, "Some files are not right", "Hay archivos que no est\xC3\xA1n bien",
      "Certains fichiers ne sont pas corrects"},
     {LauncherText::WarningText, "Files are missing or are not this version's. The game may fail.",
@@ -142,6 +144,8 @@ const Texts kTexts[] = {
      "Son \xC3\xA9" "cran titre s'affichera ici quand vous choisirez le dossier"},
     {LauncherText::PictureSoon, "This version will come later", "Esta versi\xC3\xB3n llegar\xC3\xA1 m\xC3\xA1s adelante",
      "Cette version viendra plus tard"},
+    {LauncherText::PictureLoading, "Loading its title screen\xE2\x80\xA6",
+     "Cargando su pantalla de t\xC3\xADtulo\xE2\x80\xA6", "Chargement de son \xC3\xA9" "cran titre\xE2\x80\xA6"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
 
@@ -180,7 +184,6 @@ const MoreTexts kMoreTexts[] = {
     {LauncherText::Detected10, "MS-DOS 1.0 · inglês", "MS-DOS 1.0 · английская"},
     {LauncherText::Detected10Es, "MS-DOS 1.0 · espanhol", "MS-DOS 1.0 · испанская"},
     {LauncherText::CheckNoRom, "Esta pasta não contém a ROM do jogo (um arquivo .sfc ou .smc)", "В этой папке нет ROM игры (файла .sfc или .smc)"},
-    {LauncherText::CheckSnesLater, "Por enquanto só a ROM americana (USA) pode ser jogada; a japonesa virá mais tarde", "Пока играется только американская ROM (USA); японская появится позже"},
     {LauncherText::DetectedSnesUsa, "Super Nintendo · EUA", "Super Nintendo · США"},
     {LauncherText::DetectedSnesJapan, "Super Nintendo · Japão", "Super Nintendo · Япония"},
     {LauncherText::DetectedUnknown, "Desconhecida", "Неизвестная"},
@@ -188,8 +191,9 @@ const MoreTexts kMoreTexts[] = {
     {LauncherText::GameLanguageLabel, "IDIOMA DO JOGO", "ЯЗЫК ИГРЫ"},
     {LauncherText::GameLanguageEnglish, "English (original)", "English (оригинал)"},
     {LauncherText::GameLanguageSpanish, "Español (original)", "Español (оригинал)"},
-    {LauncherText::GameLanguageNote, "\"Original\" é o idioma da sua cópia; os outros são traduções do projeto.",
-     "«Оригинал» — язык вашей копии; остальные — переводы проекта."},
+    {LauncherText::GameLanguageJapanese, "Japonês (original)", "Японский (оригинал)"},
+    {LauncherText::GameLanguageNote, "\"Original\" é o idioma da sua cópia; os outros são traduções (dos seus autores, nomeados, ou do projeto).",
+     "«Оригинал» — язык вашей копии; остальные — переводы (их авторов, указанных, или проекта)."},
     {LauncherText::Play, "JOGAR", "ИГРАТЬ"},
     {LauncherText::ChooseFolder, "ESCOLHER A PASTA", "ВЫБРАТЬ ПАПКУ"},
     {LauncherText::Updates, "Atualizações", "Обновления"},
@@ -215,11 +219,11 @@ const MoreTexts kMoreTexts[] = {
      "Um motor novo, feito do zero, para jogar bem os Prince of Persia clássicos nos computadores modernos. "
      "Não inclui nenhum arquivo dos jogos: cada um joga com a sua própria cópia.\n\n"
      "Prince of Persia © Jordan Mechner. Feito com SDL, Dear ImGui e Nuked OPL3, e as fontes Inter e Cinzel "
-     "(SIL Open Font License).",
+     "(SIL Open Font License). Versão de Super Nintendo em espanhol: tradução de Traducciones Wave (2023).",
      "Новый движок, написанный с нуля, чтобы хорошо играть в классические Prince of Persia на современных "
      "компьютерах. В нём нет файлов игр: каждый играет со своей копией.\n\n"
      "Prince of Persia © Jordan Mechner. Сделано с SDL, Dear ImGui и Nuked OPL3, шрифты Inter и Cinzel "
-     "(SIL Open Font License)."},
+     "(SIL Open Font License). Версия для Super Nintendo на испанском: перевод Traducciones Wave (2023)."},
     {LauncherText::WarningTitle, "Alguns arquivos não estão certos", "Некоторые файлы не в порядке"},
     {LauncherText::WarningText, "Faltam arquivos ou não são desta versão. O jogo pode falhar.",
      "Не хватает файлов или они не этой версии. Игра может не работать."},
@@ -245,6 +249,7 @@ const MoreTexts kMoreTexts[] = {
     {LauncherText::PictureLater, "A tela de título aparecerá aqui quando você escolher a pasta",
      "Здесь появится титульный экран, когда вы выберете папку"},
     {LauncherText::PictureSoon, "Esta versão virá mais tarde", "Эта версия появится позже"},
+    {LauncherText::PictureLoading, "Carregando a tela de título…", "Загрузка титульного экрана…"},
 };
 
 static_assert(sizeof(kMoreTexts) / sizeof(kMoreTexts[0]) == size_t(LauncherText::Count), "one entry for each text");

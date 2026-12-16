@@ -447,7 +447,7 @@ void Play::animExit()
     stopObject();
     sound(0x22);
     if (!at(ExitOpen))
-        music(0x1b, 1);   // 01:d9e0: the exit's tune, the first time
+        music(console_.rom().song(0x1b), 1);   // 01:d9e0: the exit's tune, the first time
     at(ExitOpen) = 1;
 }
 

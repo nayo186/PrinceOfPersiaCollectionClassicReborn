@@ -791,8 +791,13 @@ void SnesApu::dspSample()
         r[Envx] = uint8_t(v.envelope >> 4);
         r[Outx] = uint8_t(output >> 8);
 
-        const int l = (output * int8_t(r[VolL])) >> 7;
-        const int rr = (output * int8_t(r[VolR])) >> 7;
+        int l = (output * int8_t(r[VolL])) >> 7;
+        int rr = (output * int8_t(r[VolR])) >> 7;
+        const int percent = groupPercent_[r[Srcn] >= groupSplit_ ? 1 : 0];
+        if (percent != 100) {
+            l = l * percent / 100;
+            rr = rr * percent / 100;
+        }
         mainL = clamp16(mainL + l);
         mainR = clamp16(mainR + rr);
         if (dsp_[Eon] & (1 << n)) {

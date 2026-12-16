@@ -23,6 +23,9 @@ namespace pop1snes {
 class Play {
 public:
     Play(Console& console, Sprites& sprites, Menus& menus) : console_(console), sprites_(sprites), menus_(menus) {}
+    // A flash still on is put out (the console's next frame does it), as
+    // when the ending's journey ends a level on the turn of a flash
+    ~Play() { endFlash(); }
 
     // 01:ed23: level n (from 0) loaded and started, its first room shown
     // (development: from `room`, on its first floor place, if given)
@@ -35,11 +38,17 @@ public:
     // The game is lost ($0579 fe: the time up, or the continue not taken):
     // the ROM then leaves the levels (00:8048 → 03:9bf0)
     bool over() const { return over_; }
+    // Over after the princess's last scene (7): the ending next (01:f3d3)
+    bool endingDue() const { return endingDue_; }
 
     // 02:c821: princess scene n (0-9, docs/POP1_SNES.md), then level `next`
     // (scene 0, the story's, ends with sceneOver())
     void startScene(int scene, int next);
     bool sceneOver() const { return scene_ == kSceneOver; }
+    // Our own (not the ROM's): the story's princess scene played on at once
+    // to its end, its frames not shown (the music taken on silently too) (a button skips it but leaves the
+    // room as the scene does, for the text over it)
+    void sceneToEnd();
 
     // The pad held this frame, as the console's word: A 0x0080, X 0x0040,
     // L 0x0020, R 0x0010, B 0x8000, Y 0x4000, Select 0x2000, Start 0x1000,
@@ -257,6 +266,7 @@ private:
     int sceneNext_ = 0;
     int sceneWait_ = 0;
     bool sceneEnding_ = false;
+    bool endingDue_ = false;   // scene 7 over: 03:aba8 next
     uint16_t sceneKeys_ = 0;            // the buttons pressed since the last turn ($0280-$0281)
     std::deque<SceneStep> sceneSteps_;
     void startEffects();                // 02:c3c3
@@ -267,6 +277,8 @@ private:
     void rocksTurn();                   // 02:bed6
     void drawRocks();                   // 02:be27
     void flashTurn();                   // 01:cbd0, 01:cbea
+    void endFlash();                    // the flash's frame over: the screen as it was
+    void testCode();                    // 02:e4c7: the buttons that turn the test mode on
     void skeletonWake();                // 01:cda6
     void waveRoom();                    // 02:ad21: level 19's room 7
     void waveStart();                   // 02:ad70
@@ -319,6 +331,11 @@ private:
     bool levelStartSpecial();           // 01:df0b
     void sceneTurn();                   // 01:f8cc: the merge's countdown, level 13's scene clock
     void loudFrames();                  // 01:f907: the sound of frame 0xa7
+    void mirrorChar();                  // 01:d114: the character turned round in the mirror before him
+    void mirrorJump();                  // 01:d147: through level 5's mirror, his shadow out of it
+    void drawReflection();              // 01:d0db: the prince's reflection, at a mirror
+    void listBackPlaces();              // 02:b6b6: the moving background pieces of the room (and the one above)
+    void animateBack();                 // 02:b773: those pieces a step on, on the back map
     void jaffarComes();                 // 01:d190
     // playTimer.cpp: the time and the banners
     void timeLeft();                    // 01:e93b
@@ -326,6 +343,7 @@ private:
     void timeBanner();                  // 01:e30c
     void countPlayTime();               // 01:f968
     void drawBox(const std::string& text, int line);   // 01:cb36
+    std::string romText(uint32_t address) const;       // 01:cba0: a text of the ROM, to its 0
     void bannerTime();                  // 01:c949
     void bannerLevel();                 // 01:ca3b
     void bannerTurn();                  // 01:f61a
@@ -381,6 +399,7 @@ private:
     int decStrength(int n);             // 01:cf74 DecStr
 
     bool roomChanged_ = false;          // a place of the window changed: the room drawn again
+    bool newRoom_ = false;              // and it is another room (01:f699: black, edges waited for)
     bool randomCarry_ = false;
 
     // The prince's life (playLife.cpp)
@@ -395,6 +414,7 @@ private:
     void drawTorches();                 // 01:c330
     bool newGame_ = true;               // the first level of a game: its start
 
+    int loadWait_ = 0;            // frames left of the level's unpacking (the screen dark)
     int frame_ = 0;               // frames since the level's start
     int bodyLeft_ = 0, bodyTop_ = 0, bodySize_ = 0;   // $0812, $0814, $0816-$0818: the last character drawn
     int nextTurn_ = 0;

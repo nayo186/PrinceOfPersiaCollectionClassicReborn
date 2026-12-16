@@ -616,6 +616,7 @@ void drawRoom(Console& console, int room)
     console.copyToVram(kBackMap, kBackMapVram, 0x800);
     console.copyToVram(kMiddleMap, kMiddleMapVram, 0x800);
     console.copyToVram(kFrontMap, kFrontMapVram, 0x800);
+    console.levelWindows();   // 00:b655 (00:cf3c)
 }
 
 } // namespace pop1snes

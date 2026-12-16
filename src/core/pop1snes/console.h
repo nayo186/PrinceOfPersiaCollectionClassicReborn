@@ -100,6 +100,17 @@ public:
     void stopFade() { fading_ = false; mosaic_ = false; }
     // $020c: the brightness when no fade runs (00:a3ad)
     void setBrightness(uint8_t value) { screen_ = value; }
+    uint8_t brightness() const { return screen_; }
+    // $0215 bit 0: a fade running (it stays set until the game clears it)
+    bool fading() const { return fading_; }
+
+    // $0215 bit 4 and $021f bits 1-2 (00:a4ff): BG2 and BG3 moved every
+    // frame by these points ($0222-$0225, from $022d-$0233); false stops it,
+    // as a screen preset does
+    void setAutoScroll(bool on, int bg2x = 0, int bg2y = 0, int bg3x = 0, int bg3y = 0);
+    // $021f bits 4-7 (00:a623): a layer (bit 0 BG1...) taken off the main
+    // screen or put back on, at the next frame interrupt
+    void showLayer(int bit, bool on) { layerBit_ = bit; layerOn_ = on; layerChange_ = true; }
 
     // The frame interrupt's work (00:a34a): the brightness of this frame,
     // then the fade's next step
@@ -107,9 +118,25 @@ public:
 
     const Rom& rom() const { return rom_; }
 
+    // What the per-line DMA (HDMA) sends to the windows: window 1's and
+    // 2's ends (low byte left, high byte right) and $2123/$2124, a word a line
+    std::array<uint16_t, util::SnesPpu::kHeight> lineWindow1{}, lineWindow2{}, lineWindowSelects{};
+    // 00:cf3c (after each room, 00:b655): window 1 and the layers' windows
+    // by lines: the sides hidden, and the top 16 lines (12 with a room
+    // above, $0568 not fe); none on the last 16
+    void levelWindows();
+    // A table of the ROM for the per-line DMA (two registers a line, each
+    // count's lines the same) into a word a line
+    void hdmaLines(uint32_t table, std::array<uint16_t, util::SnesPpu::kHeight>& lines) const;
+
 private:
     const Rom& rom_;
     uint8_t screen_ = 0x8f;     // $020c
+    bool autoScroll_ = false;
+    int autoMove_[4] = {};      // $0222-$0225
+    uint16_t autoAt_[4] = {};   // $022d-$0233
+    bool layerChange_ = false, layerOn_ = false;
+    int layerBit_ = 0;
     bool fading_ = false;       // $0215 bit 0
     bool mosaic_ = false;       // $0215 bit 1
     uint8_t mosaicLevel_ = 0;   // $021a ($2106)

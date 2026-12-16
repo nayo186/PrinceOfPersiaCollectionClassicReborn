@@ -89,7 +89,7 @@ void Play::levelSong()
         at(LevelSong) = console_.rom().byte(kLevelSongs + at(Level));
         console_.sound.playSong(at(LevelSong));
     } else if (at(Level) == 0) {
-        console_.sound.playSong(0x13);
+        console_.sound.playSong(console_.rom().song(0x13));
     }
 }
 
@@ -120,11 +120,11 @@ void Play::fightSong()
         song = at(LevelSong);
     } else {
         if (at(0x7e0484) == 2 && at(0x7e062b) != 5)
-            song = 0x0c;
+            song = console_.rom().song(0x0c);
         else if (at(0x7e0484) != 2 && at(Level) == 0x10)
             return;
         else
-            song = 0x0d;
+            song = console_.rom().song(0x0d);
     }
     if (at(ShortSong) & 0x80) {
         console_.sound.loadSong(song);

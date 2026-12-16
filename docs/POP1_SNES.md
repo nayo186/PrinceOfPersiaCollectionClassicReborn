@@ -657,7 +657,7 @@ por personaje (16 bytes) y los mismos guiones de animación.
   control en el 6 hab. 0x0f. Hacia abajo (`8349`): el 9 hab. 0x0b sale al
   siguiente nivel; el 19 hab. 7 no deja caer. Sin salida pero con `$04b4`
   (`01:826b`): 3 → `01:856d` (a la hab. 0x11, columna 1, piso 1); 2 →
-  `01:8519` (a un sitio del mapa, sin hacer).
+  `01:8519` (las puertas de paso: ver abajo).
 - **Tablas de cuadros por personaje** (`01:b1cf`, después de la del
   príncipe en `01:b243`): 02:8000 el príncipe; la princesa y Jaffar (IDs 5
   y 6) `02:870e`; ID 7 `890c`; 8 `8b22`; el ratón 0x18 `8ae0`; 0x64 `8e0a`;
@@ -712,6 +712,18 @@ arriba 4, Start 5, Select 6, Y 7, B 8, A 9, X 0x0a, L 0x0b, R 0x0c.
   `$106e`-`$10c8`) en `UserData\pop1snes\memory.bin`.
 - **Prueba de sonido** (`02:e840`): Start+Select en la pausa sin modo de
   pruebas; lista de 25 canciones de 10 en 10.
+- **Modo de pruebas**: la contraseña «SPCCMD!» pone `$106f` = 1. En la pausa
+  (`01:beb5` pone `$4c` = 0), cada cuadro `02:e4c7` espera estas pulsaciones
+  nuevas (`$0280`) por orden, de la tabla `02:e50b`: B, Y, arriba, abajo,
+  izquierda, derecha, L, R (cualquier otra vuelve a empezar); al completarla
+  suena el efecto 0x14 y `$106f` = 2. Con 2, Start+Select en la pausa abre
+  `02:e51d` (ventana 4, 4, 0x12×5): LEVEL SELECT (`02:e642`: lista como la
+  de sonido, « LEVEL nn» de `02:e768`, niveles 1-20; elegir pone `$0544` y
+  `$0579` = 0x80, que termina el nivel como una salida: ventana de fin,
+  fundido y el elegido), SOUND SELECT (`02:e840`) y BOOST METER (`02:e56c`:
+  `$050a` + 1 hasta 15, `$0508` = `$050a`, `$0509` = 0). Además el botón
+  con la acción 0x08 de las opciones (solo se ofrece con el modo de
+  pruebas) mata al rival: `02:e4a1` (`01:e92a`) pone `$050c` = −`$050b`.
 
 ## La demostración (`03:8056`)
 
@@ -735,6 +747,159 @@ puntos (como mucho 0x38): sus primeras 0x10 filas en la casilla de encima.
 Sube si la fila del príncipe menos 1 es negativa: fila 0 o −1 (al trepar
 por encima del techo).
 
+## Puertas de paso (objeto 0x23, nivel 15)
+
+Arriba de pie (`01:a3be`) mira, una tras otra, la casilla bajo los pies
+(`01:b321`), la de detrás (`b35e`) y la de delante (`b32d`); cada consulta
+deja su columna en `$04cd`, y la primera que es una puerta (7) o puerta de
+paso (0x23) decide. Con 0x23 (`01:a95a`): x = columna + 3, mirando a la
+derecha, secuencia 0x8b; esa secuencia pide `$04b4` = 2 (efecto `f3`), y
+al no tener salida (`01:826b`) va a `01:8519`: el modificador de la casilla
+de delante en la ventana de casillas (`7f:e093` + fila·16 + columna + 1),
+y `00:ee57` busca en el nivel la primera casilla con objeto 0x23 y ese
+modificador que no sea la suya (habitaciones 0-23, casillas 0-29); allí
+aparece: fila y columna (`01:b6df`), x = columna + 7, y del suelo,
+mirando a la derecha, secuencia 0x8c. Las parejas del nivel 15 (habitación
+desde 0, casilla, modificador): (3, 25, 1)-(6, 12, 1), (4, 13, 6)-(14, 16, 6), (6, 16,
+2)-(11, 15, 2), (9, 20, 3)-(13, 12, 3), (9, 26, 5)-(21, 26, 5), (10, 22,
+4)-(13, 15, 4), (14, 12, 7)-(19, 16, 7).
+
+## Cambiar de habitación: el cuadro en negro
+
+Al dibujar la habitación nueva (`01:f699`): pantalla apagada (`00:b60b`),
+dibujo, lugares del fondo animado, `$020c` = 0 (brillo 0) y pantalla
+encendida. El brillo vuelve a 0x0f al principio del turno siguiente
+(`01:be62`, tras esperar a que se vacíe la cola de copias `$0800`): la
+habitación aparece negra hasta entonces.
+
+## Ventanas de la consola en los niveles (`00:cf3c`)
+
+Al acabar de dibujar una habitación (`00:b655`) se ponen las ventanas por
+líneas: qué capas usan cada ventana de la tabla `00:839e`, y la ventana 1 de
+`00:838c` si `$0568` = fe (o `00:837f`): son los lados negros de 8 puntos.
+El final usa además la ventana 2 para cerrar cada nivel del viaje.
+
+## El fondo que se mueve (`02:b6b6`, `02:b773`)
+
+`02:b6b6` hace la lista de 40 lugares (los 10 de abajo de la habitación de
+encima y los 30 de la habitación) con su clase (`kKindClass` de su fila de
+fondo >> 2) en `$0a13` y un contador en `$0a43` (al azar & 0x0f en las
+clases al azar). `02:b773`, cada turno, cuenta (`02:b8b3`) y elige el bloque
+(tabla `02:ba9f`; las clases sin entrada, c − 0x36); copia el bloque
+`7e:8000` + bloque·0x30 al mapa (lugares 0-9 solo su fila de abajo) y pone
+`$02ba` = 1 para mandarlo.
+
+## El espejo del nivel 4
+
+La pared 0x08 (`01:9a74`) deja pasar al príncipe en el nivel 4 hab. 0x0f
+fila 0, lugar 5, en las posiciones 0x27-0x2b y con el bit 7 de
+`CharFace` (`$045a`): pone el
+modificador 0x7f y `$0521` = ff. `01:d147`: con `$0521` = ff, el reflejo
+(`01:d114`) pasa a ser la sombra (ID 1, guardia 5, efecto 0x16, fuerzas
+iguales). `01:d0db` dibuja el reflejo cuando el príncipe está sobre el
+espejo.
+
+## El final (`03:aba8`)
+
+Tras el último nivel con Jaffar muerto (`01:f3d3`: escena 7, la princesa)
+llega `03:aba8`: `03:abc1` (pantalla apagada, `$0456` = ff: sin botones ni
+sonidos de los niveles) y tres partes; después `00:804c` con `$04b5`
+vuelve a `00:8042`, el principio entero con el logo de Konami.
+
+1. **El palacio** (`03:abcf`): ajuste de pantalla 5, dibujos 0x0a-0x0c,
+   canción 0x12; el texto final (`03:bd36`) sube un punto cada 8 cuadros
+   (`03:accf`), y los dibujos se funden uno en otro (`03:ad6d`, paletas 4 y 5
+   por la mitad, `03:aec5`). Al acabar, a negro (`03:a2f4`).
+2. **El viaje** (`03:af64`): diez niveles jugados solos (`$0456` = ff, con
+   sus propios comienzos), cada uno cerrado con una forma de ventana 2 por
+   líneas (círculo `03:b027` hecho por octavos `02:c6aa`, cuadrado `b0a2`,
+   rombo `b166`, hexágono `b23f`; los polígonos con senos de `00:982a`) que
+   se achica (tamaño − (tamaño + 31)/32 desde 0xe0), en los niveles 1, 3,
+   5, 6, 9, 11, 13, 15, 18 y 20; al final, a negro despacio (`03:afdc`).
+3. **Los nombres** (`03:b3d5`): pantalla apagada, BG3 en blanco, ajuste 1,
+   dibujos 0x0d (la puesta de sol, detrás) y 0x0e (su luz, delante) con
+   `02:d131`, las letras grandes (recurso 0x4a con `00:aa9d`), paletas
+   (`a8fa`: 4 y 8 de la fila 0x11, 0 de la 0x12), mezcla de colores (BG1
+   sumado), HDMA 7 al desplazamiento de BG1 (tabla de `00:0288`: dos tramos
+   de 112 líneas de `00:8073`; luego `00:8175` + ((`$02`/2) & 0x1e), la onda
+   del sol) y la canción 0x14. Cada pasada (`03:b461`): 6 pasos (`03:b4ab`
+   y `03:b663`) y un cuadro. `b4ab`: el elefante cambia de dibujo cada 6
+   pasos (0x479-0x480, saltitos de `03:b852`/`b85a`); los nombres suben un
+   punto cada 3 pasos; cada 8 puntos se escribe la línea siguiente
+   (`03:b4fe`, texto de `03:b862`: 1 letras pequeñas `0x2100` + letra, 2 y
+   3 letras grandes de 2 y 3 filas, tablas `03:bc25`/`bcaa`, 0x0d fin de
+   línea, 0 fin) en la fila que entra por abajo. Al acabar los nombres
+   (`$0b8e` = ff) el elefante sigue hasta un botón: a negro, la canción se
+   apaga, 32 cuadros.
+
+En Mesen (nivel 1 empezado, `$0544` = 0x14 y `$04b5` = 1 en el cuadro
+2150): `03:abcf` en el 2850; los nombres en el 11746; acaban en el 21042
+(nosotros, 21041). Cada paso de los nombres le lleva a la consola 2
+cuadros (una pasada, 13).
+
+## Lo que la consola tarda (no imitado)
+
+Un turno espera a que se vacíe la cola de copias a vídeo (`$0800`, hecha en
+la interrupción de cada cuadro `00:a71d` con un tope de 0x1400 bytes por
+cuadro, puesto en `00:a373`) y al dibujo de `01:f44a`. Cuando hay mucho que
+copiar o dibujar, un turno dura uno o dos cuadros más (en el nivel 13 del
+viaje, 6-8 cuadros en vez de 4). No se imita: la lógica es la misma turno a
+turno, pero algunos momentos llegan unos cuadros antes (los nombres del
+final, unos 215 cuadros antes, en las dos ROM). En el nivel 15 del viaje,
+`$0508` vale 9 en vez de 8 durante los turnos 49-95 (en las dos ROM; el
+príncipe hace lo mismo).
+
+## El paso con cuidado
+
+No hay un botón propio: es el «botón» del Apple II, que en la ROM es la
+acción SPECIAL (0x10; de fábrica en A). Con SPECIAL apretado y una pulsación
+hacia delante da un paso (`doStepfwd`); con REPEAT en ON (`$0e23`), mientras
+se mantiene, sigue dando pasos. Las acciones que se pueden poner en cada
+botón (OPTION, textos de `02:e255`): CROUCH 0x04, SPECIAL 0x10, JUMP FORWARD
+0x20, HANG 0x40, TIME 0x80 y, con el modo de pruebas, KILL 0x08; en la pelea,
+STRIKE 0x01 o BLOCK 0x02.
+
+En el mando de hoy, los cuatro botones de la cara van por la letra que
+llevan (`SDL_GetGamepadButtonLabel`): la A del mando es la A de la consola
+(en el de Xbox está abajo; en el de Super Nintendo, a la derecha).
+
+## Nuestro menú de opciones (no es del ROM)
+
+F1 (o pulsar el stick izquierdo del mando) abre una ventana con las letras
+de las ventanas del ROM (recurso 0): MUSIC y EFFECTS (de 10 en 10 %) y
+CLOSE. Mientras está abierta el juego espera y solo corre el chip de sonido
+(la canción sigue). Los efectos se separan de la música por el número de su
+muestra: `02:95ff` manda el de cada efecto + 0x40, y la música usa números
+menores; las voces no sirven, porque la música también usa las 6 y 7 (se
+vio con `--test-dump`). Se guarda en `UserData\pop1snes\options.ini`.
+
+También SKIP: SCENE (por defecto) o STORY. En la ROM, un botón durante el
+arranque lleva siempre a la pantalla del menú (`03:a298`). Con SCENE,
+desde el logo hasta la última página de la princesa, un botón pasa a la
+escena siguiente; Start sigue yendo al menú (si no, harían falta siete u
+ocho pulsaciones), y en la demo cualquier botón va al menú, como en la ROM.
+
+- El arranque lleva marcas entre escenas (`Script::mark`): logo, título,
+  cielo, jardín, arresto, (calabozo y celda en la japonesa), salón. Al pulsar, el juego
+  **adelanta a toda velocidad** hasta la marca siguiente, sin mostrar esos
+  cuadros. Así cada escena empieza exactamente como si se hubiera visto la
+  anterior entera (fundidos, paletas, letras), sin copiar a mano lo que
+  deja preparado.
+- La escena de la princesa (de `Play`) se adelanta igual hasta su final
+  (`Play::sceneToEnd`): sus páginas salen sobre la habitación como siempre,
+  con la princesa sola. Pulsar en sus páginas adelanta hasta la demo.
+- En el primer segundo de una escena (aún en negro, descomprimiendo) el
+  botón no hace nada: si no, se saltaría una escena que no se ha visto.
+- La música se adelanta con ellas: el chip de sonido corre los mismos
+  cuadros y sus muestras se tiran (`Sound::setDiscard`). Comprobado
+  grabando el sonido con y sin salto: después del salto es idéntico,
+  muestra a muestra, al de la partida sin salto en el punto que toca.
+- Dos fallos encontrados al probarlo: el botón sigue apretado unos cuadros
+  y la escena de la princesa lo tomaba como pulsación nueva y se cortaba
+  (ahora nace sabiendo qué botones ya estaban apretados); y tras adelantarla
+  se le daba un cuadro más ya acabada, que corría el código de nivel sin
+  nivel cargado (se colgaba).
+
 ## Mesen para jugar
 
 En `settings.json` de Mesen el puerto 1 tenía `Type: None` (sin mando): se
@@ -748,3 +913,123 @@ nivel 1 se ve desde el ~2100.
 Casi todos los bancos parecen comprimidos o empaquetados (entropía ~6,3
 bits por byte); hay huecos vacíos en `03:c000`-`ffff`, `1c:9000`-`ffff` y
 `1f:f000`-`ffff`.
+
+## La ROM japonesa
+
+Se juega entera con el mismo motor: el programa mira la ROM (`Rom::japan()`)
+y, donde algo cambia, usa el dato japonés. Comparada con la americana:
+
+- **Bancos 00-02 (el juego)**: el 96-97 % en el mismo sitio. Lo distinto:
+  - **Canciones**: todos los números de canción, uno menos (la americana
+    añadió una): `Rom::song()`. La tabla de canciones de cada nivel
+    (`02:945c`), el número de canciones (`00:f8a6`: 0x21 en vez de 0x22) y
+    la prueba de sonido (`02:e91e`, `02:e871`) se leen de la ROM.
+  - **Contraseñas**: otras letras (`02:d497`, `02:d583`, `02:dc38`), otra
+    primera contraseña (`02:ddf2`: `AWSEAA4`), y la del modo de pruebas es
+    `SPECIAL` (`02:d499`) en vez de `SPCCMD!`. Todo leído de la ROM.
+  - `01:f3e5`: el final empieza en `03:ad34` (la americana `03:aba8`).
+- **Banco 03 (arranque, título, historia, final)**: el código es casi el
+  mismo pero movido, con trozos nuevos. Cada dirección de ese banco que usa
+  nuestro código va por pares americana/japonesa (`RomPlace` en `rom.h`,
+  `rom().place(...)`). En el final, el código está corrido una cantidad
+  fija: +0x18c hasta `03:ad3e`, +0x175 de `03:ad60` a `03:bbdc`, +0x255
+  después (comprobado byte a byte).
+- **Bancos 04-0e y 1c-1f**: los dibujos y datos, movidos; los recursos van
+  por tablas de índices que ya apuntan a su sitio. La tabla de sonido
+  (`1d:8000`) está en el mismo sitio en las dos (con su contenido).
+- **Bancos 0f-1b**: iguales.
+
+### Las letras japonesas (`03:c0b9`, `03:c277`)
+
+Un dibujo propio (el 15) con todas las letras; cada letra son 2x2 trozos
+de 8x8. Se carga con `03:c0b9` (0x380 trozos de 32 bytes a 16) y luego
+`03:c1d3` (ajuste 4: mapa en 5800, trozos en 2000), `03:c182` (los demás:
+7c00 y 4000, por la cola) o `03:c10a` (lo mismo, enviado en el acto, en el
+final). El mapa del dibujo se guarda en `7e:f800` para copiar las letras.
+El texto: 2 bytes por letra, buscada en la lista `03:c33c`; un byte menor
+de 0x20 es uno solo (0x0d: dos filas abajo). Las páginas empiezan en la
+columna 2 con la fila calculada como `03:869c` (las líneas cuentan doble).
+En el final, cada línea ocupa dos filas, se limpian las dos con el trozo 0,
+sube una línea cada 16 puntos (la americana cada 8) y las líneas terminan
+en una palabra 0 (`03:ae87`, texto en `03:bf8b`).
+
+### El logo de Masaya (`03:9cf0`)
+
+En vez del de Konami. Preparación `03:9e57`: ajuste 3, el dibujo 0 (las
+estrellas, BG2) y el ancho 1 (el logo, BG1, y otra capa de estrellas,
+BG3), paletas con `00:f69c(4)`; las estrellas se mueven solas cada cuadro
+(`$021f`: BG2 2 puntos, BG3 6, hacia la izquierda, en la interrupción
+`00:a4ff`) y el logo empieza fuera de la pantalla principal (`$021f` bits
+4-7, `00:a623`). Un caballo (dibujos 0x455 + n) entra corriendo por la
+derecha hasta x = 0x27, se encabrita y el logo sube desde negro en 32 pasos
+(`03:9e19`: la fila 6 de la paleta, cada parte menos `0x1f - paso`, a los
+colores 16-31). Las fases (`03:9d24`): listas de dibujos en `03:a2d9`,
+`03:a2e6`, `03:a2e9`, `03:a2ee` (0xff: otra vuelta; más alto: fin), 4
+cuadros por dibujo (6 en la fase 3, 1 en la 4); al final, a negro. Los
+dibujos del caballo encabritado de 12 trozos o más tardan un cuadro más
+(medido en Mesen). En Mesen: preparación del cuadro 141 al 153, título en
+el 959; el nuestro empieza 141 cuadros antes (no imita el encendido) y cada
+fase empieza en el mismo cuadro.
+
+### El título y lo que borra el vídeo
+
+El título japonés no carga las letras inglesas (`00:9b6c`). El logo, el
+título, los jardines, el salón y la escena de la princesa (`02:d0d4`)
+empiezan borrando la memoria de vídeo (`00:9b4e`); faltaba en los nuestros
+y en la habitación de la princesa quedaban restos del título en BG3 (en la
+americana no se notaba).
+
+### Las dos escenas del calabozo (`03:8a63` y `03:8dcd`)
+
+Solo en la japonesa, después de los jardines. Las dos usan el dibujo ancho
+2, el ajuste 4, las letras japonesas y tres paletas de muñecos
+(`00:f69c(5)`: filas 0x13-0x15; 0, 0x0b y 0x17).
+
+- `03:8a63`: un guardia (0x4de + n, `03:8d8a`) junto a un preso
+  encadenado (0x490 + n, `03:8d40`), dos antorchas (y = 0x52); 256 turnos.
+- `03:8dcd`: el príncipe camina a la derecha en su celda (0x485 + n
+  volteado, y otro dibujo 0x481 + n detrás); avanza `03:90f9` cada 3
+  turnos y la escena acaba cuando sale de la pantalla (`$0b80`, el byte
+  alto de su x); con una página de texto (`03:9093`).
+- Una lista de órdenes (2 bytes: orden y turnos) va al lado: 0x80 esperar,
+  1 escribir la página (la de la primera está vacía), 0xff las letras
+  desde negro.
+- Cada turno son 2 cuadros (los dibujos son grandes), 3 el de la página;
+  40 cuadros de preparación. Medido en Mesen: 4076-4663 y 4663-5115.
+
+### Lo demás
+
+- `$0456` (`03:807b`): la americana pone 0xff durante el arranque y la
+  japonesa 0; con 0 cualquier botón en una espera del arranque salta al
+  menú. Nuestro programa ya salta con cualquier botón en las dos.
+- Menús, contraseña, mejores tiempos, opciones: en inglés en las dos;
+  iguales a Mesen.
+- Comprobado con Mesen: el arranque entero (logo, título, cielo, jardines,
+  calabozo, salón, princesa) cuadro a cuadro; la demostración, igual en sus
+  554 cambios; el final (palacio con el texto japonés, viaje, nombres).
+
+## La traducción al español (Traducciones Wave, 2023)
+
+Un parche IPS de aficionados para la ROM americana, de uso libre con
+crédito, incluido en `languages/pop1snes-es.ips` (con
+`pop1snes-es.txt`: nombre, crédito, CRC de la ROM `891BB2BB` y del
+resultado `4D2CEA94`). Son 56 trozos, todo datos: los textos de los menús
+(banco 00 y 02), los letreros (`01:ca27`-`01:cb35`), la historia y el final
+(banco 03), las letras con tildes, ñ, ¡ y ¿ (`04:86c4`-`04:8c0f`, dentro de
+la fuente) y la cabecera (`00:ffdc`, `1f:ffe0`). Las letras nuevas van en
+códigos que el texto usa en su lugar: `]` á, `^` é, `\` í, `|` ó, `{` ñ,
+`[` ¡.
+
+- Se aplica a la copia en memoria (`Rom::translate`) con `--language es`;
+  solo si la ROM es la americana y el resultado da el CRC esperado. Si no,
+  el juego sale en su idioma y el registro dice por qué. Una ROM ya
+  parcheada (CRC `4D2CEA94`) se juega como la americana.
+- Los letreros los arma la ROM copiando su texto y poniendo las cifras en
+  sitios fijos (`01:cba0` copia; «LEVEL » y la cifra en `$085c`,
+  «TRAINING » y la cifra en `$085f`, los minutos en `$0856` y el texto en
+  `$0859`; luego quita los espacios del principio). Antes los escribíamos
+  nosotros en inglés; ahora se leen de la ROM, como «GAME OVER»
+  (`02:cb9a`). Están en el mismo sitio en la japonesa.
+- Comprobado con Mesen y la ROM parcheada: el menú, «NIVEL 1», «120
+  Minutos» y la historia, iguales; «ENTRENAR 1» sale bien.
+

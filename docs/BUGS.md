@@ -149,3 +149,133 @@ nada mientras suena.
 - El registro (`play.log`) solo guardaba la cabecera: se reescribía en cada
   línea. Ahora añade.
 
+
+## Super Nintendo: las puertas de paso dejaban al príncipe en el mismo sitio (2026-12-15)
+
+- **Qué pasó**: en el nivel 15, al entrar en una puerta de paso, el príncipe
+  se colocaba a la izquierda de la puerta y salía en la misma habitación.
+- **Por qué**: la ROM (`01:a3be`) mira la casilla bajo los pies, la de detrás
+  y la de delante una tras otra, y cada consulta deja su columna en `$04cd`;
+  nosotros consultábamos las tres primero, y `$04cd` era siempre la de la
+  última. Además el salto a la puerta pareja (`01:8519`) no estaba hecho.
+- **Arreglo**: `standUp` mira cada casilla justo al leerla; `moveToRoom`
+  hace `01:8519` con `00:ee57`.
+- **Comprobado**: nivel 15, habitación 5 (`--level 15 --room 5 --start`),
+  arriba ante la puerta: sale por su pareja en la habitación 15, columna 6.
+
+## Super Nintendo: la pantalla quedaba blanca en el viaje del final (2026-12-15)
+
+- **Qué pasó**: tras el nivel 15 del viaje, la pantalla se ponía blanca y ya
+  no se veía el resto.
+- **Por qué**: el destello (al juntarse con la sombra) cambia el color 0 y
+  las capas de la pantalla durante un cuadro, y lo deshace el cuadro
+  siguiente del nivel; el viaje cortaba el nivel justo en ese cuadro y nadie
+  lo deshacía.
+- **Arreglo**: `Play::endFlash`, también al terminar `Play`.
+- **Comprobado**: `--scene 10`: los diez niveles se cierran como en Mesen.
+
+## Super Nintendo: el viaje del final se separaba de Mesen (2026-12-15)
+
+- **Qué pasó**: en el viaje (niveles jugados solos) el príncipe acababa en
+  otro sitio que en Mesen.
+- **Por qué**: faltaban cosas que cambian los turnos o el azar: la lista de
+  memoria que la ROM borra al empezar el nivel (`01:ed6f`, con la semilla
+  del azar `$0524`), la espera de los bordes (`$055d`, `01:8122`), el espejo
+  del nivel 4 (`01:9a74`, `01:d147`), el fondo que se mueve (`02:b6b6`,
+  `02:b773`, que también saca números al azar) y el dibujo de rejas de los
+  niveles altos (`$0580`, `01:f946`).
+- **Arreglo**: todo eso hecho como en la ROM.
+- **Comprobado**: con los turnos de Mesen (memoria de `$0400` en cada
+  `01:eee3`), los niveles 0, 2, 4, 5, 8, 0a y 0c iguales turno a turno en el
+  príncipe, la sombra, las fuerzas y el azar.
+
+## Super Nintendo: el príncipe no salía de la habitación en la demostración (2026-12-15)
+
+- **Qué pasó**: en la demo el príncipe no pasaba a la habitación de al lado,
+  se salía del mapa y el programa iba lentísimo.
+- **Por qué**: el aviso «redibujar la habitación» (`roomChanged_`) sirve
+  tanto para otra habitación como para una casilla que cambia; al ponerle
+  lo que solo hace la ROM al cambiar de habitación (`01:f699`: pantalla en
+  negro, espera de los bordes `$055d` = 2, lista del fondo animado), una
+  casilla que cambiaba en cada turno dejaba la espera siempre en 2 y nunca
+  se miraban los bordes.
+- **Arreglo**: un aviso aparte, `newRoom_`, solo para otra habitación.
+- **Comprobado**: la demo entera igual que Mesen (553 cambios del príncipe),
+  el viaje del final y las puertas de paso, otra vez.
+
+## Launcher: cambiar de versión tardaba cada vez (2026-12-15)
+
+- **Qué pasó**: al pulsar MS-DOS o Super Nintendo, el launcher se quedaba
+  parado un rato cada vez, aunque las carpetas ya estuvieran elegidas.
+- **Por qué**: en cada cambio borraba la pantalla de título de la versión y
+  volvía a arrancar el juego para que la dibujara, esperando sin enseñar
+  nada.
+- **Arreglo**: la imagen de cada versión se hace una vez y se guarda; solo
+  se rehace si cambia su carpeta.
+  Mientras se hace (la primera vez), el recuadro dice «Cargando su pantalla
+  de título…»: se enseña ese cuadro antes de pedírsela al juego.
+- **Comprobado**: `--test-version snes` con la carpeta de la ROM enseña su
+  título.
+
+## Super Nintendo: los botones del mando de Xbox cambiados (2026-12-15)
+
+- **Qué pasó**: con un mando de Xbox, la A hacía lo de la B de la consola y
+  la X lo de la Y (y al revés); el paso con cuidado (SPECIAL, en la A de la
+  consola) quedaba en la B del mando y parecía que no existía.
+- **Por qué**: los botones iban por su sitio, como en el mando de Super
+  Nintendo (A a la derecha, B abajo), y el de Xbox los tiene al revés.
+- **Arreglo**: cada botón por la letra que lleva (SDL da la etiqueta de cada
+  botón); los de PlayStation como los de Xbox.
+- **Comprobado**: compila; falta la prueba con el mando.
+
+## Super Nintendo: ningún botón hacía nada al jugar desde el título (2026-12-15)
+
+- **Qué pasó**: al empezar la partida desde el menú del título, A (el paso
+  con cuidado), B, X e Y no hacían nada; el príncipe solo corría.
+- **Por qué**: al salir el logo de Konami se borraba toda la memoria de la
+  consola, también lo que hace cada botón (`$0e1d`), el sonido, los mejores
+  tiempos y la contraseña (`$106e`-`$10c8`). Con `--level` no se pasa por
+  el logo, por eso las pruebas no lo veían. Al cerrar se guardaba esa
+  memoria vacía en `memory.bin`.
+- **Arreglo**: el borrado del logo respeta esas dos zonas.
+- **Comprobado**: título → menú → GAME START, A + derecha da el paso corto;
+  la demo sigue igual que Mesen.
+
+## Super Nintendo: no se oían los pasos (2026-12-15)
+
+- **Qué pasó**: al correr (y al aterrizar, agacharse...) no sonaba nada.
+- **Por qué**: la orden `tap` (`f2`) de las secuencias de movimiento nunca
+  se hizo: se saltaba su número.
+- **Arreglo**: como la ROM (`01:966b`): cada número de 1 a 0x0d da un efecto
+  (0x0e, 0x0a, 0x02, 0x0f, 0x10, 0x17, 0x18, 0x1a, 0x0b, 0x2a, 0x28, 0x29,
+  0x14) y marca `$0520`; el 0 solo marca.
+- **Comprobado**: grabando una carrera en el nivel 1 suena cada paso; la demo
+  sigue igual que Mesen.
+
+## Super Nintendo: restos del título en la habitación de la princesa (2026-12-15)
+
+- **Qué pasó**: con la ROM japonesa, la habitación de la princesa de la
+  historia salía con trozos de letras y dibujos sueltos en la capa de texto.
+- **Por qué**: el logo, el título, los jardines, el salón y la escena de la
+  princesa (`02:d0d4`) empiezan en la ROM borrando la memoria de vídeo
+  (`00:9b4e`), y en los nuestros faltaba. En la americana lo que quedaba no
+  se veía; en la japonesa, el texto de la historia ocupa otra parte de la
+  memoria y quedaba a la vista.
+- **Arreglo**: `Console::clearVideo()` en esos cinco sitios, como la ROM.
+- **Comprobado**: la habitación limpia e igual que Mesen (cuadros 5820, 7320
+  y 7680); la americana, el arranque entero y la demo, sin cambios.
+
+## Super Nintendo: el menú japonés se movía sin parar (2026-12-16)
+
+- **Qué pasó**: con la ROM japonesa, si se saltaba el logo de Masaya con un
+  botón, el fondo del menú (y de lo que viniera después) se desplazaba sin
+  parar.
+- **Por qué**: el logo mueve las estrellas solas cada cuadro. La ROM solo
+  hace ese movimiento mientras `$0215` lo permite (`00:a4aa`), y cada ajuste
+  de pantalla (`00:9b87`) pone `$0215` a 0. Nosotros lo parábamos solo al
+  acabar el logo entero, y al saltarlo no se llegaba ahí.
+- **Arreglo**: `Console::screenPreset` para el movimiento como la ROM; el
+  logo ya no lo para él mismo.
+- **Comprobado**: saltando el logo, el menú queda quieto como en Mesen
+  (cuadro 900); el logo y el título sin saltar, igual que antes; las demos de
+  las dos ROM, iguales que Mesen.

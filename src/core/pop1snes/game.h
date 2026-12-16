@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/pop1snes/console.h"
+#include "core/pop1snes/ending.h"
 #include "core/pop1snes/intro.h"
 #include "core/pop1snes/menus.h"
 #include "core/pop1snes/play.h"
@@ -27,10 +28,13 @@ class Game {
 public:
     ~Game();
 
-    // Finds and reads the ROM in the folder. False, with the reason in
-    // `error`, if there is none or it is not the American one (the only one
-    // done yet)
-    bool start(const std::string& folder, std::string& error);
+    // Finds and reads the ROM in the folder (American or Japanese). False,
+    // with the reason in `error`, if there is none or it is another game.
+    // With a translation file (Rom::translate), its patch applied to the
+    // copy in memory; if it cannot be, the game is in its own language and
+    // the reason is in `warning`
+    bool start(const std::string& folder, const std::string& translation, std::string& error,
+               std::string& warning);
 
     // One frame of the game: the script's steps, then the frame interrupt's work
     void tick();
@@ -39,7 +43,8 @@ public:
     // of the game; with `room` (from 0), the prince starts in that room
     void startLevel(int level, int room = -1);
     // For the tests: the princess's scene n (1-9), then the level after it;
-    // 0, the story's, then its pages
+    // 0, the story's, then its pages; 10, the ending (03:aba8) at once;
+    // 11, only its last part, the names (03:b3d5)
     void startScene(int scene);
     // For the tests: a byte of the console's memory written (7e:xxxx)
     void poke(uint32_t address, uint8_t value) { if (console_) *console_->ram(address) = value; }
@@ -77,6 +82,27 @@ public:
     // The picture of the last frame, 256x224
     const platform::RgbFrame& frame();
 
+    // Our options menu open: only the sound unit runs, one frame (the
+    // song goes on, the game waits)
+    void soundFrame()
+    {
+        if (console_)
+            console_->sound.runFrame();
+    }
+    // The music's and the effects' volumes (0-100)
+    // Our own (not the ROM's): a button in the start (the logo, the title
+    // and the story) goes on to its next scene, not to the menu's screen;
+    // Start and any button in the demo still go to the menu, as in the ROM
+    void setSkipScenes(bool on) { skipScenes_ = on; }
+
+    void setVolumes(int music, int effects)
+    {
+        if (console_)
+            console_->sound.setVolumes(music, effects);
+    }
+    // The player's ROM (for our options menu's letters)
+    const Rom& rom() const { return rom_; }
+
     // The console's memories (for the tests' comparisons with an emulator)
     const Console* console() const { return console_.get(); }
 
@@ -95,13 +121,20 @@ private:
     std::unique_ptr<Story> story_;
     std::unique_ptr<Play> play_;
     std::unique_ptr<Menus> menus_;
+    std::unique_ptr<Ending> ending_;
     platform::RgbFrame frame_;
     bool inLevel_ = false;   // showRoom: no start played
     bool storyScene_ = false;   // the story's princess scene (Play's) runs
+    bool inStory_ = false;      // the start's scenes (from the logo to the story's last page)
+    bool skipScenes_ = false;   // a button there: the next scene
+    int sinceMark_ = 0;         // frames since a scene of the story began
     int startStep_ = 0;         // 1: the story added, its princess scene next; 2: its text, the demo next
     bool demo_ = false;         // the demo's level (0x15) plays
     bool afterDemo_ = false;    // the start again from the title (03:802d)
     bool inMenuScreen_ = false; // 03:9bf0 runs
+    bool inEnding_ = false;     // 03:aba8 runs (no button leaves it)
+    bool journeyLevel_ = false; // a level of the ending's journey plays (03:b00d)
+    void startEnding(bool creditsOnly = false);   // 03:aba8 (or only 03:b3d5)
     // 03:9bf0: the frames from the button to the screen's fade (the
     // picture's unpacking; Mesen)
     static constexpr int kMenuUnpackFrames = 40;

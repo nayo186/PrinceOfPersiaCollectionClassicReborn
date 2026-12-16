@@ -9,15 +9,15 @@ enum class LauncherText {
     Games, Pop1Sub, Pop2Sub, VersionLabel,
     StateReady, StateNoFolder, StateLater, StateCheck,
     FolderLabel, FolderNone, Browse, ChooseFolderTitle,
-    CheckOk, CheckNone, CheckNotGame, CheckMissing, CheckDifferent, CheckUnknown, CheckNoRom, CheckSnesLater,
+    CheckOk, CheckNone, CheckNotGame, CheckMissing, CheckDifferent, CheckUnknown, CheckNoRom,
     DetectedLabel, DetectedNote, Detected13, Detected10, Detected10Es, DetectedSnesUsa, DetectedSnesJapan, DetectedUnknown, DetectedNone,
-    GameLanguageLabel, GameLanguageEnglish, GameLanguageSpanish, GameLanguageNote,
+    GameLanguageLabel, GameLanguageEnglish, GameLanguageSpanish, GameLanguageJapanese, GameLanguageNote,
     Play, ChooseFolder, Updates, About, Exit, InterfaceLanguage,
     UpdateNew, UpdateNewText, Update, NotNow, UpdateInstalling, UpdateDone, UpdateFailed,
     UpdateChecking, UpdateLatest, UpdateCheckFailed, UpdatesDev, UpdateTitle, Close,
     AboutText, WarningTitle, WarningText, PlayAnyway, Cancel, NotStarted,
     HeroDosYear, HeroDosText, HeroSnesYear, HeroSnesText, HeroFmtYear, HeroFmtText,
-    HeroPop2Year, HeroPop2Text, PictureLater, PictureSoon,
+    HeroPop2Year, HeroPop2Text, PictureLater, PictureSoon, PictureLoading,
     Count
 };
 

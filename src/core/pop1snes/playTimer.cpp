@@ -167,20 +167,52 @@ void Play::drawBox(const std::string& text, int line)
     at(BannerSend) = 2;
 }
 
+// 01:cba0: the ROM's text at `address` (in bank 01), to its 0 (a
+// translation patch changes these, so they are never written here)
+std::string Play::romText(uint32_t address) const
+{
+    std::string text;
+    for (uint8_t c; (c = console_.rom().byte(address)) != 0; address = Rom::next(address))
+        text += char(c);
+    return text;
+}
+
+namespace {
+// 01:ca7f / 01:cad2: while the buffer's character at `at` is a space, the
+// rest moved one to the left over it
+void dropSpaces(std::string& buffer, size_t at)
+{
+    while (at < buffer.size() && buffer[at] == ' ')
+        buffer.erase(at, 1);
+}
+
+// The buffer at $0856 with `digits` written over it from `at` (01:ca6a,
+// 01:cabd: the ROM puts them at fixed places after the copied text)
+std::string withDigits(std::string buffer, size_t at, const std::string& digits)
+{
+    if (buffer.size() < at + digits.size())
+        buffer.resize(at + digits.size(), ' ');
+    buffer.replace(at, digits.size(), digits);
+    buffer.resize(at + digits.size());   // the 0 after them
+    dropSpaces(buffer, at);
+    return buffer;
+}
+} // namespace
+
 // 01:c949: the time left (or "TIME UP"); 01:ca3b: the level; 01:cafd:
-// "Press button to continue"
+// "Press button to continue"; their texts at 01:ca0e-01:cb35
 void Play::bannerTime()
 {
     timeLeft();
     int line = 1;
     if (at(Level) >= 0x16 && at(Level) < 0x1b) {
-        drawBox("TRAINING !!", 1);
+        drawBox(romText(0x01ca2f), 1);   // "TRAINING !!"
         return;
     }
     if (at(0x7e046d) != 3 && at(0x7e046d) != 4 && at(KidBlockY) == 1)
         line = 2;
     if ((at(MinutesLeft) | at(SecondsLeft)) == 0) {
-        drawBox("TIME UP", line);
+        drawBox(romText(0x01ca27), line);   // "TIME UP"
         return;
     }
     const bool minutes = at(MinutesLeft) >= 2;
@@ -195,18 +227,24 @@ void Play::bannerTime()
     }
     text += char('0' + (n & 0x0f));
     // 01:ca0e / 01:ca1a: "MINUTES LEFT" and "SECONDS LEFT" in tiles of their own
-    for (int c = minutes ? 0x80 : 0x90, end = minutes ? 0x8a : 0x9b; c <= end; ++c)
-        text += char(c);
+    text += romText(minutes ? 0x01ca0e : 0x01ca1a);
     drawBox(text, line);
 }
 
 void Play::bannerLevel()
 {
+    // the number in two places, the first a space under 10
+    auto digits = [](int n) {
+        std::string d(1, n >= 10 ? char('0' + n / 10) : ' ');
+        return d + char('0' + n % 10);
+    };
     if (at(Level) >= 0x16 && at(Level) < 0x1b) {
-        drawBox("TRAINING " + std::to_string(at(Level) - 0x15), 1);
+        // 01:ca96: "TRAINING " and the number at $085f
+        drawBox(withDigits(romText(0x01caef), 9, digits(at(Level) - 0x15)), 1);
         return;
     }
-    drawBox("LEVEL " + std::to_string(at(Level) + 1), 1);
+    // 01:ca4a: "LEVEL " and the number at $085c
+    drawBox(withDigits(romText(0x01cae8), 6, digits(at(Level) + 1)), 1);
 }
 
 // 01:f61a: the banner each turn while it lasts
@@ -235,7 +273,7 @@ void Play::bannerTurn()
         if ((left & 7) == 2)
             sound(0x26);
     }
-    drawBox("Press button to continue", at(KidBlockY) & 1 ? 2 : 1);
+    drawBox(romText(0x01cb1d), at(KidBlockY) & 1 ? 2 : 1);   // "Press button to continue"
 }
 
 // 01:c5f5: the box's map sent this turn, the plain one the next

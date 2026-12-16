@@ -44,6 +44,7 @@ add_custom_target(CopyLanguages
             "$<TARGET_FILE_DIR:PrinceOfPersia>/Languages"
     COMMENT "Copying the translations")
 add_dependencies(PrinceOfPersia CopyLanguages)
+add_dependencies(PrinceOfPersiaSNES CopyLanguages)
 
 # Tools for development: the tests (--test-...) of the game and the
 # launcher, and starting the game at any level, room or place (--level,

@@ -54,6 +54,14 @@ private:
     uint8_t gardenCommand();         // 03:86a4 at $0c5d
 
     // --- The palace hall
+    // The Japanese ROM's two dungeon scenes, after the gardens
+    void dungeonScene();   // 03:8a63: the guards and the prisoner in chains
+    void dungeonTurn(int turnsLeft);   // 03:8a7d: a turn (2 frames)
+    void cellScene();      // 03:8dcd: the prince in his cell, a page
+    void cellTurn(int turnsLeft);      // 03:8de9: a turn (2 frames)
+    void cellSetUp(int scene);         // 03:8bcf, 03:8f66 (after the picture)
+    int cellCommand(uint32_t list, uint32_t page);   // 03:8ac6/8c8f, 03:8e49/9024
+    void cellTorches(uint16_t first);  // 03:8b61, 03:8ef8: two flames
     void hallScene();      // 03:9096
     void hallSetUp();      // 03:90d2 (after the picture)
     void hallFill(uint16_t from, uint32_t base, bool front);   // 03:a4b2, 03:a4e3

@@ -27,7 +27,8 @@ public:
     // instruments of the music and of the effects sent
     void start();
 
-    // 00:f993: the song stopped, song n loaded (0-0x21) and played
+    // 00:f993: the song stopped, song n loaded (0-0x21; 0-0x20 in the
+    // Japanese ROM) and played
     void playSong(int n);
     // 00:f8d6: the songs stopped
     void stopSongs();
@@ -64,9 +65,18 @@ public:
     // 00:f9ad (02:9219 command 0x0e, 02:935d): the sound in stereo (0) or
     // in mono (not 0), the option of the menu
     void setMono(int value);
+    // Not the ROM's: the music's and the effects' volumes (0-100). The
+    // effects' samples are numbered from 0x40 (02:95ff sends their numbers
+    // + 0x40), the music's below, whatever voice plays them
+    void setVolumes(int music, int effects) { apu_.setGroupVolumes(0x40, music, effects); }
 
     // The sound unit run for one frame of the console (60 a second)
     void runFrame();
+
+    // Not the ROM's (our skip of the start's scenes): while on, the samples
+    // made are thrown away, so that frames run at once take the music
+    // silently to where they end; turning it on drops those not heard yet
+    void setDiscard(bool on);
 
     // The sound's thread: `frames` stereo samples at 32000 a second
     void fill(int16_t* stereo, int frames);
@@ -75,6 +85,7 @@ public:
     const util::SnesApu& apu() const { return apu_; }
 
 private:
+    int songs() const;   // how many songs the ROM has (00:f8a5)
     // The ports: wait for the sound unit, and the talks of 02:98ac-9929
     void waitPort(int port, uint8_t value);
     void waitPortChange(int port, uint8_t value);
@@ -107,6 +118,7 @@ private:
     // The samples made, for the sound's thread
     std::mutex mutex_;
     std::deque<int16_t> buffer_;
+    bool discard_ = false;   // setDiscard
     int16_t last_[2] = {};
     double frameSamples_ = 0;       // the samples a frame still owes
 };

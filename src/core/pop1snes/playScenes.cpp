@@ -61,6 +61,7 @@ void Play::startScene(int scene, int next)
     at(Scene) = uint8_t(scene);
     // 02:d0cc: the screen's preset 1, its letters, the room's two pictures
     console_.screenOff();
+    console_.clearVideo();                  // 00:9b4e
     console_.screenPreset(kScenePreset);
     if (scene == 0)
         loadFont(console_, kScenePreset);   // 00:9f60
@@ -116,7 +117,7 @@ void Play::startScene(int scene, int next)
         console_.screenOn();
         console_.fadeIn(3);
         if (scene != 0)
-            console_.sound.playSong(scene == 6 ? 0x20 : 0x11);
+            console_.sound.playSong(console_.rom().song(scene == 6 ? 0x20 : 0x11));
     }, 0, false});
     at(0x7e0545) = 0x20;
     for (uint32_t a : {0x7e0540u, 0x7e0629u, 0x7e0467u, 0x7e0477u, 0x7e04a3u, 0x7e0a75u})
@@ -371,6 +372,22 @@ void Play::placeSceneChar(int id, int x, int y, int face, int seq)
     animChar();
 }
 
+void Play::sceneToEnd()
+{
+    // The button that asked for it is not the scene's (it would end it at
+    // once, as 02:cf51 does)
+    sceneKeys_ = 0;
+    constexpr int kMostFrames = 60 * 60 * 5;
+    console_.sound.setDiscard(true);
+    for (int frame = 0; frame < kMostFrames && !sceneOver(); ++frame) {
+        if (frame > 0)   // (this frame's run already, by the game's tick)
+            console_.sound.runFrame();
+        tick();
+        console_.frameInterrupt();
+    }
+    console_.sound.setDiscard(false);
+}
+
 // One frame of a scene: its turns every $0534 frames (02:cd61, 02:cf25)
 void Play::sceneTick()
 {
@@ -385,9 +402,10 @@ void Play::sceneTick()
         if (console_.fadeLevel() == 0) {
             console_.stopFade();
             const int next = sceneNext_;
+            // The end's scenes (01:f3d3): after scene 7, the ending
+            // (03:aba8, the game's); after 6, the game over's menu (03:9bf0)
+            endingDue_ = scene_ == 7;
             scene_ = -1;
-            // The end's scenes (01:f3d3): the game over (the ROM's ending,
-            // 03:aba8, and its game-over menu, 03:9bf0, are not done yet)
             if (next < 0)
                 over_ = true;
             else
@@ -544,7 +562,7 @@ void Play::sceneDraw()
 void Play::gameOverBox()
 {
     constexpr uint32_t kMap = 0x7ee000;
-    const char* text = "GAME OVER";
+    const std::string text = romText(0x02cb9a);   // 02:cb8e: "GAME OVER"
     const int x = 0x0b, y = 0x0c, width = 0x0b;
     auto put = [&](int column, int row, uint16_t word) {
         console_.setRamWord(kMap + uint32_t(row * 0x40 + column * 2), word);
@@ -560,7 +578,7 @@ void Play::gameOverBox()
     put(x + width - 1, y, 0x3e19);
     put(x + width - 1, y + 1, 0x3e1f);
     put(x + width - 1, y + 2, 0x3e1b);
-    for (int k = 0; text[k]; ++k)
+    for (size_t k = 0; k < text.size(); ++k)
         at(kMap + uint32_t((y + 1) * 0x40 + (x + 1 + k) * 2)) = uint8_t(text[k]);
     console_.copyToVram(kMap, 0x7c00, 0x800);
 }

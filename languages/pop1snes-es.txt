@@ -1,0 +1,12 @@
+# Prince of Persia for the Super Nintendo (the American ROM) in Spanish:
+# the fan translation by Traducciones Wave (2023), free to use, with credit.
+# Its IPS patch (pop1snes-es.ips) is applied to a copy of the player's ROM
+# in memory when the game starts; the ROM itself is never changed.
+#   rom     the CRC-32 of the ROM it is made for
+#   patched the CRC-32 of that ROM once patched (a copy patched already
+#           is recognised as this translation too)
+name = Español (Traducciones Wave)
+credit = Traducciones Wave (2023)
+patch = pop1snes-es.ips
+rom = 891BB2BB
+patched = 4D2CEA94

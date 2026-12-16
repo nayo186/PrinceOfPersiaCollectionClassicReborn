@@ -17,6 +17,12 @@ constexpr uint32_t kScreenX = 0x0083ab;     // 01:bff8: x (0-255) -> the screen'
 constexpr int ScrnLeft = 0x3a;              // Apple II: 58
 constexpr int kTurnSeq = 5;                 // the start: turning round
 constexpr int kFramesPerTurn = 4;           // the game advances every 4 frames
+// The frames from 01:ed60 to a level's first turn (Mesen): the console
+// unpacking its pictures (01:cf5c, 00:b737) and sending its song, the
+// screen dark meanwhile; levels 1-20 (the others as the usual)
+constexpr int kLoadFrames[0x14] = {119, 119, 119, 110, 108, 109, 109, 104, 105, 99,
+                                   101, 102, 105, 105, 106, 111, 105, 111, 109, 90};
+constexpr int kUsualLoadFrames = 105;
 constexpr int kRoomChangeFrames = 11;       // drawing the next room takes the console longer
 
 // 01:beff: each set of images' first drawing (0f:8000); set 3 (the
@@ -121,11 +127,20 @@ void Play::animChar()
         case 0xf4:   // jard
             at(0x7e0507) = uint8_t(at(CharBlockX) | 0x80);
             break;
-        case 0xf2:   // tap: a sound (not done yet)
-            getSeq();
+        case 0xf2: { // tap (01:966b): steps, landings... as effects; 0
+                     // makes none; above 0x0d nothing is marked
+            static const uint8_t kTaps[14] = {0,    0x0e, 0x0a, 0x02, 0x0f, 0x10, 0x17,
+                                              0x18, 0x1a, 0x0b, 0x2a, 0x28, 0x29, 0x14};
+            const int tap = getSeq();
+            if (tap < 14) {
+                if (tap != 0)
+                    sound(kTaps[tap]);
+                at(0x7e0520) = 1;
+            }
             break;
+        }
         case 0xf1:   // nextlevel (01:9efa)
-            music(0x1c, 5);
+            music(console_.rom().song(0x1c), 5);
             at(0x7e0544) = uint8_t(at(0x7e0579) + 1);
             break;
         case 0xf3: { // effect (01:cfdd / 01:d0ad)
@@ -151,6 +166,7 @@ void Play::startKid()
     at(CharBlockY) = uint8_t(place / 10);
     at(CharX) = uint8_t(console_.rom().byte(kBlockLeft + at(CharBlockX)) + 0x0e);
     at(CharFace) = uint8_t(at(kStartScrn + 2) ^ 0xff);
+    at(0x7e050a) = at(0x7e0508) = at(0x7e051d);   // 01:e04b: his strength
     // 01:e054: the sequence he starts with: from a checkpoint of levels 3,
     // 6, 9 and 16, and in level 17, 0x54; in level 10, 7; else turning
     const int level = at(0x7e0579);
@@ -161,6 +177,8 @@ void Play::startKid()
         sequence = 7;
     else if (level == 0x10)
         sequence = 0x54;
+    else if (at(0x7e0456) == 0xff)
+        sequence = console_.rom().byte(0x01e157 + uint32_t(level));   // 01:e14f
     jumpSeq(sequence);
     at(CharY) = console_.rom().byte(kFloorY + at(CharBlockY));
     at(CharLife) = 0xff;
@@ -860,9 +878,10 @@ int Play::cutCheck()
     if (direction < 0 && at(0x7e04b4)) {
         const int warp = at(0x7e04b4);
         at(0x7e04b4) = 0;
-        if (warp == 3)
+        if (warp == 2)
+            direction = 0x7f;
+        else if (warp == 3)
             direction = 0x7e;
-        // (2, 0x7f: to a place of the level's map, 01:8519: not done yet)
     }
     if (direction < 0)
         return -1;
@@ -1080,6 +1099,11 @@ void Play::startLevel(int level, int room)
     for (uint32_t a : {0x7e0540u, 0x7e0502u, 0x7e04c3u, 0x7e051bu, 0x7e050eu, 0x7e0521u, 0x7e0522u, 0x7e050fu,
                        0x7e0509u, 0x7e050bu, 0x7e0518u, 0x7e0500u, 0x7e051cu})
         at(a) = 0;
+    // 01:ed6f: also the random numbers' seed (each level's fights the
+    // same), and the turn's counters and flags
+    for (uint32_t a : {0x7e0524u, 0x7e055au, 0x7e04c1u, 0x7e04d2u, 0x7e0535u, 0x7e0287u, 0x7e09ecu, 0x7e0d79u,
+                       0x7e0d9au, 0x7e0dbbu, 0x7e0e1cu, 0x7e0455u, 0x7e0454u})
+        at(a) = 0;
     // 01:eda4: the recorded moves, the controls, the song of the strong ones
     for (uint32_t a : {0x7e0531u, 0x7e04dcu, 0x7e04b3u, 0x7e04b4u, 0x7e04a3u, 0x7e0574u, 0x7e0510u, 0x7e02bau})
         at(a) = 0;
@@ -1105,18 +1129,23 @@ void Play::startLevel(int level, int room)
         at(0x7e05f5 + k) = at(0x7e05e5 + k) = at(0x7e0605 + k) = at(0x7e0615 + k) = 0xff;
     at(0x7e0626) = 0xff;
     drawRoom(console_, at(VisScrn));
+    at(EdgeWait) = 2;   // 01:eeaf (01:f6b4)
+    listBackPlaces();   // 01:f6a0
+    animateBack();      // 01:f452's turn of drawing (01:f461)
     drawLifeBar();
     // 01:ee34: the level's number shown (the training's always)
     if (level - 0x16 >= 0 && level - 0x16 < 5 ? true : level < 0x14 && at(0x7e04b5) == 0) {
         at(0x7e0533) = 1;
         at(0x7e0518) = 0x14;
     }
-    levelSong();   // 01:eed4
     roomChanged_ = false;
+    newRoom_ = false;
     frame_ = 0;
     nextTurn_ = kFramesPerTurn;
-    console_.setBrightness(0x0f);
-    console_.screenOn();
+    // The screen dark while the console unpacks; then on, and the song
+    // (01:eed4)
+    loadWait_ = (level < 0x14 ? kLoadFrames[level] : kUsualLoadFrames) - kFramesPerTurn;
+    console_.screenOff();
 }
 
 // 00:d159 (from 01:c4ad): the sword and the potions of the room on the
@@ -1168,33 +1197,73 @@ void Play::flashTurn()
     flashing_ = true;
 }
 
+// 02:e4c7: in the pause, with the test mode asked for (the password
+// SPCCMD!, $106f 1), the buttons B, Y, up, down, left, right, L, R pressed
+// in turn (02:e50b; any other press starts again) turn it on ($106f 2)
+void Play::testCode()
+{
+    if (!at(TestMode))
+        return;
+    const uint32_t step = at(0x7e004c);
+    const uint16_t wanted = console_.rom().word(0x02e50b + step);
+    if (wanted == 0) {
+        sound(0x14);   // 02:9320
+        at(TestMode) = 2;
+        at(0x7e004c) = 0;
+        return;
+    }
+    const uint16_t pressed = uint16_t(at(0x7e0280) | at(0x7e0281) << 8);
+    if (!pressed)
+        return;
+    at(0x7e004c) = uint8_t(pressed == wanted ? step + 2 : 0);
+}
+
+void Play::endFlash()
+{
+    if (!flashing_)
+        return;
+    flashing_ = false;
+    console_.ppu.writeRegister(0x212c, 0x1f);
+    console_.ppu.cgram[0] = 0;
+}
+
 void Play::tick()
 {
     if (scene_ >= 0) {
         sceneTick();
         return;
     }
-    if (flashing_) {
-        flashing_ = false;
-        console_.ppu.writeRegister(0x212c, 0x1f);
-        console_.ppu.cgram[0] = 0;
-    }
+    endFlash();
     if (levelEnd_) {
         levelEndTurn();
+        return;
+    }
+    if (loadWait_ > 0) {
+        if (--loadWait_ == 0) {
+            levelSong();
+            console_.setBrightness(0x0f);
+            console_.screenOn();
+        }
         return;
     }
     sprites_.startFrame();
     // 01:be95: at a turn's start, Start pauses (not in the demo) with its
     // sound (00:f919), and Select opens its menu (00:8f0a); in the pause,
     // Start or Select goes on (00:f93e), and with both held the sound test
-    // opens (02:e840). The buttons are kept from the turn's frames.
+    // opens (02:e840), or with the test mode on the test menu (02:e51d).
+    // The buttons are kept from the turn's frames.
     if (paused_) {
+        testCode();   // 02:e4c7
         if (menuKeys_ & 0x30) {
             paused_ = false;
             console_.sound.resume();
             nextTurn_ = frame_;
-            if ((at(0x7e027f) & 0x30) == 0x30 && at(0x7e106f) < 2)
-                menus_.soundTest();
+            if ((at(0x7e027f) & 0x30) == 0x30) {
+                if (at(TestMode) < 2)
+                    menus_.soundTest();
+                else
+                    menus_.testMenu();
+            }
         } else {
             nextTurn_ = frame_ + 1;
         }
@@ -1202,6 +1271,7 @@ void Play::tick()
     } else if (frame_ == nextTurn_) {
         if (at(0x7e0456) != 0xff && (menuKeys_ & 0x30) == 0x10) {
             paused_ = true;
+            at(0x7e004c) = 0;   // 01:beb9: the test code from its start
             console_.sound.pause();
             nextTurn_ = frame_ + 1;
         } else if (at(0x7e0456) != 0xff && (menuKeys_ & 0x30) == 0x20) {
@@ -1210,6 +1280,8 @@ void Play::tick()
         menuKeys_ = 0;
     }
     if (frame_ == nextTurn_) {
+        // 01:be62: the screen at full brightness (after a room's drawing)
+        console_.setBrightness(0x0f);
         // 01:be6c: a turn lasts a frame more while the prince fights
         nextTurn_ += at(0x7e0475) == 2 ? kFramesPerTurn + 1 : kFramesPerTurn;
         // 01:eeec: a random number each turn; the strength's changes
@@ -1225,6 +1297,10 @@ void Play::tick()
         skeletonWake();    // 01:cda6
         enemyAlert();
         doKid();
+        // 01:e92a (02:e4a1): with the test mode on, the button for it kills
+        // the opponent
+        if (at(TestMode) >= 2 && (at(0x7e0554) & 0x08))
+            at(0x7e050c) = uint8_t(-at(0x7e050b));
         // 01:e927: the button that shows the time
         if (at(0x7e0554) & 0x80)
             at(0x7e0547) = 3;
@@ -1238,14 +1314,19 @@ void Play::tick()
         updateStrength();
         drawLifeBar();
         // 01:8122 cutcheck and 01:f664: off the room, the next one shown
-        loadKid();
-        setupChar();
-        getEdges();
-        const int direction = cutCheck();
-        if (direction >= 0) {
-            at(0x7e058b) = uint8_t(direction);
-            saveKid();
-            guardAfterCut(direction);
+        // (01:8122: not the 2 turns after a room is drawn, $055d)
+        if (at(EdgeWait) != 0) {
+            --at(EdgeWait);
+        } else {
+            loadKid();
+            setupChar();
+            getEdges();
+            const int direction = cutCheck();
+            if (direction >= 0) {
+                at(0x7e058b) = uint8_t(direction);
+                saveKid();
+                guardAfterCut(direction);
+            }
         }
         loadKid();
         if (at(CharScrn) < 0x18 && at(CharScrn) != at(VisScrn)) {
@@ -1257,6 +1338,7 @@ void Play::tick()
             at(0x7e0d9a) = at(0x7e0dbb) = 0;   // 01:f68d: no effects
             roomGuard();       // 01:f695 (01:863b)
             roomChanged_ = true;
+            newRoom_ = true;
             nextTurn_ += kRoomChangeFrames;
         }
         fellOff();             // 01:859b
@@ -1267,9 +1349,19 @@ void Play::tick()
         if (roomChanged_) {
             roomChanged_ = false;
             drawRoom(console_, at(VisScrn));
+            if (newRoom_) {
+                // 01:f699: only when another room is shown (not for a
+                // place of this one drawn again)
+                newRoom_ = false;
+                console_.setBrightness(0);   // 01:f6aa: black until the next turn
+                at(EdgeWait) = 2;  // 01:f6b4
+                listBackPlaces();  // 01:f6a0
+            }
             guardPalette();    // 01:f6a4
             drawLifeBar();
         }
+        mirrorJump();          // 01:f458 (01:d147)
+        animateBack();         // 01:f461
         watchTurn();
         bannerTurn();          // 01:f61a
         sendBanner();          // 01:c5f5
@@ -1282,7 +1374,10 @@ void Play::tick()
         // the exit's stairs climbed, the next level (01:f769)
         // (01:ef9d: not while a short song plays; then 01:ef48: the song fades)
         if (at(0x7e0579) == 0xfe) {
-            console_.sound.fadeSong();
+            // (01:ef41: playing by itself, $0456 ff, as in the ending's
+            // journey, the picture and the song stay)
+            if (at(0x7e0456) != 0xff)
+                console_.sound.fadeSong();
             over_ = true;
         }
         const bool waiting = (at(0x7e0541) & 0x80) && at(0x7e0579) != 0x80 && at(0x7e0579) != 0xfe;
@@ -1321,6 +1416,7 @@ void Play::tick()
     drawWaveRoom();    // 02:af10
     drawRocks();       // 02:be27 (01:f4a5)
     drawEffects();     // 02:c5bb (01:f4a9)
+    drawReflection();  // 01:f4ad (01:d0db)
     drawItems();
     drawTorches();
     sprites_.endFrame();

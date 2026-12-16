@@ -11,6 +11,13 @@
 
 namespace pop1snes {
 
+// An address of the American ROM's bank 03 and its twin in the Japanese
+// one (the code there is the same with pieces added, so its data moved;
+// each pair found by lining up the code both ran)
+struct RomPlace {
+    uint32_t usa, japan;
+};
+
 enum class RomEdition {
     Usa,    // Prince of Persia (USA), CRC 891BB2BB
     Japan,  // Prince of Persia (Japan), CRC CFC71E89
@@ -24,7 +31,23 @@ public:
     // reason in `error`, if there is none or it cannot be read.
     bool load(const std::string& folder, std::string& error);
 
+    // A translation applied to the copy in memory (never to the file): the
+    // translation file (languages/pop1snes-<code>.txt: its IPS patch, the
+    // CRC-32 of the ROM it is for and of the result). True if applied, or
+    // if this copy is that translation already; false, with the reason in
+    // `error` and the ROM unchanged, if it is for another ROM or broken
+    bool translate(const std::string& file, std::string& error);
+
     RomEdition edition() const { return edition_; }
+    bool japan() const { return edition_ == RomEdition::Japan; }
+
+    // This ROM's address of a pair
+    uint32_t place(RomPlace p) const { return japan() ? p.japan : p.usa; }
+
+    // An American song number as this ROM's: the Japanese one has every
+    // song one lower (the American added one before them; seen in each
+    // call of 01:ea4d and 00:f993 and in 02:945c's table)
+    int song(int usaSong) const { return edition_ == RomEdition::Japan ? usaSong - 1 : usaSong; }
 
     // The byte and the little-endian word at a console address (bank 00-7f
     // or its mirror 80-ff, offset 8000-ffff)
@@ -41,6 +64,7 @@ public:
 private:
     std::vector<uint8_t> data_;
     RomEdition edition_ = RomEdition::Other;
+    uint32_t crc_ = 0;   // of the bytes as read
 };
 
 // Reads a ROM's bytes in order, as the decompressors do ($40-$42)

@@ -3,6 +3,7 @@
 // shown and put back when the prince leaves, his palette, his turn and his
 // sprite.
 
+#include "core/pop1snes/level.h"
 #include "core/pop1snes/play.h"
 #include "core/pop1snes/playRam.h"
 
@@ -68,7 +69,7 @@ void Play::saveShadWithOp()
 }
 
 // 01:8472: the character into the room on one side (0 left, 1 right, 2 up,
-// 3 down; 4 and 5 down to the left and right)
+// 3 down; 4 and 5 down to the left and right; 0x7e and 0x7f the warps)
 void Play::moveToRoom(int direction)
 {
     auto move = [&](int d) {
@@ -96,6 +97,43 @@ void Play::moveToRoom(int direction)
         at(CharBlockY) = 1;
         at(CharY) = console_.rom().byte(kFloorY + 1);
         jumpSeq(2);
+        animChar();
+    } else if (direction == 0x7f) {
+        // 01:8519: to the other place of the level with the object 0x23 and
+        // the modifier of the place in front of the character
+        const int column = (at(CharBlockX) + 1) & 0xff;
+        const int row = at(CharBlockY);
+        const int key = at(0x7fe093 + uint32_t((row * 16 + column) & 0xff));
+        // 01:b623: the place's number in the room (0x1e: outside it)
+        int place = column;
+        if (!(row & 0x80))
+            place = (row >= 3 || column >= 10) ? 0x1e : console_.rom().byte(0x01ea90 + uint32_t(row)) + column;
+        at(0x7e04cd) = uint8_t(place);
+        at(0x7e04ce) = uint8_t(row);
+        // 00:ee57: the first such place in the level that is not this one
+        for (int room = 0, index = 0; room < 0x18; ++room) {
+            bool found = false;
+            for (int p = 0; p < 30; ++p, ++index) {
+                if (at(levelData::kObjectOf + at(levelData::kTiles + uint32_t(index))) != 0x23
+                    || at(levelData::kModifiers + uint32_t(index)) != key)
+                    continue;
+                if (at(CharScrn) != room || place != p) {
+                    at(CharScrn) = uint8_t(room);
+                    at(CharBlockX) = uint8_t(p);
+                    found = true;
+                    break;
+                }
+            }
+            if (found)
+                break;
+        }
+        // 01:b6df: the place's row and column
+        at(CharBlockY) = uint8_t(at(CharBlockX) / 10);
+        at(CharBlockX) = uint8_t(at(CharBlockX) % 10);
+        at(CharX) = uint8_t(columnX(at(CharBlockX)) + 7);
+        at(CharY) = console_.rom().byte(kFloorY + at(CharBlockY));
+        at(CharFace) = 0xff;
+        jumpSeq(0x8c);
         animChar();
     } else if (direction == 4) {
         move(0);
@@ -242,13 +280,13 @@ void Play::guardSequence(uint32_t scrn)
     } else if (id == 9) {
         if (at(CharBlockY) == 0) {
             guardStill();   // 01:8b2d
-            music(0x19, 0);
+            music(console_.rom().song(0x19), 0);
             sequence = 0x87;
         }
     } else if (id == 0x0a) {
         if (at(0x7e0510) == 0) {   // 01:8b3a: the song of the strong ones, once
             ++at(0x7e0510);
-            music(0x21, 0);
+            music(console_.rom().song(0x21), 0);
         }
     }
     jumpSeq(sequence);

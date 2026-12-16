@@ -48,7 +48,7 @@ void Play::ctrlPlayer()
     if (!lying)
         return;
     if (at(CharLife) == 0)
-        music(at(0x7e0484) == 1 || at(0x7e050f) ? 0x15 : 0x16, 2);   // 01:f42f: the death's music
+        music(console_.rom().song(at(0x7e0484) == 1 || at(0x7e050f) ? 0x15 : 0x16), 2);   // 01:f42f: the death's music
     if (at(CharLife) < 4) {
         ++at(CharLife);
         return;
@@ -138,7 +138,7 @@ void Play::itemEffect()
         return;
     if (item & 0x80) {   // the sword
         at(GotSword) = 1;
-        music(0x17, 3);
+        music(console_.rom().song(0x17), 3);
         at(0x7e04c4) = 0x7f;
         at(0x7e04c3) = 3;
         return;
@@ -149,19 +149,19 @@ void Play::itemEffect()
             return;
         at(0x7e04c4) = 0x2f;
         at(0x7e04c3) = 2;
-        music(0x1f, 1);
+        music(console_.rom().song(0x1f), 1);
         at(StrengthChange) = 1;
         break;
     case 0x13:   // one more
         at(0x7e04c4) = 0x6f;
         at(0x7e04c3) = 5;
-        music(0x18, 1);
+        music(console_.rom().song(0x18), 1);
         if (at(MaxStrength) < 0x0f)
             ++at(MaxStrength);
         at(StrengthChange) = uint8_t(at(MaxStrength) - at(Strength));
         break;
     case 0x16:   // weightless
-        music(0x18, 1);
+        music(console_.rom().song(0x18), 1);
         at(Weightless) = 0xc8;
         at(0x7e0540) = 3;
         break;

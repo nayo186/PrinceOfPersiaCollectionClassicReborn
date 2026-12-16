@@ -66,6 +66,30 @@ void Console::copyToVram(uint32_t source, uint16_t vramWord, uint32_t bytes)
         ppu.vram[(size_t(vramWord) * 2 + k) & 0xffff] = *ram(source + k);
 }
 
+void Console::hdmaLines(uint32_t table, std::array<uint16_t, util::SnesPpu::kHeight>& lines) const
+{
+    size_t line = 0;
+    for (uint32_t at = table; line < lines.size();) {
+        const int count = rom_.byte(at);
+        if (count == 0)
+            break;
+        // (bit 7: new values every line; not in these tables)
+        const uint16_t value = rom_.word(at + 1);
+        for (int k = 0; k < (count & 0x7f) && line < lines.size(); ++k)
+            lines[line++] = value;
+        at += 3;
+    }
+    for (; line < lines.size(); ++line)
+        lines[line] = line ? lines[line - 1] : 0;
+}
+
+void Console::levelWindows()
+{
+    hdmaLines(0x00839e, lineWindowSelects);
+    hdmaLines(*ram(0x7e0568) == 0xfe ? 0x00838c : 0x00837f, lineWindow1);
+    ppu.setLineWindows(&lineWindow1, nullptr, &lineWindowSelects);
+}
+
 void Console::copyToCgram(uint32_t source, int colour, uint32_t bytes)
 {
     for (uint32_t k = 0; k + 1 < bytes; k += 2)
@@ -79,15 +103,28 @@ void Console::screenPreset(int n)
     screen_ = at(0);
     fading_ = false;
     mosaic_ = false;
+    // 00:9b93: $0215 cleared, so the layers no longer move by themselves
+    // (00:a4aa) nor change on the main screen
+    autoScroll_ = false;
+    layerChange_ = false;
     *ram(0x7e020a) = uint8_t(n);   // the preset in use (00:8c23 reads it)
     // No per-line DMA ($023a = 0)
     for (int b = 0; b < 3; ++b)
         ppu.setLineScroll(b, nullptr);
+    ppu.setLineWindows(nullptr, nullptr, nullptr);
     ppu.writeRegister(0x2100, at(0));
     // 9c26: colour maths, windows, the screens
     ppu.writeRegister(0x2130, at(0x05));
     ppu.writeRegister(0x2131, at(0x06));
     ppu.writeRegister(0x2132, at(0x07));
+    for (int r = 0; r < 3; ++r)
+        ppu.writeRegister(uint16_t(0x2123 + r), uint8_t((at(0x08 + 2 * r) & 0x0f) | (at(0x09 + 2 * r) << 4)));
+    for (int r = 0; r < 4; ++r)
+        ppu.writeRegister(uint16_t(0x2126 + r), at(0x0e + r));
+    ppu.writeRegister(0x212a, uint8_t((at(0x12) & 3) | ((at(0x13) & 3) << 2) | ((at(0x14) & 3) << 4) | ((at(0x15) & 1) << 7)));
+    ppu.writeRegister(0x212b, uint8_t((at(0x16) & 3) | ((at(0x17) & 3) << 2)));
+    ppu.writeRegister(0x212e, at(0x1a));
+    ppu.writeRegister(0x212f, at(0x1b));
     ppu.writeRegister(0x212c, at(0x18));
     ppu.writeRegister(0x212d, at(0x19));
     // 9cf4: the sprites' size and tiles (the bytes turned through the carry)
@@ -198,6 +235,17 @@ void Console::clearVideo()
         ppu.oam[k] = 0x55;
 }
 
+void Console::setAutoScroll(bool on, int bg2x, int bg2y, int bg3x, int bg3y)
+{
+    autoScroll_ = on;
+    autoMove_[0] = bg2x;
+    autoMove_[1] = bg2y;
+    autoMove_[2] = bg3x;
+    autoMove_[3] = bg3y;
+    for (uint16_t& at : autoAt_)
+        at = 0;
+}
+
 void Console::fadeIn(int frames)
 {
     fadeLevel_ = 0;
@@ -228,6 +276,8 @@ void Console::fadeOutMosaic(int frames)
 
 void Console::frameInterrupt()
 {
+    // a355: the frames counted ($02)
+    setRamWord(0x7e0002, uint16_t(ramWord(0x7e0002) + 1));
     // a38c: the mosaic's size; a399: the brightness of the fade (keeping
     // $020c's blank bit), or $020c (and $020e, no mosaic: a3ad)
     ppu.writeRegister(0x2106, mosaic_ ? mosaicLevel_ : 0);
@@ -256,6 +306,19 @@ void Console::frameInterrupt()
         ppu.writeRegister(0x2131, 0x03);
     }
     screenRequest_ = -1;
+    // 00:a4ff: the layers moved by themselves; 00:a623: one on or off
+    if (autoScroll_) {
+        for (int k = 0; k < 4; ++k) {
+            autoAt_[k] = uint16_t((autoAt_[k] + autoMove_[k]) & 0x1fff);
+            ppu.writeRegister(uint16_t(0x210f + k), uint8_t(autoAt_[k]));
+            ppu.writeRegister(uint16_t(0x210f + k), uint8_t(autoAt_[k] >> 8));
+        }
+    }
+    if (layerChange_) {
+        layerChange_ = false;
+        const uint8_t main = ppu.mainScreen();
+        ppu.writeRegister(0x212c, uint8_t(layerOn_ ? main | (1 << layerBit_) : main & ~(1 << layerBit_)));
+    }
     // a3f7: the fade's next step
     if (!fading_)
         return;

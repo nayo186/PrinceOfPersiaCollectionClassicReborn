@@ -309,18 +309,20 @@ void Play::standing()
 
 void Play::standUp()
 {
-    // 01:a3be: the level's door (7) or the other way out (0x23) here?
-    const Block blocks[3] = {getUnderFt(), getBehind(), getInFront()};
-    for (const Block& b : blocks) {
+    // 01:a3be: the level's door (7) or a warp door (0x23) under his feet,
+    // behind him or in front, each looked at as it is read ($04cd its column)
+    for (int k = 0; k < 3; ++k) {
+        const Block b = k == 0 ? getUnderFt() : k == 1 ? getBehind() : getInFront();
         if (b.object == 0x23) {
-            at(CharX) = uint8_t(console_.rom().byte(kBlockLeft + at(0x7e04cd)) + 3);
+            // 01:a95a: into it, then to its pair (01:8519)
+            at(CharX) = uint8_t(columnX(at(0x7e04cd)) + 3);
             at(CharFace) = 0xff;
             jumpSeq(0x8b);
             return;
         }
         if (b.object == 7) {
-            if (at(0x7e04c1) && (b.modifier >> 2) >= 0x1e) {   // the door open: climb the stairs
-                at(CharX) = uint8_t(console_.rom().byte(kBlockLeft + at(0x7e04cd)) - 2);
+            if (at(0x7e04c1) && (b.modifier >> 2) >= 0x1e) {   // 01:a466: the door open, up the stairs
+                at(CharX) = uint8_t(columnX(at(0x7e04cd)) - 2);
                 at(CharFace) = 0xff;
                 jumpSeq(0x46);
                 return;

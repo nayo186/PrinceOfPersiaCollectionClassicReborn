@@ -46,6 +46,8 @@ public:
     // for them, 03:a286): measured in Mesen, a frame with 4 or more rows of
     // slots sent does (the story's turns: 3 rows 2 frames, 4 rows 3)
     bool slowFrame() const { return rowsSent_ >= 4; }
+    // The pieces (16x16) of the last drawing: its columns times its rows
+    int lastDrawingPieces() const { return (((size_ & 0xf0) >> 4) + 1) * ((((size_ >> 8) & 0xf0) >> 4) + 1); }
 
     // $0344: the size of the last drawing drawn (width low, height high)
     int lastSize() const { return size_; }

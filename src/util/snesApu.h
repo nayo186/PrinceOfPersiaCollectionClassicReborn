@@ -27,6 +27,17 @@ public:
     // Start the processor at `pc` (after an upload)
     void start(uint16_t pc);
 
+    // Not the chip's: the voices playing samples numbered below `split`
+    // mixed at `lowPercent` of their volume, the others at `highPercent`
+    // (a game whose program keeps its music and its effects apart that way
+    // gives each its own volume); 100 and 100, the chip as it is
+    void setGroupVolumes(int split, int lowPercent, int highPercent)
+    {
+        groupSplit_ = split;
+        groupPercent_[0] = lowPercent;
+        groupPercent_[1] = highPercent;
+    }
+
     // The main processor's side of the four ports ($2140-$2143)
     uint8_t readPort(int i) const { return out_[size_t(i & 3)]; }
     void writePort(int i, uint8_t value) { in_[size_t(i & 3)] = value; }
@@ -95,6 +106,8 @@ private:
     std::array<uint8_t, 128> dsp_ = {};
     std::array<Voice, 8> voices_ = {};
     int counter_ = 0;              // the envelope rates' common counter
+    int groupSplit_ = 0x100;       // setGroupVolumes
+    int groupPercent_[2] = {100, 100};
     int noise_ = 0x4000;
     int echoOffset_ = 0, echoLength_ = 0;
     std::array<std::array<int, 8>, 2> echoHistory_ = {};

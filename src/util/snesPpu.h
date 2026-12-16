@@ -2,8 +2,9 @@
 
 // The Super Nintendo's picture chip (PPU) in mode 1, the one Prince of
 // Persia uses: two backgrounds of 16 colours (BG1, BG2), one of 4 (BG3),
-// the sprites, the colour maths (adding or subtracting the sub screen or a
-// fixed colour) and the brightness. The game fills its video memory, its
+// the sprites, the two windows that hide parts of the layers, the colour
+// maths (adding or subtracting the sub screen or a fixed colour) and the
+// brightness. The game fills its video memory, its
 // palette and its registers as the console's program does; render() makes
 // the picture of 256x224 points.
 
@@ -32,12 +33,21 @@ public:
     // console's per-line DMA (HDMA) writes it; off: the register's own
     void setLineScroll(int background, const std::array<uint16_t, kHeight>* scroll);
 
+    // For each line, window 1's and window 2's left (low byte) and right
+    // (high byte) ends, and $2123 (low byte) and $2124 (high byte), as the
+    // console's per-line DMA (HDMA) writes them; null: the registers' own
+    void setLineWindows(const std::array<uint16_t, kHeight>* window1, const std::array<uint16_t, kHeight>* window2,
+                        const std::array<uint16_t, kHeight>* selects);
+
     // Copies to video memory from this word address on, a byte at a time
     // (the order of a DMA to $2118 with the address step after the high byte)
     void writeVram(uint16_t wordAddress, const uint8_t* data, size_t size);
 
     // The picture: 0xRRGGBB a point, row by row
     void render(std::vector<uint32_t>& pixels) const;
+
+    // The layers on the main screen ($212c)
+    uint8_t mainScreen() const { return mainScreen_; }
 
 private:
     struct Background {
@@ -57,6 +67,10 @@ private:
         int layer = 5;
     };
 
+    // True where the layer (0-3 the backgrounds, 4 the sprites, 5 the
+    // colour window) is inside its windows on line `y`, point `x`
+    bool inWindows(int layer, int x, int y) const;
+
     void drawBackground(int index, int bitsPerPoint, std::vector<int>& colour, std::vector<int>& priority) const;
     void drawSprites(std::vector<int>& colour, std::vector<int>& priority) const;
     int tilePoint(uint16_t charAddress, int tile, int bitsPerPoint, int x, int y) const;
@@ -74,6 +88,19 @@ private:
     uint8_t mathControl_ = 0;  // $2130
     uint8_t mathSelect_ = 0;   // $2131
     uint16_t fixedColour_ = 0; // $2132
+    // The windows: $2123-$2125 (4 bits a layer: window 1 inverted, on,
+    // window 2 inverted, on), the two windows' ends ($2126-$2129), how
+    // the two mix ($212a-$212b: or, and, xor, xnor) and the layers they
+    // hide on the main and sub screens ($212e, $212f)
+    std::array<uint8_t, 3> windowSelect_{};
+    std::array<uint8_t, 4> windowEnds_{};
+    uint8_t windowLogicBg_ = 0;
+    uint8_t windowLogicObj_ = 0;
+    uint8_t mainWindows_ = 0;
+    uint8_t subWindows_ = 0;
+    const std::array<uint16_t, kHeight>* lineWindow1_ = nullptr;
+    const std::array<uint16_t, kHeight>* lineWindow2_ = nullptr;
+    const std::array<uint16_t, kHeight>* lineWindowSelects_ = nullptr;
     uint8_t scrollLatch_ = 0;
     uint8_t hScrollLatch_ = 0;
 };

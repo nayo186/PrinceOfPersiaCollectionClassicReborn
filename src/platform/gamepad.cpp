@@ -74,6 +74,7 @@ bool gamepadEvent(const SDL_Event& event, int& key)
         case SDL_GAMEPAD_BUTTON_EAST: key = int(SDLK_RETURN); return true;   // B: Enter
         case SDL_GAMEPAD_BUTTON_START: key = int(SDLK_ESCAPE); return true;  // Esc: pause
         case SDL_GAMEPAD_BUTTON_BACK: key = int(SDLK_SPACE); return true;    // Space: the time
+        case SDL_GAMEPAD_BUTTON_LEFT_STICK: key = int(SDLK_F1); return true; // F1: the options
         default: return false;
         }
     default:
@@ -106,10 +107,32 @@ ConsoleButtons padConsoleButtons()
     held.down = keys.down;
     held.left = keys.left;
     held.right = keys.right;
-    held.a = button(SDL_GAMEPAD_BUTTON_EAST);
-    held.b = button(SDL_GAMEPAD_BUTTON_SOUTH);
-    held.x = button(SDL_GAMEPAD_BUTTON_NORTH);
-    held.y = button(SDL_GAMEPAD_BUTTON_WEST);
+    // The four face buttons by the letter printed on them, so that A is A
+    // on any pad (on Xbox pads A is below, on Nintendo's on the right);
+    // PlayStation pads have no letters: as Xbox's (cross A, circle B,
+    // square X, triangle Y)
+    static const SDL_GamepadButton kFace[4] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
+                                               SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+    for (SDL_GamepadButton face : kFace) {
+        if (!button(face))
+            continue;
+        switch (SDL_GetGamepadButtonLabel(pad, face)) {
+        case SDL_GAMEPAD_BUTTON_LABEL_A:
+        case SDL_GAMEPAD_BUTTON_LABEL_CROSS: held.a = true; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_B:
+        case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: held.b = true; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_X:
+        case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: held.x = true; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_Y:
+        case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: held.y = true; break;
+        default:   // no label known: by place, as Xbox's
+            held.a = held.a || face == SDL_GAMEPAD_BUTTON_SOUTH;
+            held.b = held.b || face == SDL_GAMEPAD_BUTTON_EAST;
+            held.x = held.x || face == SDL_GAMEPAD_BUTTON_WEST;
+            held.y = held.y || face == SDL_GAMEPAD_BUTTON_NORTH;
+            break;
+        }
+    }
     held.l = button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay;
     held.r = button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay;
     held.start = button(SDL_GAMEPAD_BUTTON_START);

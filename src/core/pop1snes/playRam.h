@@ -63,6 +63,8 @@ constexpr uint32_t MobCount = 0x7e0535;
 constexpr uint32_t MobX = 0x7e06f7, MobY = 0x7e0707, MobScrn = 0x7e0717;
 constexpr uint32_t MobVel = 0x7e0727, MobLife = 0x7e0737, MobRow = 0x7e0747;
 constexpr uint32_t Random = 0x7e0524;
+constexpr uint32_t EdgeWait = 0x7e055d;   // turns the room's edges are not checked yet (01:8122)
+constexpr uint32_t TestMode = 0x7e106f;   // 1 asked for by the password SPCCMD!, 2 on (02:e4c7)
 constexpr uint32_t ExitOpen = 0x7e04c1;
 constexpr uint32_t KidBlockY = 0x7e046c, KidLife = 0x7e0476;
 // The other character while one moves (Apple II: Op), 16 bytes from $0487

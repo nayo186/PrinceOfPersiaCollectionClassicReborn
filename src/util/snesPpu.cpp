@@ -66,6 +66,29 @@ void SnesPpu::writeRegister(uint16_t address, uint8_t value)
         scrollLatch_ = value;
         break;
     }
+    case 0x2123:
+    case 0x2124:
+    case 0x2125:
+        windowSelect_[size_t(address - 0x2123)] = value;
+        break;
+    case 0x2126:
+    case 0x2127:
+    case 0x2128:
+    case 0x2129:
+        windowEnds_[size_t(address - 0x2126)] = value;
+        break;
+    case 0x212a:
+        windowLogicBg_ = value;
+        break;
+    case 0x212b:
+        windowLogicObj_ = value;
+        break;
+    case 0x212e:
+        mainWindows_ = value;
+        break;
+    case 0x212f:
+        subWindows_ = value;
+        break;
     case 0x212c:
         mainScreen_ = value;
         break;
@@ -97,6 +120,55 @@ void SnesPpu::writeRegister(uint16_t address, uint8_t value)
 void SnesPpu::setLineScroll(int background, const std::array<uint16_t, kHeight>* scroll)
 {
     bg_[size_t(background)].lineScroll = scroll;
+}
+
+void SnesPpu::setLineWindows(const std::array<uint16_t, kHeight>* window1, const std::array<uint16_t, kHeight>* window2,
+                             const std::array<uint16_t, kHeight>* selects)
+{
+    lineWindow1_ = window1;
+    lineWindow2_ = window2;
+    lineWindowSelects_ = selects;
+}
+
+bool SnesPpu::inWindows(int layer, int x, int y) const
+{
+    int select = 0;
+    if (layer < 4) {
+        const int r = layer >> 1;
+        int value = windowSelect_[size_t(r)];
+        if (lineWindowSelects_)
+            value = r == 0 ? (*lineWindowSelects_)[size_t(y)] & 0xff : (*lineWindowSelects_)[size_t(y)] >> 8;
+        select = (value >> ((layer & 1) * 4)) & 0x0f;
+    } else {
+        select = (windowSelect_[2] >> ((layer - 4) * 4)) & 0x0f;
+    }
+    const bool on1 = (select & 2) != 0, on2 = (select & 8) != 0;
+    if (!on1 && !on2)
+        return false;
+    int left1 = windowEnds_[0], right1 = windowEnds_[1];
+    if (lineWindow1_) {
+        left1 = (*lineWindow1_)[size_t(y)] & 0xff;
+        right1 = (*lineWindow1_)[size_t(y)] >> 8;
+    }
+    int left2 = windowEnds_[2], right2 = windowEnds_[3];
+    if (lineWindow2_) {
+        left2 = (*lineWindow2_)[size_t(y)] & 0xff;
+        right2 = (*lineWindow2_)[size_t(y)] >> 8;
+    }
+    // (left beyond right: an empty window)
+    const bool in1 = (x >= left1 && x <= right1) != ((select & 1) != 0);
+    const bool in2 = (x >= left2 && x <= right2) != ((select & 4) != 0);
+    if (!on2)
+        return in1;
+    if (!on1)
+        return in2;
+    const int logic = layer < 4 ? (windowLogicBg_ >> (layer * 2)) & 3 : (windowLogicObj_ >> ((layer - 4) * 2)) & 3;
+    switch (logic) {
+    case 0: return in1 || in2;
+    case 1: return in1 && in2;
+    case 2: return in1 != in2;
+    default: return in1 == in2;
+    }
 }
 
 void SnesPpu::writeVram(uint16_t wordAddress, const uint8_t* data, size_t size)
@@ -208,11 +280,15 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
     static const int kOrderHigh[][2] = {{2, 1}, {4, 3}, {0, 1}, {1, 1}, {4, 2}, {0, 0}, {1, 0}, {4, 1}, {4, 0}, {2, 0}};
     static const int kOrderLow[][2] = {{4, 3}, {0, 1}, {1, 1}, {4, 2}, {0, 0}, {1, 0}, {4, 1}, {2, 1}, {4, 0}, {2, 0}};
     const auto& order = bg3Priority_ ? kOrderHigh : kOrderLow;
-    auto pointOf = [&](size_t p, uint8_t layers) {
+    // The layers' windows on the main or sub screen ($212e, $212f)
+    auto pointOf = [&](size_t p, uint8_t layers, uint8_t windows) {
         Point point;
+        const int x = int(p % kWidth), y = int(p / kWidth);
         for (const auto& step : order) {
             const int l = step[0];
             if (!((layers >> l) & 1))
+                continue;
+            if (((windows >> l) & 1) && inWindows(l, x, y))
                 continue;
             if (colour[l][p] >= 0 && priority[l][p] == step[1]) {
                 point.colour = colour[l][p];
@@ -227,18 +303,26 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
     const bool halve = (mathSelect_ & 0x40) != 0;
     const bool subtract = (mathSelect_ & 0x80) != 0;
     for (size_t p = 0; p < count; ++p) {
-        const Point main = pointOf(p, mainScreen_);
+        const Point main = pointOf(p, mainScreen_, mainWindows_);
         int c = main.colour >= 0 ? cgram[size_t(main.colour)] : cgram[0];
+        // The colour window ($2130 bits 6-7: to black; bits 4-5: no
+        // maths; 1 outside it, 2 inside, 3 always)
+        const bool inColourWindow = inWindows(5, int(p % kWidth), int(p / kWidth));
+        auto applies = [&](int setting) {
+            return setting == 3 || (setting == 1 && !inColourWindow) || (setting == 2 && inColourWindow);
+        };
+        if (applies(mathControl_ >> 6))
+            c = 0;
         // Colour maths on this layer (bits 0-3 backgrounds, 4 the sprites
         // of palettes 4-7, 5 the backdrop)
-        bool math = (mathSelect_ >> main.layer) & 1;
+        bool math = ((mathSelect_ >> main.layer) & 1) && !applies((mathControl_ >> 4) & 3);
         if (main.layer == 4 && main.colour < 192)
             math = false;
         if (math) {
             int other = fixedColour_;
             bool half = halve;
             if (addSubScreen) {
-                const Point sub = pointOf(p, subScreen_);
+                const Point sub = pointOf(p, subScreen_, subWindows_);
                 if (sub.colour >= 0)
                     other = cgram[size_t(sub.colour)];
                 else

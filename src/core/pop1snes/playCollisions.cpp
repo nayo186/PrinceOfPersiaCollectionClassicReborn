@@ -173,7 +173,18 @@ bool Play::barrierAt(const Block& b)
     case 0x10:
         barrier = b.modifier >= 3 && b.modifier < 0x0a;
         break;
-    case 0x08:   // (level 4's mirror: not done yet)
+    case 0x08:
+        // 01:9a74: level 5's mirror (room 16, place 5): the prince goes
+        // through it in a running jump to the left; it breaks (01:d486)
+        // and his shadow comes out of it this turn (01:d147, $0521)
+        if (at(CharID) == 0 && at(0x7e0579) == 4 && at(CharScrn) == 0x0f && at(CharBlockY) == 0 &&
+            int8_t(at(0x7e04ce)) * 10 + int8_t(at(0x7e04cd)) == 5 && at(CharPosn) >= 0x27 && at(CharPosn) < 0x2c &&
+            (at(CharFace) & 0x80)) {
+            setPlace(at(0x7e04cf), 5, 2, 0x7f);
+            at(0x7e0521) = 0xff;
+            barrier = false;
+        }
+        break;
     default:
         break;
     }

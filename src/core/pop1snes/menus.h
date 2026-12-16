@@ -41,6 +41,9 @@ public:
     void clearWindow();
     // 02:e840: the sound test (Start and Select during the pause)
     void soundTest();
+    // 02:e51d: the test mode's menu (the same, once the test mode is on:
+    // $106f 2): level select, sound select, one more life point
+    void testMenu();
 
     // A menu runs: the game waits
     bool active() const { return !stack_.empty() || releaseWait_; }

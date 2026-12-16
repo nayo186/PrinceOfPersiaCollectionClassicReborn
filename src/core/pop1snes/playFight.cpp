@@ -146,11 +146,11 @@ void Play::guardDies()
         return;
     if (at(0x7e0579) == 0x14) {
         // (the last level's end: not done yet)
-        music(0x1d, 2);
+        music(console_.rom().song(0x1d), 2);
         return;
     }
     if (at(0x7e0484) != 1 && (at(KidLife) & 0x80))
-        music(0x1d, 1);
+        music(console_.rom().song(0x1d), 1);
 }
 
 // 01:8ff8: an ordinary guard

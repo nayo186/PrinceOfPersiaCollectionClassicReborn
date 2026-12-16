@@ -211,28 +211,6 @@ std::vector<uint8_t> unpackTiles2(RomReader& source, int count)
     return out;
 }
 
-// 00:aa9d: the background's blocks (7e:8000) and its tiles of 4 colours
-// (video memory 0x4000, 0x200 tiles)
-void loadBackGraphics(Console& console, int n)
-{
-    RomReader source(console.rom(), console.rom().resource(n));
-    const int count = source.word();
-    const std::vector<int> list = readList(source, 0x100, false);
-    readBlocks(console, source, list, firstPlaces(list, count), levelGraphics::kBackBlocks, 24);
-    const int tileCount = source.word();
-    const std::vector<int> tiles = readList(source, 0x200, true);
-    const std::vector<uint8_t> data = unpackTiles2(source, tileCount);
-    std::vector<uint8_t> vram(0x2000, 0);
-    for (int i = 0; i < 0x200; ++i)
-        for (int k = 0; k < 16; ++k) {
-            const size_t from = size_t(tiles[size_t(i)]) * 16 + size_t(k);
-            vram[size_t(i) * 16 + size_t(k)] = from < data.size() ? data[from] : 0;
-        }
-    for (size_t i = 0; i < data.size() && i < 0x4000; ++i)
-        *console.ram(kTemporaryTiles + uint32_t(i)) = data[i];
-    console.ppu.writeVram(kBackTilesVram, vram.data(), vram.size());
-}
-
 // 00:af09: the front's blocks (7e:b000: with priority, palettes moved up
 // two) and its tiles of 16 colours (video memory 0x3000, 0x100 tiles)
 void loadFrontGraphics(Console& console, int n)
@@ -362,14 +340,38 @@ void loadMap(Console& console, int level)
 }
 } // namespace
 
+// 00:aa9d: the background's blocks (7e:8000) and its tiles of 4 colours
+// (video memory 0x4000, 0x200 tiles)
+void loadBackGraphics(Console& console, int n)
+{
+    RomReader source(console.rom(), console.rom().resource(n));
+    const int count = source.word();
+    const std::vector<int> list = readList(source, 0x100, false);
+    readBlocks(console, source, list, firstPlaces(list, count), levelGraphics::kBackBlocks, 24);
+    const int tileCount = source.word();
+    const std::vector<int> tiles = readList(source, 0x200, true);
+    const std::vector<uint8_t> data = unpackTiles2(source, tileCount);
+    std::vector<uint8_t> vram(0x2000, 0);
+    for (int i = 0; i < 0x200; ++i)
+        for (int k = 0; k < 16; ++k) {
+            const size_t from = size_t(tiles[size_t(i)]) * 16 + size_t(k);
+            vram[size_t(i) * 16 + size_t(k)] = from < data.size() ? data[from] : 0;
+        }
+    for (size_t i = 0; i < data.size() && i < 0x4000; ++i)
+        *console.ram(kTemporaryTiles + uint32_t(i)) = data[i];
+    console.ppu.writeVram(kBackTilesVram, vram.data(), vram.size());
+}
+
 void loadLevel(Console& console, int level)
 {
     console.screenOff();
     console.screenPreset(kPlayPreset);
     *console.ram(0x7e024c) = uint8_t(level);
-    // 01:f946: the level ($0579) and its group of object pictures ($057e)
+    // 01:f946: the level ($0579), its group of object pictures ($0580)
+    // and that group's first picture ($057e, 6 a group)
     *console.ram(0x7e0579) = uint8_t(level);
-    *console.ram(0x7e057e) = uint8_t(console.rom().byte(0x01ed08 + uint32_t(level)) * 6);
+    *console.ram(0x7e0580) = console.rom().byte(0x01ed08 + uint32_t(level));
+    *console.ram(0x7e057e) = uint8_t(*console.ram(0x7e0580) * 6);
     // 00:d060 (00:b6c3): the strength row's palette (row 0 into the
     // backgrounds' palette 7) and its 4 tiles (resource 0x46) at word 0x2fc0
     {

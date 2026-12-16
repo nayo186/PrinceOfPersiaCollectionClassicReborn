@@ -43,6 +43,8 @@ void Sound::produce(int cycles)
     apu_.run(cycles);
     std::vector<int16_t> made = apu_.takeSamples();
     frameSamples_ -= double(made.size() / 2);
+    if (discard_)
+        return;
     std::lock_guard<std::mutex> lock(mutex_);
     buffer_.insert(buffer_.end(), made.begin(), made.end());
     if (buffer_.size() > kMostKept)
@@ -276,18 +278,25 @@ void Sound::stopSongs()
     command(0);
 }
 
+// 00:f8a5 (and f8ca, f95b, f980): the songs there are, as the ROM's code
+// has them (0x22 in the American ROM, 0x21 in the Japanese)
+int Sound::songs() const
+{
+    return rom_.byte(0x00f8a6);
+}
+
 void Sound::loadSong(int n)
 {
     if (!started_) return;
     song_ = n;
-    if (n < 0x22)
+    if (n < songs())
         loadSongIn(0, n);
 }
 
 void Sound::playLoadedSong()
 {
     if (!started_) return;
-    if (song_ < 0x22) {
+    if (song_ < songs()) {
         command(1);
         send(0);
     }
@@ -305,7 +314,7 @@ void Sound::playShortSong(int n)
     if (!started_) return;
     stopSongs();
     shortSong_ = n;
-    if (n < 0x22) {
+    if (n < songs()) {
         loadSongIn(1, n);
         command(1);
         send(1);
@@ -423,6 +432,15 @@ void Sound::runFrame()
     frameSamples_ = std::max(frameSamples_, -kSampleRate / 16);
     if (frameSamples_ >= 1)
         produce(int(frameSamples_) * 32);
+}
+
+void Sound::setDiscard(bool on)
+{
+    discard_ = on;
+    if (on) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        buffer_.clear();
+    }
 }
 
 void Sound::fill(int16_t* stereo, int frames)

@@ -117,7 +117,7 @@ void Play::roomGuard()
         }
         if (at(VisScrn) == 0x11 && at(Script)) {
             at(0x7e062c) = 0;
-            music(0x19, 0);
+            music(console_.rom().song(0x19), 0);
             placeCharacter(0xca, 0x80);
             return;
         }
@@ -128,7 +128,7 @@ void Play::roomGuard()
         at(CharScrn) = at(VisScrn);
         if (at(VisScrn) == 0x0b && at(Script) != 0x4d) {
             at(Script) = 0x4d;
-            music(0x19, 0);
+            music(console_.rom().song(0x19), 0);
         }
         setupGuard();
         return;
@@ -279,7 +279,7 @@ void Play::guardShadow()
             at(0x7e04c4) = 0x7f;
             at(0x7e04c3) = 0x0a;
             addMaxStrength();
-            music(0x1d, 1);
+            music(console_.rom().song(0x1d), 1);
             at(0x7e051b) = 0x2a;
             at(CharID) = 0;
             saveKid();
@@ -313,7 +313,7 @@ void Play::skeletonSound()
         return;
     if (at(0x7e0477) == 0 || !(at(0x7e0486) & 0x80) || at(0x7e050b) == 0)
         return;
-    console_.sound.playSong(0x0b);
+    console_.sound.playSong(console_.rom().song(0x0b));
 }
 
 // 01:8ddb: where the skeleton of level 17 goes
@@ -637,7 +637,7 @@ void Play::sceneTurn()
 // (ID 0x18), the prince still
 void Play::jaffarComes()
 {
-    music(0x21, 1);
+    music(console_.rom().song(0x21), 1);
     freezeKid(true);
     loadKid();
     at(CharID) = 6;
@@ -673,6 +673,58 @@ void Play::loudFrames()
         sound(0x11);
     else if (at(0x7e0477) == 0xa7)
         sound(0x12);
+}
+
+void Play::mirrorChar()
+{
+    // $04eb: the mirror's middle; $04ec: how far in front of it he is
+    const int middle = (columnX(at(CharBlockX)) + 8) & 0xff;
+    int distance = getDist();
+    if (!(at(CharFace) & 0x80))
+        distance = ((distance ^ 0xff) + 0x0e) & 0xff;
+    at(0x7e04eb) = uint8_t(middle);
+    at(0x7e04ec) = uint8_t(distance - 2);
+    at(CharX) = uint8_t(middle * 2 - at(CharX));
+    at(CharFace) = uint8_t(~at(CharFace));
+}
+
+void Play::mirrorJump()
+{
+    loadKid();
+    getFrameInfo();
+    if (at(0x7e0521) != 0xff)
+        return;
+    mirrorChar();
+    at(0x7e0521) = 0;
+    at(CharX) = uint8_t(at(0x7e0468) + 7);
+    at(CharID) = 1;
+    at(0x7e062b) = 5;   // the shadow's drawings
+    sound(0x16);
+    saveShad();
+    // The shadow takes the prince's strength; he keeps 1; the screen flashes
+    at(0x7e050d) = at(0x7e050b) = at(0x7e050a);
+    at(0x7e0508) = 1;
+    at(0x7e04c4) = 0x2f;
+    at(0x7e04c3) = 5;
+}
+
+void Play::drawReflection()
+{
+    loadKid();
+    getFrameInfo();
+    if (getUnderFt().object != 0x08)
+        return;
+    mirrorChar();
+    if (at(0x7e04ec) & 0x80)
+        return;
+    setupChar();
+    // (only above the floor's line: the mirror's height)
+    if (console_.rom().byte(0x01ecf4 + uint32_t(int8_t(at(CharBlockY)) + 1)) >= at(0x7e049a))
+        return;
+    at(0x7e025b) = at(0x7e0266);
+    at(0x7e025a) = 1;
+    at(0x7e0258) = 4;
+    drawCharBody(false);
 }
 
 // 01:8b57: the opponent's program, by his ID
@@ -925,7 +977,7 @@ constexpr Checkpoint kRightCheckpoints[] = {{0x05, 0x0f}};
 // 01:9efa: off the level's side: its short song, and the next level
 void Play::leaveLevel()
 {
-    music(0x1c, 5);
+    music(console_.rom().song(0x1c), 5);
     at(0x7e0544) = uint8_t(at(0x7e0579) + 1);
 }
 
@@ -974,13 +1026,13 @@ bool Play::leftExitEvents()
         for (uint32_t k = 0; k < 10; ++k)
             for (uint32_t row : {0x7e05a5u, 0x7e05b5u, 0x7e05c5u, 0x7e05d5u})
                 at(row + k) = 0xf0;
-        music(0x1e, 0);
+        music(console_.rom().song(0x1e), 0);
         return false;
     }
     // 01:8452: level 5's room 20, the second time
     if (level == 0x04 && room == 0x13 && at(0x7e04c1) == 1) {
         ++at(0x7e04c1);
-        music(0x19, 0);
+        music(console_.rom().song(0x19), 0);
     }
     for (const auto& c : kLeftCheckpoints)
         if (level == c.level && room == c.room)
@@ -989,14 +1041,14 @@ bool Play::leftExitEvents()
     if (level == 0x13 && room == 0x02 && at(0x7e04b5) == 0) {
         timeLeft();
         if (at(0x7e0527) | at(0x7e0529))
-            music(0x1e, 2);
+            music(console_.rom().song(0x1e), 2);
     }
     // 01:83ee: level 15's room 24, the first time: he stands, a gate opens
     if (level == 0x0e && room == 0x17 && at(0x7e04c1) == 0) {
         jumpSeq(1);
         animChar();
         at(CharY) = console_.rom().byte(kFloorY + at(CharBlockY));
-        music(0x1e, 1);
+        music(console_.rom().song(0x1e), 1);
         at(0x7e06b7) = 0x11;
         at(0x7e0697) = 0x13;
         at(0x7e06d7) = 3;
@@ -1020,8 +1072,22 @@ void Play::rightExitEvents()
 // prince's floor and room set (true: no startkid)
 bool Play::levelStartSpecial()
 {
-    if (at(0x7e0456) == 0xff)
-        return false;   // (the demo's start, 01:e0c6: not done yet)
+    if (at(0x7e0456) == 0xff) {
+        // 01:e0c6: played by itself (the ending's journey): the start's
+        // place, the way he faces and his strength from tables
+        const uint32_t level = at(0x7e0579);
+        at(kStartScrn + 2) = console_.rom().byte(0x01e0ff + level);
+        at(kStartScrn) = console_.rom().byte(0x01e113 + level);
+        at(kStartScrn + 1) = console_.rom().byte(0x01e127 + level);
+        at(0x7e051d) = console_.rom().byte(0x01e13b + level);
+        if (level == 0x02 || level == 0x04 || level == 0x0e) {
+            at(0x7e04c1) = 1;
+            // 01:e396: in level 5, room 0x0f's place 5 an open gate (8)
+            if (level == 0x04)
+                setPlace(0x0f, 5, 1, 8);
+        }
+        return false;
+    }
     const int level = at(0x7e0579);
     auto start = [&](int room, int place, int face) {
         if (!at(0x7e0627))

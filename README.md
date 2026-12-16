@@ -79,6 +79,13 @@ letters of our own drawn in the style of the original pages. There are
 Spanish, French, Portuguese and Russian (its letters drawn in the style of
 the game's font and of the pages).
 
+The Super Nintendo version's American ROM can be played in Spanish with the
+fan translation by Traducciones Wave (2023), free to use with credit: its
+IPS patch (`languages/pop1snes-es.ips`, described by `pop1snes-es.txt`) is
+applied to a copy of the ROM in memory when the game starts, and only if
+the ROM and the result are exactly the expected ones (CRC-32); the ROM file
+is never changed. A ROM patched already with it is recognised too.
+
 To start it from Visual Studio (F5) with your copy of the game, give its
 folder once when generating the project:
 
@@ -158,7 +165,7 @@ Folder map:
 | `ThirdParty/SDL/` | SDL 3.2 (zlib license), built with the project. |
 | `ThirdParty/NukedOPL3/` | Nuked OPL3 1.8 (LGPL 2.1 or later): the FM chip of the AdLib and Sound Blaster, for the music. |
 | `ThirdParty/imgui/` | Dear ImGui 1.91.9b (MIT): the launcher's screen. |
-| `languages/` | The translations, a text file per game and language (copied next to the programs). |
+| `languages/` | The translations, a text file per game and language, and the Super Nintendo's Spanish patch (copied next to the programs). |
 | `docs/` | Notes of the study of the original games (in Spanish): file formats, the executable's functions, fixed bugs, lessons. |
 | `tools/` | Python tools to read and export the games' files. |
 
@@ -182,6 +189,8 @@ Rules the code follows:
 - The [Inter](https://rsms.me/inter/) and
   [Cinzel](https://github.com/NDISCOVER/Cinzel) fonts of the launcher (SIL
   Open Font License).
+- Traducciones Wave, for the Spanish translation of the Super Nintendo
+  version (2023).
 - [SDLPoP](https://github.com/NagyD/SDLPoP), used as a reference to check
   names, formats and behaviours.
 - Jordan Mechner, for publishing the source code of the Apple II version.

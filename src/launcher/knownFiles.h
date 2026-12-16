@@ -22,4 +22,5 @@ struct FolderCheck {
     Edition edition = Edition::None;
     std::vector<std::string> missing;    // files of that edition not found
     std::vector<std::string> different;  // found, but not of that edition
+    std::string language;                // a copy translated already: the translation's code
 };

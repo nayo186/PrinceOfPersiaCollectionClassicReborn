@@ -8,16 +8,23 @@
 
 namespace pop1snes {
 
-bool Game::start(const std::string& folder, std::string& error)
+namespace {
+// The pad word's Start: in the start, still to the menu's screen when the
+// story's skip (ours) is on
+constexpr uint16_t kStartButton = 0x1000;
+} // namespace
+
+bool Game::start(const std::string& folder, const std::string& translation, std::string& error,
+                 std::string& warning)
 {
     if (!rom_.load(folder, error))
         return false;
-    if (rom_.edition() != RomEdition::Usa) {
-        error = rom_.edition() == RomEdition::Japan
-                    ? "the Japanese ROM is not playable yet: only the American one (USA)"
-                    : "this ROM is not Prince of Persia (USA) for the Super Nintendo";
+    if (rom_.edition() == RomEdition::Other) {
+        error = "this ROM is not Prince of Persia for the Super Nintendo (USA or Japan)";
         return false;
     }
+    if (!translation.empty())
+        rom_.translate(translation, warning);
     console_ = std::make_unique<Console>(rom_);
     // 00:8028: the sound program and instruments sent at the start; the
     // samples it makes go to the sound's output
@@ -26,9 +33,13 @@ bool Game::start(const std::string& folder, std::string& error)
     platform::setMusicSource(32000, [sound](int16_t* stereo, int frames) { sound->fill(stereo, frames); });
     menus_ = std::make_unique<Menus>(*console_);
     menus_->powerOn();
-    intro_ = std::make_unique<Intro>(*console_, script_);
     sprites_ = std::make_unique<Sprites>(*console_);
+    intro_ = std::make_unique<Intro>(*console_, script_, *sprites_);
     story_ = std::make_unique<Story>(*console_, script_, *sprites_);
+    ending_ = std::make_unique<Ending>(*console_, script_, *sprites_, [this](int level) {
+        journeyLevel_ = true;
+        startLevel(level);
+    });
     return true;
 }
 
@@ -55,6 +66,22 @@ void Game::tick()
         console_->frameInterrupt();
         // 00:804c: the levels left: Jaffar dead, the start again;
         // otherwise (the game lost or ended) the menu's screen
+        if (play_ && play_->over() && journeyLevel_) {
+            // 03:b00d: a level of the ending's journey played: its picture
+            // stays, the ending goes on
+            journeyLevel_ = false;
+            play_.reset();
+            inLevel_ = false;
+            return;
+        }
+        if (play_ && play_->over() && play_->endingDue()) {
+            // 01:f3d3: after the princess's last scene, the ending; then
+            // (00:804c, Jaffar dead) the start again
+            play_.reset();
+            inLevel_ = false;
+            startEnding();
+            return;
+        }
         if (play_ && play_->over()) {
             const bool won = *console_->ram(0x7e04b5) != 0;
             const bool demo = demo_;
@@ -75,7 +102,11 @@ void Game::tick()
     }
     // 03:803c (03:93a9): after the hall, the princess's scene (02:c821)
     if (storyScene_) {
-        if (pressed_) {
+        if (pressed_ && skipScenes_ && !(pressed_ & kStartButton)) {
+            // ours: the scene at its end at once (its last frame done), then
+            // its text as below
+            play_->sceneToEnd();
+        } else if (pressed_) {
             // 02:cf51: a button ends it, and the start (03:93b3: the menu's screen)
             storyScene_ = false;
             play_.reset();
@@ -83,9 +114,10 @@ void Game::tick()
             console_->sound.stopSongs();
             menuScreen();
             return;
+        } else {
+            play_->tick();
+            console_->frameInterrupt();
         }
-        play_->tick();
-        console_->frameInterrupt();
         if (play_->sceneOver()) {
             storyScene_ = false;
             play_.reset();
@@ -96,7 +128,37 @@ void Game::tick()
     }
     // 03:a298 (in the waits of the start, most of it): any button leaves
     // it (03:8053: the menu's screen)
-    if (pressed_ && !inMenuScreen_) {
+    if (inEnding_ && script_.done())
+        inEnding_ = false;
+    if (inEnding_ && pressed_)
+        ending_->press();
+    if (pressed_ && !inMenuScreen_ && !inEnding_ && skipScenes_ && inStory_ && !(pressed_ & kStartButton)) {
+        // ours: the start (logo, title, story) played on at once to its next
+        // scene (or to its end), its frames not shown; then on as usual.
+        // Start still goes to the menu's screen. Not in a scene's first
+        // second (still black, unpacking): it would skip a scene not seen yet
+        constexpr int kSceneJustBegun = 60;
+        if (sinceMark_ >= kSceneJustBegun) {
+            script_.clearMark();
+            constexpr int kMostFrames = 60 * 60 * 5;
+            // the music taken on with them, silently (the sound unit run
+            // each frame, as tick() does)
+            console_->sound.setDiscard(true);
+            for (int frame = 0; frame < kMostFrames && !script_.marked() && !script_.done(); ++frame) {
+                if (frame > 0)
+                    console_->sound.runFrame();
+                script_.run();
+                console_->frameInterrupt();
+            }
+            console_->sound.setDiscard(false);
+            script_.clearMark();
+            sinceMark_ = 0;
+            return;
+        }
+        pressed_ = 0;   // the scene just begun: the button does nothing
+    }
+    if (pressed_ && !inMenuScreen_ && !inEnding_) {
+        inStory_ = false;
         script_.clear();
         console_->stopFade();
         console_->sound.stopSongs();
@@ -108,6 +170,9 @@ void Game::tick()
             startStep_ = 0;
             storyScene_ = true;
             play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
+            // the buttons held already (a skip's, still down) are not new
+            // presses for the scene
+            play_->setPad(held_);
             play_->startScene(0, 0);
             return;
         }
@@ -115,6 +180,7 @@ void Game::tick()
             // 03:8056: songs stopped, a wait, then the demo's level (0x15,
             // its moves' place cleared: $0a75-$0b74) played by itself
             startStep_ = 0;
+            inStory_ = false;
             console_->sound.stopSongs();
             script_.add([this] {
                 for (uint32_t k = 0; k < 0x100; ++k)
@@ -131,10 +197,18 @@ void Game::tick()
         else
             intro_->start();
         afterDemo_ = false;
+        inStory_ = true;
+        script_.mark();   // our skip: the story is the next scene
         story_->start();
         startStep_ = 1;
     }
     script_.run();
+    if (script_.marked()) {
+        script_.clearMark();
+        sinceMark_ = 0;
+    } else {
+        ++sinceMark_;
+    }
     console_->frameInterrupt();
 }
 
@@ -155,6 +229,7 @@ void Game::menuScreen()
 {
     script_.clear();
     inMenuScreen_ = true;
+    inStory_ = false;
     startStep_ = 0;
     script_.add([this] {
         Console& c = *console_;
@@ -174,7 +249,7 @@ void Game::menuScreen()
         c.copyToVram(0x7ee000, 0x7c00, 0x800);
         c.paletteRow(4, 0x0c);      // 00:f69c (00:f7ce)
         c.sound.stopSongs();        // 00:f8d6
-        c.sound.loadSong(0x10);     // 00:f897, 00:f8c5
+        c.sound.loadSong(c.rom().song(0x10));     // 00:f897, 00:f8c5
         c.sound.playLoadedSong();
     }, kMenuUnpackFrames);
     script_.add([this] {
@@ -195,6 +270,7 @@ void Game::startChosenLevel()
 {
     console_->stopFade();
     const int level = *console_->ram(0x7e0579);
+    *console_->ram(0x7e0456) = 0;   // 03:800f: the buttons play
     inLevel_ = true;
     inMenuScreen_ = false;
     play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
@@ -204,6 +280,18 @@ void Game::startChosenLevel()
     } else {
         play_->startLevel(level);
     }
+}
+
+void Game::startEnding(bool creditsOnly)
+{
+    script_.clear();
+    console_->stopFade();
+    inEnding_ = true;
+    startStep_ = 0;
+    if (creditsOnly)
+        ending_->startCredits();
+    else
+        ending_->start();
 }
 
 void Game::setKeptMemory(const std::vector<uint8_t>& bytes)
@@ -219,8 +307,12 @@ void Game::startScene(int scene)
     // The level each scene comes before (01:f79e)
     // (-1: the end's, after the last level, then the start)
     static const int kNext[] = {0, 0x01, 0x03, 0x06, 0x0d, 0x0f, -1, -1, 0x0c, 0x01};
-    if (!console_ || scene < 0 || scene > 9)
+    if (!console_ || scene < 0 || scene > 11)
         return;
+    if (scene >= 10) {
+        startEnding(scene == 11);
+        return;
+    }
     if (scene == 0) {
         // The story's: its pages after it, then the start
         storyScene_ = true;
