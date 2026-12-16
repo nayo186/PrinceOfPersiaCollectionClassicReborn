@@ -372,22 +372,6 @@ void Play::placeSceneChar(int id, int x, int y, int face, int seq)
     animChar();
 }
 
-void Play::sceneToEnd()
-{
-    // The button that asked for it is not the scene's (it would end it at
-    // once, as 02:cf51 does)
-    sceneKeys_ = 0;
-    constexpr int kMostFrames = 60 * 60 * 5;
-    console_.sound.setDiscard(true);
-    for (int frame = 0; frame < kMostFrames && !sceneOver(); ++frame) {
-        if (frame > 0)   // (this frame's run already, by the game's tick)
-            console_.sound.runFrame();
-        tick();
-        console_.frameInterrupt();
-    }
-    console_.sound.setDiscard(false);
-}
-
 // One frame of a scene: its turns every $0534 frames (02:cd61, 02:cf25)
 void Play::sceneTick()
 {

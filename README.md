@@ -165,9 +165,11 @@ Folder map:
 | `ThirdParty/SDL/` | SDL 3.2 (zlib license), built with the project. |
 | `ThirdParty/NukedOPL3/` | Nuked OPL3 1.8 (LGPL 2.1 or later): the FM chip of the AdLib and Sound Blaster, for the music. |
 | `ThirdParty/imgui/` | Dear ImGui 1.91.9b (MIT): the launcher's screen. |
+| `ThirdParty/xBRZ/` | xBRZ 1.8 (GPL 3) by Zenju: the picture filter that redraws the pixels' curves and slopes smooth. |
 | `languages/` | The translations, a text file per game and language, and the Super Nintendo's Spanish patch (copied next to the programs). |
 | `docs/` | Notes of the study of the original games (in Spanish): file formats, the executable's functions, fixed bugs, lessons. |
-| `tools/` | Python tools to read and export the games' files. |
+| `tools/` | Python tools to read and export the games' files, and to make the data of our own pictures. |
+| `assets/` | Our own source pictures (the pad of the controls' menu), turned into code by `tools/`. |
 
 Rules the code follows:
 
@@ -186,6 +188,9 @@ Rules the code follows:
 - [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3) by Nuke.YKT (LGPL 2.1
   or later), the emulation of the FM chip that plays the music.
 - [Dear ImGui](https://github.com/ocornut/imgui) (MIT), the launcher's screen.
+- [xBRZ](https://sourceforge.net/projects/xbrz/) by Zenju (GPL 3), the xBRZ
+  picture filter; and Scale2x by Andrea Mazzoleni (AdvanceMAME), the
+  algorithm of the Scale4x filter.
 - The [Inter](https://rsms.me/inter/) and
   [Cinzel](https://github.com/NDISCOVER/Cinzel) fonts of the launcher (SIL
   Open Font License).

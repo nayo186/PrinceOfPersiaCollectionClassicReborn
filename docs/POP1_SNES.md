@@ -873,32 +873,13 @@ muestra: `02:95ff` manda el de cada efecto + 0x40, y la música usa números
 menores; las voces no sirven, porque la música también usa las 6 y 7 (se
 vio con `--test-dump`). Se guarda en `UserData\pop1snes\options.ini`.
 
-También SKIP: SCENE (por defecto) o STORY. En la ROM, un botón durante el
-arranque lleva siempre a la pantalla del menú (`03:a298`). Con SCENE,
-desde el logo hasta la última página de la princesa, un botón pasa a la
-escena siguiente; Start sigue yendo al menú (si no, harían falta siete u
-ocho pulsaciones), y en la demo cualquier botón va al menú, como en la ROM.
+Su última línea cierra el juego: BACK TO LAUNCHER si lo abrió el launcher
+(que vuelve a aparecer, ver `platform/launcherLink.h`), QUIT GAME si no.
 
-- El arranque lleva marcas entre escenas (`Script::mark`): logo, título,
-  cielo, jardín, arresto, (calabozo y celda en la japonesa), salón. Al pulsar, el juego
-  **adelanta a toda velocidad** hasta la marca siguiente, sin mostrar esos
-  cuadros. Así cada escena empieza exactamente como si se hubiera visto la
-  anterior entera (fundidos, paletas, letras), sin copiar a mano lo que
-  deja preparado.
-- La escena de la princesa (de `Play`) se adelanta igual hasta su final
-  (`Play::sceneToEnd`): sus páginas salen sobre la habitación como siempre,
-  con la princesa sola. Pulsar en sus páginas adelanta hasta la demo.
-- En el primer segundo de una escena (aún en negro, descomprimiendo) el
-  botón no hace nada: si no, se saltaría una escena que no se ha visto.
-- La música se adelanta con ellas: el chip de sonido corre los mismos
-  cuadros y sus muestras se tiran (`Sound::setDiscard`). Comprobado
-  grabando el sonido con y sin salto: después del salto es idéntico,
-  muestra a muestra, al de la partida sin salto en el punto que toca.
-- Dos fallos encontrados al probarlo: el botón sigue apretado unos cuadros
-  y la escena de la princesa lo tomaba como pulsación nueva y se cortaba
-  (ahora nace sabiendo qué botones ya estaban apretados); y tras adelantarla
-  se le daba un cuadro más ya acabada, que corría el código de nivel sin
-  nivel cargado (se colgaba).
+Un botón durante el arranque (logo, título, historia, demo) lleva a la
+pantalla del menú, como en la ROM (`03:a298`). Probamos una mejora propia
+que pasaba solo a la escena siguiente (adelantando sin mostrar los cuadros,
+con la música al día), pero se quitó a petición: queda como el original.
 
 ## Mesen para jugar
 

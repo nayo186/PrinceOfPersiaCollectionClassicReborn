@@ -6,6 +6,7 @@
 #include <initializer_list>
 
 #include "platform/gamepad.h"
+#include "util/pictureFilter.h"
 
 namespace platform {
 
@@ -24,6 +25,17 @@ int scanlineHeight = 0;
 int scanlineFrameHeight = 0;  // the frame's height the shade was made for
 bool crtFilter = false;
 bool exactPixels = false;
+SDL_FRect shownAt{};
+const RgbFrame* overlay = nullptr;       // over the frame (setFrameOverlay)
+int overlayVersion = 0;
+SDL_Texture* overlayTexture = nullptr;
+int overlayUploaded = -1;                // the version in the texture                     // where the frame was last shown, in the window's pixels
+util::PictureFilter pictureFilter = util::PictureFilter::None;
+std::vector<uint32_t> framePixels;       // the frame's colours, kept for the filters
+std::vector<uint32_t> filteredPixels;
+SDL_Texture* filteredTexture = nullptr;  // the frame enlarged by a filter
+int filteredWidth = 0;
+int filteredHeight = 0;
 std::string capturePath;
 
 // The CRT filter: how dark a line's edges get (0-1), and how much of the
@@ -165,7 +177,24 @@ bool prepareFrameTexture(int width, int height)
     return true;
 }
 
-// Shows the frame's texture (already filled): 4:3 or exact pixels, sharp, CRT filter
+// The texture for the frame enlarged by a filter, at this size
+bool prepareFilteredTexture(int width, int height)
+{
+    if (filteredTexture && width == filteredWidth && height == filteredHeight)
+        return true;
+    if (filteredTexture)
+        SDL_DestroyTexture(filteredTexture);
+    filteredTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+    if (!filteredTexture)
+        return false;
+    SDL_SetTextureScaleMode(filteredTexture, SDL_SCALEMODE_LINEAR);
+    filteredWidth = width;
+    filteredHeight = height;
+    return true;
+}
+
+// Shows the frame (framePixels, already in its texture): 4:3 or exact
+// pixels, sharp or through the picture filter, CRT filter
 void presentFrameTexture();
 // The mouse's pointer hides while the pad is played (a button, a stick or a
 // trigger pushed past a third) and shows again when the mouse moves or is
@@ -200,12 +229,29 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys)
             return false;
         cursorFollowsInput(event);
         int padKey = 0;
-        if (gamepadEvent(event, padKey)) {
+        int padButton = -1;
+        if (gamepadEvent(event, padKey, padButton)) {
             // A pad's button, as the key it stands for
             KeyPress press;
             press.key = padKey;
             press.pad = true;
+            press.padButton = padButton;
             keys.push_back(press);
+            continue;
+        }
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT && renderer &&
+            shownAt.w > 0 && shownAt.h > 0) {
+            // A click on the frame: at which of its pixels
+            SDL_ConvertEventToRenderCoordinates(renderer, &event);
+            const float fx = (event.button.x - shownAt.x) / shownAt.w;
+            const float fy = (event.button.y - shownAt.y) / shownAt.h;
+            if (fx >= 0 && fx < 1 && fy >= 0 && fy < 1) {
+                KeyPress press;
+                press.click = true;
+                press.x = int(fx * float(frameWidth));
+                press.y = int(fy * float(frameHeight));
+                keys.push_back(press);
+            }
             continue;
         }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
@@ -290,18 +336,12 @@ void presentFrame(const IndexedFrame& frame)
 {
     if (!prepareFrameTexture(IndexedFrame::kWidth, IndexedFrame::kHeight))
         return;
-    void* pixels = nullptr;
-    int pitch = 0;
-    if (SDL_LockTexture(frameTexture, nullptr, &pixels, &pitch)) {
-        for (int y = 0; y < IndexedFrame::kHeight; ++y) {
-            Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(pixels) + y * pitch);
-            for (int x = 0; x < IndexedFrame::kWidth; ++x) {
-                const uint8_t* rgb = &frame.palette[frame.pixels[y * IndexedFrame::kWidth + x] * 3];
-                row[x] = (Uint32(rgb[0]) << 16) | (Uint32(rgb[1]) << 8) | rgb[2];
-            }
-        }
-        SDL_UnlockTexture(frameTexture);
+    framePixels.resize(size_t(IndexedFrame::kWidth) * IndexedFrame::kHeight);
+    for (size_t i = 0; i < framePixels.size(); ++i) {
+        const uint8_t* rgb = &frame.palette[size_t(frame.pixels[i]) * 3];
+        framePixels[i] = (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
     }
+    SDL_UpdateTexture(frameTexture, nullptr, framePixels.data(), IndexedFrame::kWidth * 4);
     presentFrameTexture();
 }
 
@@ -309,16 +349,10 @@ void presentFrame(const RgbFrame& frame)
 {
     if (frame.width <= 0 || frame.height <= 0 || !prepareFrameTexture(frame.width, frame.height))
         return;
-    void* pixels = nullptr;
-    int pitch = 0;
-    if (SDL_LockTexture(frameTexture, nullptr, &pixels, &pitch)) {
-        for (int y = 0; y < frame.height; ++y) {
-            Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(pixels) + y * pitch);
-            for (int x = 0; x < frame.width; ++x)
-                row[x] = frame.pixels[size_t(y) * size_t(frame.width) + size_t(x)];
-        }
-        SDL_UnlockTexture(frameTexture);
-    }
+    framePixels.assign(frame.pixels.begin(), frame.pixels.begin() + std::ptrdiff_t(frame.width) * frame.height);
+    for (uint32_t& pixel : framePixels)
+        pixel &= 0xFFFFFF;
+    SDL_UpdateTexture(frameTexture, nullptr, framePixels.data(), frame.width * 4);
     presentFrameTexture();
 }
 
@@ -345,9 +379,19 @@ void presentFrameTexture()
         target.y = (float(outputHeight) - target.h) / 2.0f;
     }
 
+    shownAt = target;
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_Texture* picture = frameTexture;
-    if (!exact && prepareSharpTexture(int(target.h))) {
+    // A picture filter: enlarged here (smooth to the window), or the window's
+    // own smooth enlarging (Soft)
+    const int filterScale = util::pictureFilterScale(pictureFilter);
+    SDL_SetTextureScaleMode(frameTexture,
+                            pictureFilter == util::PictureFilter::Soft ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+    if (filterScale > 1 && prepareFilteredTexture(frameWidth * filterScale, frameHeight * filterScale)) {
+        util::applyPictureFilter(pictureFilter, framePixels, frameWidth, frameHeight, filteredPixels);
+        SDL_UpdateTexture(filteredTexture, nullptr, filteredPixels.data(), frameWidth * filterScale * 4);
+        picture = filteredTexture;
+    } else if (pictureFilter == util::PictureFilter::None && !exact && prepareSharpTexture(int(target.h))) {
         SDL_SetRenderTarget(renderer, sharpTexture);
         SDL_RenderTexture(renderer, frameTexture, nullptr, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
@@ -366,6 +410,30 @@ void presentFrameTexture()
         SDL_SetTextureBlendMode(picture, SDL_BLENDMODE_NONE);
         SDL_SetTextureAlphaModFloat(picture, 1.0f);
         SDL_RenderTexture(renderer, scanlineTexture, nullptr, &target);
+    }
+    if (overlay && overlay->width > 0 && overlay->height > 0) {
+        float width = 0;
+        float height = 0;
+        if (overlayTexture)
+            SDL_GetTextureSize(overlayTexture, &width, &height);
+        if (!overlayTexture || int(width) != overlay->width || int(height) != overlay->height) {
+            if (overlayTexture)
+                SDL_DestroyTexture(overlayTexture);
+            overlayTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                               overlay->width, overlay->height);
+            overlayUploaded = -1;
+            if (overlayTexture) {
+                SDL_SetTextureScaleMode(overlayTexture, SDL_SCALEMODE_LINEAR);
+                SDL_SetTextureBlendMode(overlayTexture, SDL_BLENDMODE_BLEND);
+            }
+        }
+        if (overlayTexture) {
+            if (overlayUploaded != overlayVersion) {
+                SDL_UpdateTexture(overlayTexture, nullptr, overlay->pixels.data(), overlay->width * 4);
+                overlayUploaded = overlayVersion;
+            }
+            SDL_RenderTexture(renderer, overlayTexture, nullptr, &target);
+        }
     }
     if (!capturePath.empty()) {
         if (SDL_Surface* shown = SDL_RenderReadPixels(renderer, nullptr)) {
@@ -389,6 +457,17 @@ void setCrtFilter(bool on)
     crtFilter = on;
 }
 
+void setPictureFilter(util::PictureFilter filter)
+{
+    pictureFilter = filter;
+}
+
+void setFrameOverlay(const RgbFrame* picture, int version)
+{
+    overlay = picture;
+    overlayVersion = version;
+}
+
 void captureNextPresent(const std::string& path)
 {
     capturePath = path;
@@ -410,6 +489,14 @@ void closeWindow()
         SDL_DestroyTexture(scanlineTexture);
     if (frameTexture)
         SDL_DestroyTexture(frameTexture);
+    if (filteredTexture)
+        SDL_DestroyTexture(filteredTexture);
+    filteredTexture = nullptr;
+    if (overlayTexture)
+        SDL_DestroyTexture(overlayTexture);
+    overlayTexture = nullptr;
+    overlay = nullptr;
+    filteredWidth = filteredHeight = 0;
     if (renderer)
         SDL_DestroyRenderer(renderer);
     if (window)

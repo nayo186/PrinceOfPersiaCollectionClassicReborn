@@ -90,11 +90,6 @@ public:
             console_->sound.runFrame();
     }
     // The music's and the effects' volumes (0-100)
-    // Our own (not the ROM's): a button in the start (the logo, the title
-    // and the story) goes on to its next scene, not to the menu's screen;
-    // Start and any button in the demo still go to the menu, as in the ROM
-    void setSkipScenes(bool on) { skipScenes_ = on; }
-
     void setVolumes(int music, int effects)
     {
         if (console_)
@@ -125,9 +120,6 @@ private:
     platform::RgbFrame frame_;
     bool inLevel_ = false;   // showRoom: no start played
     bool storyScene_ = false;   // the story's princess scene (Play's) runs
-    bool inStory_ = false;      // the start's scenes (from the logo to the story's last page)
-    bool skipScenes_ = false;   // a button there: the next scene
-    int sinceMark_ = 0;         // frames since a scene of the story began
     int startStep_ = 0;         // 1: the story added, its princess scene next; 2: its text, the demo next
     bool demo_ = false;         // the demo's level (0x15) plays
     bool afterDemo_ = false;    // the start again from the title (03:802d)

@@ -31,15 +31,6 @@ public:
     // Nothing left to do
     bool done() const { return steps_.empty() && waiting_ == 0; }
 
-    // Our own (not the ROM's): a mark between two scenes, as a step; once
-    // run, marked() is true until clearMark() (to play on to the next scene)
-    void mark()
-    {
-        add([this] { marked_ = true; });
-    }
-    bool marked() const { return marked_; }
-    void clearMark() { marked_ = false; }
-
 private:
     struct Step {
         std::function<void()> action;
@@ -47,7 +38,6 @@ private:
     };
     std::deque<Step> steps_;
     int waiting_ = 0;
-    bool marked_ = false;
 };
 
 } // namespace pop1snes

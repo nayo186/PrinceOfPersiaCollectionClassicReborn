@@ -7,6 +7,7 @@
 #include "core/pop1dos/play.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <cstdlib>
 #include <utility>
@@ -21,6 +22,7 @@ constexpr uint16_t kLooseFramBase = 0x2822;     // falling floor images: base, l
 constexpr uint16_t kLooseFramLeft = 0x282E;
 constexpr uint16_t kLooseFramBottom = 0x283A;
 constexpr uint16_t kEgaColors = 0x2CBA;         // 16 colours (r, g, b, 0-63): the flashes
+constexpr uint16_t kChtabFlipClip = 0x269A;     // 10 bytes: the set's images are people (flip, clip, x * 320 / 280)
 constexpr int kSetEnvironment = 6;
 
 // x_to_xh_and_xl (1000:7664), with its quirk: a negative multiple of 8
@@ -100,7 +102,9 @@ void Play::draw_game_frame()
     objects_.clear();
     draw_mobs();
     // draw_people (1000:c39e): the mirror image, the prince, the guard
+    drawOwner_ = 3;
     check_mirror();
+    drawOwner_ = 1;
     if (kid_.room != 0 && kid_.room == drawnRoom_) {
         add_kid_to_objtable();
         if (hitpDelta_ < 0)
@@ -108,6 +112,7 @@ void Play::draw_game_frame()
         add_sword_to_objtable();
     }
     // draw_guard (1000:c3dd)
+    drawOwner_ = 2;
     if (guard_.direction != 0x56 && guard_.room == drawnRoom_) {
         add_guard_to_objtable();
         if (guardhpDelta_ < 0)
@@ -120,6 +125,26 @@ void Play::draw_game_frame()
         // the original then draws only what is redrawn)
         std::fill(frame_.pixels.begin(), frame_.pixels.begin() + 192 * platform::IndexedFrame::kWidth, uint8_t(0));
     }
+    // The smooth motion (ours): this frame's room, marks and objects, and
+    // the last one's (none if it showed another room)
+    if (smoothDrawnRoom_ == drawnRoom_ && framesDrawn_ > 0 && !smoothScene_) {
+        smoothMarksBefore_ = smoothMarks_;
+        smoothObjectsBefore_ = std::move(smoothObjects_);
+        smoothBgBefore_ = smoothBg_;
+    } else {
+        smoothMarksBefore_ = RedrawMarks();
+        smoothObjectsBefore_.clear();
+        smoothBgBefore_ = level_.bg;
+    }
+    smoothScene_ = false;
+    smoothBg_ = level_.bg;
+    smoothRoom_ = frame_;
+    smoothMarks_ = marks_;
+    smoothObjects_ = objects_;
+    smoothDrawnRoom_ = drawnRoom_;
+    smoothKidFrame_ = kid_.frame;
+    smoothPrince_ = PrinceTile{kid_.room, kid_.currRow, kid_.currCol};
+    ++framesDrawn_;
     redrawRoom(*exe_, level_, drawnRoom_, *graphics_, marks_, objects_, kid_.frame, frame_,
                PrinceTile{kid_.room, kid_.currRow, kid_.currCol});
     // The flashes (1000:5780, 579e): colour 0 of the screen for a few frames;
@@ -154,11 +179,152 @@ void Play::draw_game_frame()
     update_bottom_text();
 }
 
+// Not the original's: the smooth motion. Where an object is seen, in the
+// screen's pixels: the middle of its first image's visible points and its
+// bottom (for the people, the middle of the body and the feet, whatever
+// the pose and the way it looks). False if it has no image
+bool Play::seenAt(const SceneObject& object, double& x, double& y) const
+{
+    if (object.parts.empty())
+        return false;
+    const SceneObject::Part& part = object.parts[0];
+    if (size_t(part.set) >= graphics_->sets.size() || part.id < 1)
+        return false;
+    const std::vector<Image>& images = graphics_->sets[size_t(part.set)].images;
+    if (size_t(part.id - 1) >= images.size())
+        return false;
+    const Image& image = images[size_t(part.id - 1)];
+    double sum = 0;
+    int count = 0;
+    for (int row = 0; row < image.height; ++row)
+        for (int column = 0; column < image.width; ++column)
+            if (image.pixels[size_t(row * image.width + column)] != 0) {
+                sum += column;
+                ++count;
+            }
+    const double middle = count > 0 ? sum / count : image.width / 2.0;
+    // as draw_mid places it (people's x in 280 units; looking right, mirrored
+    // and its right edge at x)
+    double left = part.xh * 8 + part.xl;
+    const bool people = exe_->byte(uint16_t(kChtabFlipClip + part.set)) != 0;
+    if (people && part.set != 0)
+        left = left * 320 / 280;
+    const bool mirrored = people && part.direction == 0;
+    if (mirrored) {
+        left -= image.width;
+        x = left + (image.width - 1 - middle);
+    } else {
+        x = left + middle;
+    }
+    y = part.ybottom;
+    return true;
+}
+
+// Each person (their body: the prince, a guard, the shadow, the mirror
+// image) or falling floor of the last frame is matched with itself in the
+// frame before, and drawn that part of the way back from where it is seen
+// now to where it was seen then; a person's sword and blood go with them.
+// Not if it moved too far (a new place, not a move)
+void Play::drawBetweenFrames(double t, platform::IndexedFrame& out) const
+{
+    constexpr double kMostX = 56, kMostY = 80;   // pixels in one frame
+    out = smoothRoom_;
+    RedrawMarks marks = smoothMarks_;
+    // the tiles over them in the frame before too (in front of where they were)
+    auto join = [](auto& to, const auto& from) {
+        for (size_t i = 0; i < to.size(); ++i)
+            to[i] = std::max(to[i], from[i]);
+    };
+    join(marks.full, smoothMarksBefore_.full);
+    join(marks.anim, smoothMarksBefore_.anim);
+    join(marks.other, smoothMarksBefore_.other);
+    join(marks.floorOverlay, smoothMarksBefore_.floorOverlay);
+    join(marks.fore, smoothMarksBefore_.fore);
+    join(marks.above, smoothMarksBefore_.above);
+    const double back = 1.0 - std::clamp(t, 0.0, 1.0);
+    // the body (or the floor) of each owner: what decides its move
+    auto isBody = [](const SceneObject& object) { return object.type != 3 && object.type != 5; };
+    auto body = [&](const std::vector<SceneObject>& list, int owner) -> const SceneObject* {
+        for (const SceneObject& object : list)
+            if (object.owner == owner && isBody(object) && !object.parts.empty())
+                return &object;
+        return nullptr;
+    };
+    std::vector<SceneObject> objects = smoothObjects_;
+    std::vector<std::pair<int, std::pair<int, int>>> shifts;   // owner, its shift (x in its own units, y)
+    for (const SceneObject& object : smoothObjects_) {
+        if (object.owner == 0 || !isBody(object))
+            continue;
+        const SceneObject* before = body(smoothObjectsBefore_, object.owner);
+        double nowX, nowY, thenX, thenY;
+        if (!before || !seenAt(object, nowX, nowY) || !seenAt(*before, thenX, thenY))
+            continue;
+        const double dx = nowX - thenX, dy = nowY - thenY;
+        if (std::abs(dx) > kMostX || std::abs(dy) > kMostY)
+            continue;
+        double shiftX = -dx * back;
+        const int set = object.parts[0].set;
+        if (set != 0 && exe_->byte(uint16_t(kChtabFlipClip + set)) != 0)
+            shiftX = shiftX * 280 / 320;   // the people's units
+        shifts.push_back({object.owner, {int(std::lround(shiftX)), int(std::lround(-dy * back))}});
+    }
+    for (SceneObject& object : objects)
+        for (const auto& shift : shifts) {
+            if (shift.first != object.owner)
+                continue;
+            for (SceneObject::Part& part : object.parts) {
+                const int x = part.xh * 8 + part.xl + shift.second.first;
+                part.xh = x >> 3;   // (arithmetic: left of the screen too)
+                part.xl = x & 7;
+                part.ybottom += shift.second.second;
+            }
+        }
+    // A scene: its room (or black), the people, its other images as drawn
+    if (smoothScene_) {
+        out.pixels = cutsceneShown_ ? background_.pixels : platform::IndexedFrame().pixels;
+        drawCutscene(*exe_, *graphics_, objects, smoothImages_, out);
+        out.palette = frame_.palette;
+        return;
+    }
+    // The gates and the level's door moving: the room drawn again with their
+    // openness between the two frames
+    const Level* level = &level_;
+    Level between;
+    bool moved = false;
+    for (size_t i = 0; i < smoothBg_.size() && !blind_; ++i) {
+        const int tile = level_.fg[i] & 0x1F;
+        if ((tile != kGate && tile != kLeveldoorLeft) || smoothBg_[i] == smoothBgBefore_[i])
+            continue;
+        if (!moved) {
+            between = level_;
+            level = &between;
+            moved = true;
+        }
+        between.bg[i] = uint8_t(std::lround(smoothBg_[i] - (int(smoothBg_[i]) - smoothBgBefore_[i]) * back));
+    }
+    if (moved)
+        drawRoom(*exe_, between, smoothDrawnRoom_, *graphics_, out, smoothPrince_);
+    redrawRoom(*exe_, *level, smoothDrawnRoom_, *graphics_, marks, objects, smoothKidFrame_, out, smoothPrince_);
+    if (upsideDown_) {
+        constexpr int w = platform::IndexedFrame::kWidth;
+        constexpr int h = 192;
+        for (int y = 0; y < h / 2; ++y)
+            for (int x = 0; x < w; ++x)
+                std::swap(out.pixels[size_t(y * w + x)], out.pixels[size_t((h - 1 - y) * w + x)]);
+    }
+    // The bottom bar and the colours (flashes) as the last frame left them
+    std::copy(frame_.pixels.begin() + 192 * platform::IndexedFrame::kWidth, frame_.pixels.end(),
+              out.pixels.begin() + 192 * platform::IndexedFrame::kWidth);
+    out.palette = frame_.palette;
+}
+
 // draw_mobs (1000:9dab)
 void Play::draw_mobs()
 {
+    int n = 0;
     for (const Mob& mob : mobs_) {
         curmob_ = mob;
+        drawOwner_ = 100 + n++;
         draw_mob();
     }
 }
@@ -205,6 +371,7 @@ void Play::add_mob_to_objtable(int y)
     object.tilepos = objTilepos_;
     object.type = 0x80 | curmob_.type;
     object.y = y;
+    object.owner = drawOwner_;
     const int id = 10;
     const int xh = int8_t(curmob_.xh);
     SceneObject::Part part;
@@ -277,6 +444,7 @@ void Play::add_objtable(int type)
     object.tilepos = int8_t(objTilepos_);
     object.type = type;
     object.y = objY_;
+    object.owner = drawOwner_;
     if (objId_ != 0xFF) {
         SceneObject::Part part;
         part.set = objChtab_;

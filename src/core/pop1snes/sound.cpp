@@ -43,8 +43,6 @@ void Sound::produce(int cycles)
     apu_.run(cycles);
     std::vector<int16_t> made = apu_.takeSamples();
     frameSamples_ -= double(made.size() / 2);
-    if (discard_)
-        return;
     std::lock_guard<std::mutex> lock(mutex_);
     buffer_.insert(buffer_.end(), made.begin(), made.end());
     if (buffer_.size() > kMostKept)
@@ -432,15 +430,6 @@ void Sound::runFrame()
     frameSamples_ = std::max(frameSamples_, -kSampleRate / 16);
     if (frameSamples_ >= 1)
         produce(int(frameSamples_) * 32);
-}
-
-void Sound::setDiscard(bool on)
-{
-    discard_ = on;
-    if (on) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        buffer_.clear();
-    }
 }
 
 void Sound::fill(int16_t* stereo, int frames)

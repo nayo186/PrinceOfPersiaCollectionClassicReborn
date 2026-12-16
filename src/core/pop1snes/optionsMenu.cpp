@@ -8,15 +8,16 @@ namespace {
 // The pad word's buttons
 constexpr uint16_t kB = 0x8000, kSelect = 0x2000, kStart = 0x1000, kUp = 0x0800, kDown = 0x0400,
                    kLeft = 0x0200, kRight = 0x0100, kA = 0x0080;
-// The box: 18 letters wide, 8 rows high, in the middle of 256x224
-constexpr int kColumns = 18, kRows = 8;
-constexpr int kLines = 4;   // music, effects, skip, close
+// The box: 20 letters wide, 8 rows high, in the middle of 256x224
+constexpr int kColumns = 20, kRows = 8;
+constexpr int kLines = 4;   // music, effects, close, exit
 constexpr int kLeftX = (256 - kColumns * 8) / 2, kTopY = (224 - kRows * 8) / 2;
 // The colours of the ROM's windows: dark blue, a light frame, white letters
 constexpr uint32_t kBox = 0x10186b, kFrame = 0xb5bdde, kLetters = 0xffffff, kChosen = 0xffde52;
 } // namespace
 
-OptionsMenu::OptionsMenu(const Rom& rom)
+OptionsMenu::OptionsMenu(const Rom& rom, bool fromLauncher)
+    : fromLauncher_(fromLauncher)
 {
     const uint32_t font = rom.resource(0);
     font_.resize(0x1000);
@@ -24,20 +25,24 @@ OptionsMenu::OptionsMenu(const Rom& rom)
         font_[k] = rom.byte(font + k);
 }
 
-void OptionsMenu::open(int music, int effects, bool skipScenes)
+void OptionsMenu::open(int music, int effects)
 {
     open_ = true;
     line_ = 0;
     volumes_[0] = music;
     volumes_[1] = effects;
-    skipScenes_ = skipScenes;
 }
 
 bool OptionsMenu::press(uint16_t pressed)
 {
     if (!open_ || !pressed)
         return false;
-    if (pressed & (kB | kStart | kSelect) || ((pressed & kA) && line_ == 3)) {
+    if ((pressed & kA) && line_ == 3) {
+        exit_ = true;
+        open_ = false;
+        return false;
+    }
+    if (pressed & (kB | kStart | kSelect) || ((pressed & kA) && line_ == 2)) {
         open_ = false;
         return false;
     }
@@ -45,10 +50,7 @@ bool OptionsMenu::press(uint16_t pressed)
         line_ = (line_ + 1) % kLines;
     else if (pressed & kUp)
         line_ = (line_ + kLines - 1) % kLines;
-    else if (line_ == 2 && (pressed & (kLeft | kRight | kA))) {
-        skipScenes_ = !skipScenes_;
-        return true;
-    } else if (line_ < 2 && (pressed & (kLeft | kRight))) {
+    else if (line_ < 2 && (pressed & (kLeft | kRight))) {
         int& volume = volumes_[line_];
         const int changed = (pressed & kRight) ? (volume + 10 > 100 ? 100 : volume + 10)
                                                : (volume - 10 < 0 ? 0 : volume - 10);
@@ -86,15 +88,14 @@ void OptionsMenu::draw(const platform::RgbFrame& game, platform::RgbFrame& out) 
             const bool edge = y == kTopY + 1 || y == kTopY + kRows * 8 - 2 || x == kLeftX + 1 || x == kLeftX + kColumns * 8 - 2;
             out.pixels[size_t(y) * size_t(out.width) + size_t(x)] = edge ? kFrame : kBox;
         }
-    text(out, kLeftX + 8 * 5, kTopY + 8, "OPTIONS", kLetters);
+    text(out, kLeftX + 8 * 6, kTopY + 8, "OPTIONS", kLetters);
     char line[24];
     std::snprintf(line, sizeof(line), "MUSIC     %3d%%", volumes_[0]);
     text(out, kLeftX + 16, kTopY + 8 * 3, line, line_ == 0 ? kChosen : kLetters);
     std::snprintf(line, sizeof(line), "EFFECTS   %3d%%", volumes_[1]);
     text(out, kLeftX + 16, kTopY + 8 * 4, line, line_ == 1 ? kChosen : kLetters);
-    std::snprintf(line, sizeof(line), "SKIP      %s", skipScenes_ ? "SCENE" : "STORY");
-    text(out, kLeftX + 16, kTopY + 8 * 5, line, line_ == 2 ? kChosen : kLetters);
-    text(out, kLeftX + 16, kTopY + 8 * 6, "CLOSE", line_ == 3 ? kChosen : kLetters);
+    text(out, kLeftX + 16, kTopY + 8 * 5, "CLOSE", line_ == 2 ? kChosen : kLetters);
+    text(out, kLeftX + 16, kTopY + 8 * 6, fromLauncher_ ? "BACK TO LAUNCHER" : "QUIT GAME", line_ == 3 ? kChosen : kLetters);
     text(out, kLeftX + 8, kTopY + 8 * (3 + line_), "\x7f", kChosen);
 }
 

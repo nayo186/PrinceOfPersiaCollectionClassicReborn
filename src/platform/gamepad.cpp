@@ -12,6 +12,16 @@ SDL_JoystickID padId = 0;
 // (a diagonal pushes two directions, like Home and Page Up on the keyboard)
 constexpr float kHalfWay = 0.5f;
 
+std::array<int, kPadButtons> padKeyOf = {
+    int(SDLK_LSHIFT), int(SDLK_RETURN), 0, 0, 0, 0, 0, 0, int(SDLK_SPACE), int(SDLK_ESCAPE), int(SDLK_F1), 0};
+bool triggerDown[2] = {false, false};   // LT and RT, past half way
+
+constexpr SDL_GamepadButton kSdlButton[kPadButtons] = {
+    SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH,
+    SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_INVALID,
+    SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,
+    SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK};
+
 // The first pad connected; a real one before a virtual one of SDL
 void openFirstPad()
 {
@@ -52,7 +62,12 @@ bool openGamepads()
     return true;
 }
 
-bool gamepadEvent(const SDL_Event& event, int& key)
+void setPadKeys(const std::array<int, kPadButtons>& keys)
+{
+    padKeyOf = keys;
+}
+
+bool gamepadEvent(const SDL_Event& event, int& key, int& button)
 {
     switch (event.type) {
     case SDL_EVENT_GAMEPAD_ADDED:
@@ -69,14 +84,32 @@ bool gamepadEvent(const SDL_Event& event, int& key)
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (!pad || event.gbutton.which != padId)
             return false;
-        switch (event.gbutton.button) {
-        case SDL_GAMEPAD_BUTTON_SOUTH: key = int(SDLK_LSHIFT); return true;  // A: Shift
-        case SDL_GAMEPAD_BUTTON_EAST: key = int(SDLK_RETURN); return true;   // B: Enter
-        case SDL_GAMEPAD_BUTTON_START: key = int(SDLK_ESCAPE); return true;  // Esc: pause
-        case SDL_GAMEPAD_BUTTON_BACK: key = int(SDLK_SPACE); return true;    // Space: the time
-        case SDL_GAMEPAD_BUTTON_LEFT_STICK: key = int(SDLK_F1); return true; // F1: the options
-        default: return false;
+        for (int b = 0; b < kPadButtons; ++b) {
+            if (kSdlButton[b] != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == kSdlButton[b]) {
+                button = b;
+                key = padKeyOf[size_t(b)];
+                return true;
+            }
         }
+        return false;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        // The triggers: pressed when pushed past half way
+        if (!pad || event.gaxis.which != padId)
+            return false;
+        const int t = event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER    ? 0
+                      : event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? 1
+                                                                           : -1;
+        if (t < 0)
+            return false;
+        const bool down = float(event.gaxis.value) / 32767.0f > kHalfWay;
+        const bool pressed = down && !triggerDown[t];
+        triggerDown[t] = down;
+        if (!pressed)
+            return false;
+        button = int(t == 0 ? PadButton::LT : PadButton::RT);
+        key = padKeyOf[size_t(button)];
+        return true;
+    }
     default:
         return false;
     }
@@ -93,7 +126,20 @@ PadKeys padKeys()
     keys.down = button(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > kHalfWay;
     keys.left = button(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -kHalfWay;
     keys.right = button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > kHalfWay;
-    keys.shift = button(SDL_GAMEPAD_BUTTON_SOUTH);
+    // The buttons that stand for Up, Down and Shift
+    for (int b = 0; b < kPadButtons; ++b) {
+        const int key = padKeyOf[size_t(b)];
+        if (key != int(SDLK_UP) && key != int(SDLK_DOWN) && key != int(SDLK_LSHIFT))
+            continue;
+        const bool held = b == int(PadButton::LT)   ? axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay
+                          : b == int(PadButton::RT) ? axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay
+                                                    : button(kSdlButton[b]);
+        if (!held)
+            continue;
+        keys.up = keys.up || key == int(SDLK_UP);
+        keys.down = keys.down || key == int(SDLK_DOWN);
+        keys.shift = keys.shift || key == int(SDLK_LSHIFT);
+    }
     return keys;
 }
 

@@ -8,7 +8,9 @@ SDL's renderer.
 On the left the games of the collection; on the right the chosen game's
 versions, the folder of the player's copy (checked file by file, which also
 tells which version it is), the game's language, and Play, which starts the
-game with that folder and closes the launcher. At the bottom of the games'
+game with that folder; the launcher hides while it runs, and shows again
+when the game's menu asks to go back to it (`platform/launcherLink.h`), or
+ends with the game otherwise. At the bottom of the games'
 column, the newest version of the collection when there is one.
 
 | File | What it does |

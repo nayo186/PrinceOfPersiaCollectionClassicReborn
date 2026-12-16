@@ -32,6 +32,7 @@ LICENSES = [
     ('ThirdParty/SDL/LICENSE.txt', 'SDL3.txt'),
     ('ThirdParty/imgui/LICENSE.txt', 'Dear-ImGui.txt'),
     ('ThirdParty/NukedOPL3/LICENSE', 'Nuked-OPL3-LGPL-2.1.txt'),
+    ('ThirdParty/xBRZ/License.txt', 'xBRZ-GPL-3.txt'),
     ('src/launcher/assets/fonts/Inter-OFL.txt', 'Inter-OFL.txt'),
     ('src/launcher/assets/fonts/Cinzel-OFL.txt', 'Cinzel-OFL.txt'),
 ]

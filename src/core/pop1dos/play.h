@@ -102,6 +102,17 @@ public:
     bool showRoom(int room);
 
     const platform::IndexedFrame& frame() const { return frame_; }
+    // Not the original's (the smooth motion option): the picture between
+    // the last two frames of play, `t` of the way (0: the one before, 1: the
+    // last), drawn again with the people and the falling floors moved
+    // between their two places; the rest as in the last frame. Its frames
+    // drawn so far (to know whether a frame of play drew a new one)
+    void drawBetweenFrames(double t, platform::IndexedFrame& out) const;
+    int framesDrawn() const { return framesDrawn_; }
+    // In a scene: how far the time is (0-1) from its last frame to its next,
+    // `fraction` into the tick after the last one run; -1 when it is not
+    // drawing frames (a wait, a fade) and there is nothing to draw between
+    double sceneProgress(double fraction) const;
     // The graphics mode the frame was drawn in.
     GraphicsMode frameMode() const { return frameMode_; }
     const Character& kid() const { return kid_; }
@@ -705,6 +716,21 @@ private:
     GraphicsMode frameMode_ = GraphicsMode::Vga;
     RedrawMarks marks_;
     std::vector<SceneObject> objects_;
+    // The smooth motion (ours): what the last two frames drew, kept by
+    // draw_game_frame for drawBetweenFrames
+    // where an object is seen (drawBetweenFrames)
+    bool seenAt(const SceneObject& object, double& x, double& y) const;
+    int framesDrawn_ = 0;
+    int drawOwner_ = 0;                       // SceneObject::owner of what is added now
+    platform::IndexedFrame smoothRoom_;       // the room before the people
+    RedrawMarks smoothMarks_, smoothMarksBefore_;
+    std::vector<SceneObject> smoothObjects_, smoothObjectsBefore_;
+    int smoothDrawnRoom_ = 0;
+    bool smoothScene_ = false;                // the last frame was a scene's
+    std::vector<TableImage> smoothImages_;    // a scene's other images
+    std::array<uint8_t, Level::kRooms * 30> smoothBg_{}, smoothBgBefore_{};   // the gates' and doors' openness
+    int smoothKidFrame_ = 0;
+    PrinceTile smoothPrince_;
     std::string lastLog_;           // the sounds of this frame, for the log
     std::string lastLogState_;
     int frameCount_ = 0;

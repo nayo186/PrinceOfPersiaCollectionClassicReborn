@@ -20,7 +20,7 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `playMoves.cpp` | The prince's sequences and frames, falling and landing, the tiles around him, edges and walls. |
 | `playCollisions.cpp` | Bumping into walls and gates. |
 | `playControl.cpp` | What the keys make the prince do in each frame (`control`). |
-| `playDraw.cpp` | The picture of a frame: the room, then the tiles to redraw with the prince, the falling floors, the sword in his hand and the blood among them. |
+| `playDraw.cpp` | The picture of a frame: the room, then the tiles to redraw with the prince, the falling floors, the sword in his hand and the blood among them. Also our smooth motion (the FPS option): the last two frames kept, and the picture between them drawn again with the people (by the middle of their body), the falling floors, the gates and the level's door part of the way (`drawBetweenFrames`); the scenes' people too (`sceneProgress`). |
 | `playObjects.cpp` | What moves in the rooms: gates and buttons, loose floors that fall, spikes, chompers, torches, potions and their effects, the sword, the exit door. |
 | `playGuards.cpp` | The guards: entering and leaving rooms, following the prince, what each kind does on its own (guard, skeleton, shadow, Jaffar, mouse) by the skill tables, the mirror. |
 | `playFight.cpp` | Sword fighting: drawing the sword, striking, parrying, being hurt. |
@@ -34,8 +34,9 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `ownFont.h/.cpp` | Reads those fonts of ours drawn as text. |
 | `sound.h/.cpp` | The sounds and the music, by the original's priorities, on the devices chosen apart for each: songs on the FM chip (`MIDISND*.DAT`), the system's MIDI synthesizer or the PC speaker (`IBM_SND*.DAT`); effects digitized (`DIGISND*.DAT`), on the speaker or none. Volumes, pause, and a change of device that goes on from where the song was. |
 | `pcSpeaker.h/.cpp` | The PC's speaker emulated as the exe plays it (1cc8:6a6c, 6add): notes on the timer's interrupts, vibrato, sounds that start again. |
-| `settings.h` | The player's options (full screen, the graphics card, the CRT filter, the sound device, the volumes). |
-| `gameMenu.h/.cpp` | The menu of options inside the game (Esc / Start): drawn over the darkened game with the exe's font; screen and sound pages. |
+| `settings.h` | The player's options (full screen, the graphics card, the CRT filter, the FPS, the sound device, the volumes). |
+| `gameMenu.h/.cpp` | The menu of options inside the game (Esc / Start): drawn over the darkened game with the exe's font; video, sound and controls pages (the keyboard's keys; the pad's picture with what each button does, changed with a 3-second wait for the new button or left and right, and restored). Moved with keys, the pad or clicks. |
+| `padPicture.inc` | The pad's picture of the menu (4 times finer than the game's pixels, 16 colours in runs), made by `tools/padPicture.py` from `assets/padPicture.png`; the menu draws it with its lines over the frame (`platform::setFrameOverlay`). |
 | `musicDriver.h/.cpp` | What the original's music drivers share: its sequencer, giving a song's MIDI messages at their time, ticking the driver 60 times a second, resetting it at the end. |
 | `adlibMusic.h/.cpp` | The music as the original's AdLib driver plays it, with the game's instruments (`PRINCE.DAT` resource 1), on the FM chip emulated by Nuked OPL3. |
 | `tandyMusic.h/.cpp` | The music as the original's Tandy driver plays it (1cc8:c34c): MIDI channels 0-2 on the three tones of the Tandy's chip, with the envelopes of `PRINCE.DAT` resource 2. |

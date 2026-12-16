@@ -32,20 +32,14 @@ void copyRam(Console& console, uint32_t from, uint32_t to, uint32_t bytes)
 
 void Story::start()
 {
-    // Marks between the scenes: where a button goes on to (our own skip)
     prepare();
     skyScene();
-    script_.mark();
     gardenScene(0);
-    script_.mark();
     gardenScene(1);
     if (console_.rom().japan()) {
-        script_.mark();
         dungeonScene();
-        script_.mark();
         cellScene();
     }
-    script_.mark();
     hallScene();
 }
 

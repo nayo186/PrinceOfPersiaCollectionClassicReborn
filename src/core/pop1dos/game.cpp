@@ -85,6 +85,19 @@ const platform::IndexedFrame& Game::frame() const
 {
     const bool title = mode_ == Mode::Title || mode_ == Mode::Victory;
     const platform::IndexedFrame* shown = title ? &title_.screen() : &play_.frame();
+    // The smooth motion (ours): in play and in the scenes, between their
+    // last two frames
+    if (settings_.fps > 0 && !menu_.isOpen()) {
+        double t = -1;
+        if ((mode_ == Mode::Play || mode_ == Mode::Demo) && frameDrawnNew_)
+            t = (ticksInFrame_ + tickFraction_) / play_.ticksPerFrame();
+        else if (mode_ == Mode::Scene || mode_ == Mode::TitleScene)
+            t = play_.sceneProgress(tickFraction_);
+        if (t >= 0 && t < 1) {
+            play_.drawBetweenFrames(t, smoothFrame_);
+            shown = &smoothFrame_;
+        }
+    }
     // EGA and CGA: the colours of the card the frame was drawn for
     const GraphicsMode drawn = title ? graphicsMode() : play_.frameMode();
     if (drawn != GraphicsMode::Vga) {
@@ -152,6 +165,7 @@ void Game::menuAction(GameMenu::Action action)
         break;
     case GameMenu::Action::Quit:
         quit_ = true;
+        backToLauncher_ = fromLauncher_;
         break;
     case GameMenu::Action::Changed:
         setSettings(menu_.settings());
@@ -230,7 +244,11 @@ bool Game::tick(const HeldControls& held, std::string& error)
         return true;
     ticksInFrame_ = 0;
     framePlayed_ = true;
-    switch (play_.playFrame(held)) {
+    const Play::Next next = play_.playFrame(held);
+    // (paused, the same picture stays: nothing to draw between)
+    frameDrawnNew_ = play_.framesDrawn() != framesDrawnSeen_;
+    framesDrawnSeen_ = play_.framesDrawn();
+    switch (next) {
     case Play::Next::Play:
         break;
     case Play::Next::RestartLevel:
@@ -262,9 +280,13 @@ bool Game::processKey(const platform::KeyPress& press, std::string& error)
         return true;
     }
     if (menu_.isOpen()) {
-        menuAction(menu_.key(press.key, press.pad));
+        menuAction(menu_.key(press));
         return true;
     }
+    // Clicks are only for the menu; a pad's button that stands for no key
+    // only goes on where any key does
+    if (press.click || (press.key == 0 && (mode_ == Mode::Play || mode_ == Mode::Victory)))
+        return true;
     // Esc (the pad's Start) opens the menu, but where the original uses it
     // (the name in the Hall of Fame)
     if (press.key == 0x1B && !press.ctrl && mode_ != Mode::Victory) {

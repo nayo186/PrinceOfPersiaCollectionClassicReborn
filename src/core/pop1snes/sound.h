@@ -73,11 +73,6 @@ public:
     // The sound unit run for one frame of the console (60 a second)
     void runFrame();
 
-    // Not the ROM's (our skip of the start's scenes): while on, the samples
-    // made are thrown away, so that frames run at once take the music
-    // silently to where they end; turning it on drops those not heard yet
-    void setDiscard(bool on);
-
     // The sound's thread: `frames` stereo samples at 32000 a second
     void fill(int16_t* stereo, int frames);
 
@@ -118,7 +113,6 @@ private:
     // The samples made, for the sound's thread
     std::mutex mutex_;
     std::deque<int16_t> buffer_;
-    bool discard_ = false;   // setDiscard
     int16_t last_[2] = {};
     double frameSamples_ = 0;       // the samples a frame still owes
 };

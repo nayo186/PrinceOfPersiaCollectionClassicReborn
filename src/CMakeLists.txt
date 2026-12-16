@@ -25,7 +25,7 @@ pop_sources(COMMON_SOURCES util platform)
 add_library(PopCommon STATIC ${COMMON_SOURCES})
 # Headers are included by their layer: #include "platform/window.h"
 target_include_directories(PopCommon PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(PopCommon PUBLIC SDL3::SDL3-static)
+target_link_libraries(PopCommon PUBLIC SDL3::SDL3-static PRIVATE xBRZ)
 
 pop_sources(DOS_SOURCES core/pop1dos app/pop1dos)
 add_executable(PrinceOfPersia WIN32 ${DOS_SOURCES})

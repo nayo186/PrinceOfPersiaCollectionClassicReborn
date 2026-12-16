@@ -36,7 +36,6 @@ void Intro::start()
         masayaLogo();
     else
         konamiLogo();
-    script_.mark();   // our skip: the title is the next scene
     title();
 }
 

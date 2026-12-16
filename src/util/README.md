@@ -13,6 +13,7 @@ checksums, small containers. Any program could use it.
 | `utf8.h/.cpp` | Reads UTF-8 text one character at a time (a stray byte stays as it is) and writes one character as UTF-8. |
 | `crc32.h/.cpp` | The CRC-32 of some bytes, to recognise the players' files. |
 | `ipsPatch.h/.cpp` | IPS patches (fan translations) applied to a copy in memory. |
+| `pictureFilter.h/.cpp` | The picture filters the window can enlarge a frame with: soft, Scale4x (Scale2x twice) and xBRZ 4x (`ThirdParty/xBRZ`, in slices of rows on several cores). |
 | `snesPpu.h/.cpp` | The Super Nintendo's picture chip in mode 1: two backgrounds of 16 colours and one of 4, the sprites, the colour maths (adding the sub screen or a fixed colour), the brightness, and a scroll for each line (HDMA), the two windows (also set line by line); written by register, as the console's programs do. |
 | `snesApu.h/.cpp` | The Super Nintendo's sound unit: the SPC700 processor with its RAM, timers and ports, and the S-DSP that mixes 8 voices of BRR samples (envelopes, noise, pitch modulation, echo) at 32 kHz; it runs the game's own sound program. Not the chip's: two groups of samples, each with its own volume (a game's music and effects). |
 | `squareWave.h` | A square wave's mean over one sample, so the emulated chips do not whistle. |

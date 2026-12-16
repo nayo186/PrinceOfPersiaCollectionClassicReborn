@@ -61,6 +61,8 @@ uint16_t Play::cutsceneBeforeLevel(const PrinceExe& exe, int level)
 
 void Play::startCutscene(const PrinceExe& exe, const LevelGraphics& graphics, uint16_t scene)
 {
+    smoothScene_ = false;   // (the smooth motion: nothing to draw between yet)
+    smoothDrawnRoom_ = -1;
     exe_ = &exe;
     graphics_ = &graphics;
     if (!cutsceneTablesRead_) {
@@ -506,6 +508,13 @@ bool Play::fadeTick()
     return false;
 }
 
+double Play::sceneProgress(double fraction) const
+{
+    if (!inFrames_ || !smoothScene_ || cutsceneFrameTicks_ <= 0)
+        return -1;
+    return std::clamp((cutsceneFrameTicks_ - frameTicks_ + fraction) / cutsceneFrameTicks_, 0.0, 1.0);
+}
+
 // A frame of a scene (the loop of 1000:2944, without its wait)
 void Play::cutscene_frame()
 {
@@ -548,8 +557,10 @@ void Play::draw_cutscene_frame()
         add_objtable(0);
     };
     loadkid();
+    drawOwner_ = 1;
     addPerson();
     loadshad();
+    drawOwner_ = 2;
     addPerson();
 
     std::vector<TableImage> images;
@@ -581,6 +592,16 @@ void Play::draw_cutscene_frame()
     if (glass && hourglassState_ != 0)
         images.push_back(TableImage{TableImage::Table::Mid, kSetRoom, hourglassState_ + 2, 0x13, 0, 0xA8, 0x10});
 
+    // The smooth motion (ours): this frame's people and images, and the last
+    // frame's people (if it was this scene's)
+    if (smoothScene_)
+        smoothObjectsBefore_ = std::move(smoothObjects_);
+    else
+        smoothObjectsBefore_.clear();
+    smoothScene_ = true;
+    smoothObjects_ = objects_;
+    smoothImages_ = images;
+    ++framesDrawn_;
     frame_.pixels = cutsceneShown_ ? background_.pixels : platform::IndexedFrame().pixels;
     drawCutscene(*exe_, *graphics_, objects_, images, frame_);
     if (framesLeft_ & 1)

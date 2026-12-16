@@ -12,6 +12,8 @@
 //                            in memory); en or none: the ROM's own
 //   --title-picture          for the launcher: writes the title screen to
 //                            UserData/launcher/pop1snes-title.bmp and ends
+//   --from-launcher          started by the launcher: the menu goes back to it
+//                            (the program ends with platform::kBackToLauncherCode)
 //   --test-shot <name>       test without disturbing the user: the window stays
 //                            hidden, the frame is saved to UserData/shots/<name>.bmp
 //                            and the program ends
@@ -22,10 +24,9 @@
 //                            the end, <name>.vram, .cgram, .oam and .wram, and
 //                            the sound unit's, .aram and .dsp
 //   --test-sound             with --test-shot: also the sound made, <name>.wav
-//   --test-options <m,e[,s]> with --test-shot: the music's and the effects'
-//                            volumes (0-100), the start's skip (1: a scene;
-//                            0 or none: the whole story, as in the ROM), and
-//                            our options menu drawn over the last picture
+//   --test-options <m,e>     with --test-shot: the music's and the effects'
+//                            volumes (0-100), and our options menu drawn over
+//                            the last picture
 //   --level <n>              (development) level n played, not the start
 //   --room <n>               with --level: room n of the level shown instead (from
 //                            1); the arrows go to the room next to it
@@ -62,6 +63,7 @@
 #include "platform/wavFile.h"
 #include "platform/frameFile.h"
 #include "platform/gamepad.h"
+#include "platform/launcherLink.h"
 #include "platform/userData.h"
 #include "platform/window.h"
 
@@ -78,6 +80,7 @@ struct Options {
     std::string gameFolder;     // the folder of the ROM
     std::string language;       // a translation's code (none: the ROM's own language)
     bool titlePicture = false;  // write the launcher's picture and end
+    bool fromLauncher = false;  // --from-launcher: our menu goes back to it
     std::string testShot;       // a test: the window hidden, the frame saved
     int testTicks = 0;          // frames played before the capture
     int testShots = 0;          // also a capture every n frames
@@ -139,6 +142,8 @@ Options readOptions(int argc, char* argv[])
             options.language = argv[++i];
         else if (std::strcmp(argv[i], "--title-picture") == 0)
             options.titlePicture = true;
+        else if (std::strcmp(argv[i], platform::kFromLauncherArgument) == 0)
+            options.fromLauncher = true;
 #if POP1_DEV_TOOLS
         // For development only: the tests
         else if (std::strcmp(argv[i], "--test-shot") == 0 && hasValue)
@@ -298,11 +303,10 @@ int main(int argc, char* argv[])
                 pokes.push_back(p);
             at = end + 1;
         }
-        int testMusic = 100, testEffects = 100, testSkip = 0;
+        int testMusic = 100, testEffects = 100;
         if (!options.testOptions.empty()) {
-            std::sscanf(options.testOptions.c_str(), "%d,%d,%d", &testMusic, &testEffects, &testSkip);
+            std::sscanf(options.testOptions.c_str(), "%d,%d", &testMusic, &testEffects);
             game.setVolumes(testMusic, testEffects);
-            game.setSkipScenes(testSkip != 0);
         }
         uint16_t pad = 0;
         for (int tick = 1; tick <= options.testTicks; ++tick) {
@@ -337,8 +341,8 @@ int main(int argc, char* argv[])
             }
         }
         if (!options.testOptions.empty()) {
-            pop1snes::OptionsMenu menu(game.rom());
-            menu.open(testMusic, testEffects, testSkip != 0);
+            pop1snes::OptionsMenu menu(game.rom(), options.fromLauncher);
+            menu.open(testMusic, testEffects);
             platform::RgbFrame picture;
             menu.draw(game.frame(), picture);
             platform::presentFrame(picture);
@@ -373,10 +377,8 @@ int main(int argc, char* argv[])
     platform::setCrtFilter(settings.crtFilter);
     platform::setExactPixels(settings.exactPixels);
     game.setVolumes(settings.musicVolume, settings.effectsVolume);
-    game.setSkipScenes(settings.skipScenes);
-    // Our options menu (F1, or the pad's left stick): the volumes and the
-    // start's skip
-    pop1snes::OptionsMenu optionsMenu(game.rom());
+    // Our options menu (F1, or the pad's left stick): the volumes
+    pop1snes::OptionsMenu optionsMenu(game.rom(), options.fromLauncher);
     platform::RgbFrame menuFrame;
     uint16_t lastPad = 0;
     uint16_t padIgnored = 0;   // the buttons that closed the menu, until let go
@@ -397,7 +399,7 @@ int main(int argc, char* argv[])
                 if (optionsMenu.isOpen())
                     optionsMenu.close();
                 else
-                    optionsMenu.open(settings.musicVolume, settings.effectsVolume, settings.skipScenes);
+                    optionsMenu.open(settings.musicVolume, settings.effectsVolume);
             }
 #if POP1_DEV_TOOLS
             // --level with --room: the arrows go to the next room
@@ -418,10 +420,8 @@ int main(int argc, char* argv[])
             const uint16_t pressed = uint16_t(pad & ~lastPad);
             lastPad = pad;
             if (optionsMenu.isOpen()) {
-                if (optionsMenu.press(pressed)) {
+                if (optionsMenu.press(pressed))
                     game.setVolumes(optionsMenu.music(), optionsMenu.effects());
-                    game.setSkipScenes(optionsMenu.skipScenes());
-                }
                 if (!optionsMenu.isOpen())
                     padIgnored = pad;
                 game.soundFrame();
@@ -430,7 +430,6 @@ int main(int argc, char* argv[])
                     // closed: its volumes kept with the options
                     settings.musicVolume = optionsMenu.music();
                     settings.effectsVolume = optionsMenu.effects();
-                    settings.skipScenes = optionsMenu.skipScenes();
                     saveSnesOptions(settings);
                 }
                 padIgnored &= pad;
@@ -441,6 +440,13 @@ int main(int argc, char* argv[])
             }
             menuWasOpen = optionsMenu.isOpen();
             nextTick += kTickNs;
+        }
+        if (optionsMenu.wantsExit()) {
+            // its volumes kept, as when it is closed
+            settings.musicVolume = optionsMenu.music();
+            settings.effectsVolume = optionsMenu.effects();
+            saveSnesOptions(settings);
+            break;
         }
         if (optionsMenu.isOpen()) {
             optionsMenu.draw(game.frame(), menuFrame);
@@ -453,5 +459,5 @@ int main(int argc, char* argv[])
     writeFileBytes(memoryFile, game.keptMemory());
     platform::stopAudio();
     platform::closeWindow();
-    return 0;
+    return optionsMenu.wantsExit() && options.fromLauncher ? platform::kBackToLauncherCode : 0;
 }

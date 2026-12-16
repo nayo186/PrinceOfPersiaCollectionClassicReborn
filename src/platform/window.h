@@ -8,6 +8,7 @@
 #include "platform/gamepad.h"
 #include "platform/indexedFrame.h"
 #include "platform/rgbFrame.h"
+#include "util/pictureFilter.h"
 
 namespace platform {
 
@@ -19,7 +20,13 @@ struct KeyPress {
     bool shift = false;
     bool ctrl = false;
     bool alt = false;
-    bool pad = false;   // a pad's button, standing for the key
+    bool pad = false;   // a pad's button, standing for the key (0: none)
+    int padButton = -1; // which (PadButton), or -1
+    // A click of the mouse's left button on the frame, at this pixel of it
+    // (key 0)
+    bool click = false;
+    int x = 0;
+    int y = 0;
 };
 
 // The keys held down that move a character: the arrows and the keypad.
@@ -76,6 +83,18 @@ void setExactPixels(bool on);
 // with the brightness made up. Only where each line is at least two of
 // the window's rows high.
 void setCrtFilter(bool on);
+
+// A filter that enlarges the frame before it is shown (none at first):
+// smooth (bilinear), Scale4x or xBRZ (util/pictureFilter.h). With it the
+// pixels are no longer square and sharp; the CRT filter still goes over.
+void setPictureFilter(util::PictureFilter filter);
+
+// A picture over the frames shown from now on (nullptr: none): of its own
+// size, its pixels 0xAARRGGBB (with their transparency), stretched smooth
+// over the whole frame, so that it can be finer than the frame's pixels (a
+// menu's drawing). It must last until it is changed; `version` tells when
+// its pixels are new.
+void setFrameOverlay(const RgbFrame* overlay, int version);
 
 // For tests: the next presentFrame() also writes what the window shows to
 // this BMP file.

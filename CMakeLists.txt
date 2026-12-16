@@ -45,4 +45,13 @@ add_subdirectory(${THIRD_PARTY}/SDL)
 add_library(NukedOPL3 STATIC ${THIRD_PARTY}/NukedOPL3/opl3.c)
 target_include_directories(NukedOPL3 PUBLIC ${THIRD_PARTY}/NukedOPL3)
 
+# xBRZ 1.8 (GPL 3, by Zenju): the picture filter that redraws the pixels'
+# curves and slopes smooth
+add_library(xBRZ STATIC ${THIRD_PARTY}/xBRZ/xbrz.cpp)
+target_include_directories(xBRZ PUBLIC ${THIRD_PARTY}/xBRZ)
+if(MSVC)
+    # its own warnings: a Latin-1 letter in a comment, C++20's [[likely]]
+    target_compile_options(xBRZ PRIVATE /wd4828 /wd5051)
+endif()
+
 add_subdirectory(src)

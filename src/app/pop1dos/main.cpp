@@ -9,6 +9,8 @@
 //                            (the original's) or a file Languages/pop1dos-<code>.txt
 //   --title-picture          for the launcher: writes the title screen to
 //                            UserData/launcher/pop1dos-title.bmp and ends
+//   --from-launcher          started by the launcher: the menu goes back to it
+//                            (the program ends with platform::kBackToLauncherCode)
 //   improved                 the original's cheat word: cheat keys on
 //                            ("megahit", the 1.0's, does the same)
 //   improved <0-14>          ... and start at that level (no title screen)
@@ -25,7 +27,9 @@
 //                            spaces, each "<ticks><held keys>": U D L R up,
 //                            down, left, right; H Home, P Page Up, C keypad 5,
 //                            S Shift; "'text" types text first, | for
-//                            Enter, ~ for Esc, ^ for the pad's B ("60" waits a
+//                            Enter, ~ for Esc, ^ for the pad's B, #n for the
+//                            pad's button n (hexadecimal: 0 A, 3 Y, 9 Start),
+//                            @x,y for a click at that pixel ("60" waits a
 //                            second, "30RS" holds Right and Shift for half a
 //                            second)
 //   --test-music <n>         writes song n as the sound device plays it to
@@ -34,6 +38,10 @@
 //                            tandy, gameblaster, speaker; with --test-music
 //                            and speaker: the speaker's sound n)
 //   --test-crt               in a test, the old monitor's look
+//   --test-filter <0-3>      in a test, the picture filter (1 soft, 2 Scale4x,
+//                            3 xBRZ; seen in --test-window)
+//   --test-smooth            in a test, FPS 120 (the captures of each tick
+//                            show the picture between two frames)
 //   --test-graphics <mode>   in a test, the graphics card: vga, ega, cga,
 //                            tandy or hercules
 //   --test-window            with --test-shot: also what the window shows at
@@ -46,6 +54,8 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -62,6 +72,7 @@
 #include "platform/wavFile.h"
 #include "platform/frameFile.h"
 #include "platform/gamepad.h"
+#include "platform/launcherLink.h"
 #include "platform/userData.h"
 #include "platform/window.h"
 
@@ -87,12 +98,15 @@ struct Options {
     int testMusic = -1;     // --test-music (-1: none)
     std::string testSound;  // --test-sound
     bool testCrt = false;   // --test-crt
+    bool testSmooth = false; // --test-smooth
+    int testFilter = 0;      // --test-filter
     std::string testGraphics;   // --test-graphics
     bool testWindow = false;    // --test-window
     int testWindowWidth = kWindowWidth;     // --test-window-size
     int testWindowHeight = kWindowHeight;
     std::string language = "en";    // --language
     bool titlePicture = false;      // --title-picture
+    bool fromLauncher = false;      // --from-launcher: the menu goes back to it
 };
 
 bool isNumber(const char* text)
@@ -117,6 +131,8 @@ Options readOptions(int argc, char* argv[])
             options.language = argv[++i];
         else if (std::strcmp(argv[i], "--title-picture") == 0)
             options.titlePicture = true;
+        else if (std::strcmp(argv[i], platform::kFromLauncherArgument) == 0)
+            options.fromLauncher = true;
 #if POP1_DEV_TOOLS
         // For development only: tests and starting at any place
         else if (std::strcmp(argv[i], "--test-shot") == 0 && hasValue)
@@ -135,6 +151,10 @@ Options readOptions(int argc, char* argv[])
             options.testGraphics = argv[++i];
         else if (std::strcmp(argv[i], "--test-crt") == 0)
             options.testCrt = true;
+        else if (std::strcmp(argv[i], "--test-filter") == 0 && hasValue)
+            options.testFilter = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--test-smooth") == 0)
+            options.testSmooth = true;
         else if (std::strcmp(argv[i], "--test-window") == 0)
             options.testWindow = true;
         else if (std::strcmp(argv[i], "--test-window-size") == 0 && hasValue) {
@@ -199,6 +219,19 @@ int writeTitlePicture(const Options& options)
     return !folder.empty() && platform::saveFrameBmp(title.namePicture(), folder + "pop1dos-title.bmp") ? 0 : 1;
 }
 
+// The key each of the pad's buttons stands for, by what it does
+std::array<int, platform::kPadButtons> padKeysFor(const pop1dos::Settings& settings)
+{
+    static const int kKeyOf[pop1dos::kPadActions] = {int(SDLK_LSHIFT), int(SDLK_UP), int(SDLK_DOWN), ' ',
+                                                     int(SDLK_ESCAPE)};
+    std::array<int, platform::kPadButtons> keys{};
+    for (int b = 0; b < pop1dos::kPadMapped; ++b) {
+        const int action = settings.padActions[size_t(b)];
+        keys[size_t(b)] = action >= 0 ? kKeyOf[action] : 0;
+    }
+    return keys;
+}
+
 pop1dos::HeldControls toHeldControls(const platform::HeldKeys& keys)
 {
     pop1dos::HeldControls held;
@@ -217,11 +250,10 @@ pop1dos::HeldControls toHeldControls(const platform::HeldKeys& keys)
 struct TestStep {
     int ticks = 0;
     pop1dos::HeldControls held;
-    std::string typed;  // keys typed when the step starts
+    // Keys typed when the step starts (a pad's button with key -1: the key
+    // it stands for then)
+    std::vector<platform::KeyPress> typed;
 };
-
-// In a test step's typed keys: the pad's B
-constexpr char kPadB = '\x02';
 
 std::vector<TestStep> readTestSteps(const std::string& text)
 {
@@ -237,9 +269,30 @@ std::vector<TestStep> readTestSteps(const std::string& text)
             step.ticks = step.ticks * 10 + (text[i++] - '0');
         for (; i < text.size() && text[i] != ' '; ++i) {
             if (text[i] == '\'') {
-                // "'Name|": these keys are typed (| is Enter, ^ the pad's B)
-                for (++i; i < text.size() && text[i] != ' '; ++i)
-                    step.typed += text[i] == '|' ? '\r' : text[i] == '~' ? '\x1b' : text[i] == '^' ? kPadB : text[i];
+                // "'Name|": these keys are typed (| is Enter, ~ Esc, ^ the
+                // pad's B, #n the pad's button n (hexadecimal, PadButton),
+                // @x,y a click at that pixel)
+                for (++i; i < text.size() && text[i] != ' '; ++i) {
+                    platform::KeyPress press;
+                    const char c = text[i];
+                    if (c == '^' || (c == '#' && i + 1 < text.size())) {
+                        press.pad = true;
+                        press.padButton = c == '^' ? int(platform::PadButton::B)
+                                                   : int(std::strtol(std::string(1, text[++i]).c_str(), nullptr, 16));
+                        press.key = -1;
+                    } else if (c == '@') {
+                        press.click = true;
+                        char* end = nullptr;
+                        press.x = int(std::strtol(text.c_str() + i + 1, &end, 10));
+                        press.y = *end == ',' ? int(std::strtol(end + 1, &end, 10)) : 0;
+                        i = size_t(end - text.c_str()) - 1;
+                    } else {
+                        const char key = c == '|' ? '\r' : c == '~' ? '\x1b' : c;
+                        press.shift = key >= 'A' && key <= 'Z';
+                        press.key = press.shift ? key - 'A' + 'a' : key;
+                    }
+                    step.typed.push_back(press);
+                }
                 break;
             }
             switch (text[i]) {
@@ -349,6 +402,7 @@ int main(int argc, char* argv[])
     else
         platform::startAudio();
     pop1dos::Game game;
+    game.setFromLauncher(options.fromLauncher);
     std::string error;
     const int startLevel = options.level == 0 ? -1 : options.level > 0 ? options.level : options.improvedLevel;
     if (options.startRoom > 0)
@@ -363,14 +417,19 @@ int main(int argc, char* argv[])
         error = "unknown sound device: " + options.testSound;
         ok = false;
     }
-    if (testing)
+    if (testing) {
         settings.crtFilter = options.testCrt;
+        settings.fps = options.testSmooth ? 120 : 0;
+        settings.pictureFilter = std::clamp(options.testFilter, 0, util::kPictureFilters - 1);
+    }
     if (testing && ok && !options.testGraphics.empty() && !graphicsModeByName(options.testGraphics, settings.graphics)) {
         error = "unknown graphics mode: " + options.testGraphics;
         ok = false;
     }
     platform::setCrtFilter(settings.crtFilter);
+    platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
     platform::setExactPixels(settings.exactPixels);
+    platform::setPadKeys(padKeysFor(settings));
     game.setSettings(settings);
     if (ok && options.room > 0 && !game.showRoom(options.room)) {
         error = "level " + std::to_string(startLevel) + " has no room " + std::to_string(options.room);
@@ -419,14 +478,13 @@ int main(int argc, char* argv[])
         int tick = 0;
         int shot = 0;
         for (const TestStep& step : readTestSteps(options.testSteps)) {
-            for (const char key : step.typed) {
-                platform::KeyPress press;
-                press.shift = key >= 'A' && key <= 'Z';
-                press.key = press.shift ? key - 'A' + 'a' : key;
-                if (key == kPadB) {
-                    press.key = '\r';  // the pad's B stands for Enter
-                    press.pad = true;
-                }
+            for (platform::KeyPress press : step.typed) {
+                if (press.click)
+                    game.frame();   // where the menu's lines are, as on the screen
+                if (press.pad)
+                    press.key = press.padButton < pop1dos::kPadMapped
+                                    ? padKeysFor(game.settings())[size_t(press.padButton)]
+                                    : 0;
                 if (ok)
                     ok = game.processKey(press, error);
             }
@@ -444,7 +502,9 @@ int main(int argc, char* argv[])
             platform::showError(kCollectionName, error.c_str(), true);
         if (options.testWindow)
             platform::captureNextPresent(folder + options.testShot + "_window.bmp");
-        platform::presentFrame(game.frame());
+        const platform::IndexedFrame& shown = game.frame();
+        platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
+        platform::presentFrame(shown);
         saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + ".bmp");
         platform::stopAudio();
         platform::closeWindow();
@@ -453,6 +513,7 @@ int main(int argc, char* argv[])
 
     // The game advances in ticks of 1/60 s, like the original's timer
     constexpr Uint64 kTickNs = SDL_NS_PER_SECOND / 60;
+    Uint64 nextPicture = 0;   // FPS: when the next picture may be shown
     Uint64 nextTick = SDL_GetTicksNS();
     std::vector<platform::KeyPress> keys;
     while (platform::pumpWindowEvents(keys)) {
@@ -478,7 +539,9 @@ int main(int argc, char* argv[])
             settings = game.settings();
             platform::setFullscreen(settings.fullscreen);
             platform::setCrtFilter(settings.crtFilter);
+            platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
             platform::setExactPixels(settings.exactPixels);
+            platform::setPadKeys(padKeysFor(settings));
             saveOptions(settings);
         }
         if (game.wantsQuit())
@@ -498,10 +561,25 @@ int main(int argc, char* argv[])
             playLog.write(game);
             nextTick += kTickNs;
         }
-        platform::presentFrame(game.frame());
+        // FPS (ours): at most that many pictures a second (the screen's
+        // refresh is the most); the original's, every turn of the loop
+        const Uint64 shownAt = SDL_GetTicksNS();
+        const int fps = game.settings().fps;
+        if (fps == 0 || shownAt >= nextPicture) {
+            if (fps > 0) {
+                const Uint64 every = SDL_NS_PER_SECOND / Uint64(fps);
+                nextPicture = shownAt > nextPicture + every ? shownAt + every : nextPicture + every;
+            }
+            // how far into the next tick the screen is now (the smooth motion)
+            const Uint64 lastTick = nextTick - kTickNs;
+            game.setTickFraction(shownAt <= lastTick ? 0.0 : std::min(1.0, double(shownAt - lastTick) / double(kTickNs)));
+            const platform::IndexedFrame& shown = game.frame();
+            platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
+            platform::presentFrame(shown);
+        }
         SDL_Delay(1);
     }
     platform::stopAudio();
     platform::closeWindow();
-    return 0;
+    return game.backToLauncher() ? platform::kBackToLauncherCode : 0;
 }

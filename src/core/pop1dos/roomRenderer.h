@@ -60,6 +60,10 @@ struct SceneObject {
     int tilepos = 30;          // drawn with this tile (30: before the tiles)
     int type = 0;              // 0 the prince, 1 his shadow, 2 a guard...
     int y = 0;                 // to sort the objects of a tile
+    // Not the original's (the smooth motion): who it belongs to, to find it
+    // again in the next frame (1 the prince, 2 the guard, 3 the mirror
+    // image, 100 + n the falling floor n; 0 none)
+    int owner = 0;
     std::vector<Part> parts;
 };
 

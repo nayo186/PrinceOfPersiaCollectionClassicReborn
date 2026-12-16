@@ -45,10 +45,6 @@ public:
     // (scene 0, the story's, ends with sceneOver())
     void startScene(int scene, int next);
     bool sceneOver() const { return scene_ == kSceneOver; }
-    // Our own (not the ROM's): the story's princess scene played on at once
-    // to its end, its frames not shown (the music taken on silently too) (a button skips it but leaves the
-    // room as the scene does, for the text over it)
-    void sceneToEnd();
 
     // The pad held this frame, as the console's word: A 0x0080, X 0x0040,
     // L 0x0020, R 0x0010, B 0x8000, Y 0x4000, Select 0x2000, Start 0x1000,

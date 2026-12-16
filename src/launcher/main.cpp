@@ -21,6 +21,7 @@
 #include "launcherText.h"
 #include "updater.h"
 
+#include "platform/launcherLink.h"
 #include "platform/userData.h"
 
 #include <SDL3/SDL.h>
@@ -143,6 +144,7 @@ struct Launcher {
     Panel panel = Panel::None;
     bool updateDismissed = false;     // Not now pressed
     bool quit = false;
+    SDL_Process* playing = nullptr;   // the game started by PLAY, while it runs (the window hidden)
 };
 
 const char* text(const Launcher& l, LauncherText t)
@@ -316,8 +318,10 @@ const char* const kSnesProgram = "PrinceOfPersiaSNES";
 #endif
 
 // Starts the chosen version's program with those arguments; waits for it to
-// end if asked (its exit code in `exitCode`). False if it could not be started
-bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait, int* exitCode = nullptr)
+// end if asked (its exit code in `exitCode`), or keeps it in `running`. False
+// if it could not be started
+bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait, int* exitCode = nullptr,
+             SDL_Process** running = nullptr)
 {
     const std::string program = programFolder() + (l.version == VersionId::Snes ? kSnesProgram : kDosProgram);
     std::vector<const char*> argv = {program.c_str()};
@@ -340,6 +344,9 @@ bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait,
         SDL_WaitProcess(process, true, &code);
         if (exitCode)
             *exitCode = code;
+    } else if (running) {
+        *running = process;
+        return true;
     }
     SDL_DestroyProcess(process);  // if not waited for, it keeps running
     return true;
@@ -442,16 +449,45 @@ bool canPlay(const Launcher& l)
 
 void play(Launcher& l)
 {
-    std::vector<std::string> args = {"--game-folder", folderOf(l)};
+    std::vector<std::string> args = {"--game-folder", folderOf(l), platform::kFromLauncherArgument};
     if (l.version != VersionId::Snes)
         args.insert(args.end(), {"--language", l.pop1Language});
     else if (l.check.edition == Edition::SnesUsa && l.check.language.empty() && l.snesLanguage != "en")
         args.insert(args.end(), {"--language", l.snesLanguage});
-    if (!runGame(l, args, false)) {
+    if (!runGame(l, args, false, nullptr, &l.playing)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, text(l, LauncherText::NotStarted), nullptr);
         return;
     }
-    l.quit = true;
+    // The launcher hides and waits (waitForGame): the game's menu can bring
+    // it back, to choose another
+}
+
+// While the game started by PLAY runs: the window hidden, nothing drawn.
+// When it ends, back if it asked so (its menu), else the launcher ends too.
+// True while it still runs
+bool waitForGame(Launcher& l, SDL_Window* window)
+{
+    if (!l.playing)
+        return false;
+    if (!(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN))
+        SDL_HideWindow(window);
+    int code = 0;
+    if (!SDL_WaitProcess(l.playing, false, &code)) {
+        SDL_Event event;
+        if (SDL_WaitEventTimeout(&event, 100))
+            while (SDL_PollEvent(&event)) {
+            }
+        return true;
+    }
+    SDL_DestroyProcess(l.playing);
+    l.playing = nullptr;
+    if (code == platform::kBackToLauncherCode) {
+        SDL_ShowWindow(window);
+        SDL_RaiseWindow(window);
+    } else {
+        l.quit = true;
+    }
+    return false;
 }
 
 // --- Drawing, in units of the design (U) -------------------------------------------
@@ -1170,6 +1206,10 @@ int main(int argc, char* argv[])
 
     int frames = 0;
     while (!l.quit) {
+        if (waitForGame(l, window))
+            continue;
+        if (l.quit)
+            break;
         SDL_Event event;
         if (testing) {
             while (SDL_PollEvent(&event))

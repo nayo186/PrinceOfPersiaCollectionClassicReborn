@@ -84,6 +84,7 @@ void Play::start(const PrinceExe& exe, const Level& level, const LevelGraphics& 
     haveSword_ = number != 1;
     find_level_door_in_start_room();
     marks_ = RedrawMarks();
+    smoothDrawnRoom_ = -1;   // (the smooth motion: nothing to draw between)
     drawnRoom_ = 0;
     nextRoom_ = kid_.room;
     check_the_end();

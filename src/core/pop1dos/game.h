@@ -40,14 +40,28 @@ public:
     // keys held down. Returns false if something cannot be read; `error` says why.
     bool tick(const HeldControls& held, std::string& error);
 
-    // True once Ctrl+Q has asked to leave (1cc8:0e31 calls 1cc8:0c76).
+    // True once Ctrl+Q has asked to leave (1cc8:0e31 calls 1cc8:0c76), or
+    // the menu's last line.
     bool wantsQuit() const { return quit_; }
+    // Not the original's: started by the launcher, the menu's last line
+    // goes back to it (backToLauncher()); Ctrl+Q still leaves.
+    void setFromLauncher(bool on) { menu_.setFromLauncher(on); fromLauncher_ = on; }
+    // True when the game ends to go back to the launcher.
+    bool backToLauncher() const { return backToLauncher_; }
 
     // The sounds (for tests).
     const Sound& sound() const { return sound_; }
 
     // The picture to show (with the menu over it while it is open).
     const platform::IndexedFrame& frame() const;
+    // Ours: what frame() has to show over it, finer than its pixels (the
+    // menu's pad), or nullptr; its version changes with its pixels.
+    const platform::RgbFrame* frameOverlay() const { return menu_.overlay(); }
+    int frameOverlayVersion() const { return menu_.overlayVersion(); }
+    // Not the original's (the smooth motion option): how far the time is
+    // into the tick after the last one run (0-1), for the picture between
+    // two frames of play.
+    void setTickFraction(double fraction) { tickFraction_ = fraction; }
 
     // The player's options: the sound's are used at once.
     const Settings& settings() const { return settings_; }
@@ -88,6 +102,8 @@ private:
     int sceneLevel_ = 0;        // the level after the scene
     bool sceneKey_ = false;     // a key pressed during a scene
     bool quit_ = false;
+    bool fromLauncher_ = false;
+    bool backToLauncher_ = false;
     PrinceExe exe_;             // for the sound tables
     Sound sound_;
     TitleSequence title_;
@@ -95,6 +111,10 @@ private:
     Play play_;
     int ticksInFrame_ = 0;      // ticks since the last frame of play
     bool framePlayed_ = false;
+    double tickFraction_ = 0;   // setTickFraction
+    int framesDrawnSeen_ = 0;   // Play::framesDrawn() after the last frame of play
+    bool frameDrawnNew_ = false; // the last frame of play drew a picture
+    mutable platform::IndexedFrame smoothFrame_;
     Settings settings_;
     bool settingsChanged_ = false;
     GameMenu menu_;

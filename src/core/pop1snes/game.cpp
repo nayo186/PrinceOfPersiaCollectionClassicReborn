@@ -8,12 +8,6 @@
 
 namespace pop1snes {
 
-namespace {
-// The pad word's Start: in the start, still to the menu's screen when the
-// story's skip (ours) is on
-constexpr uint16_t kStartButton = 0x1000;
-} // namespace
-
 bool Game::start(const std::string& folder, const std::string& translation, std::string& error,
                  std::string& warning)
 {
@@ -102,11 +96,7 @@ void Game::tick()
     }
     // 03:803c (03:93a9): after the hall, the princess's scene (02:c821)
     if (storyScene_) {
-        if (pressed_ && skipScenes_ && !(pressed_ & kStartButton)) {
-            // ours: the scene at its end at once (its last frame done), then
-            // its text as below
-            play_->sceneToEnd();
-        } else if (pressed_) {
+        if (pressed_) {
             // 02:cf51: a button ends it, and the start (03:93b3: the menu's screen)
             storyScene_ = false;
             play_.reset();
@@ -114,10 +104,9 @@ void Game::tick()
             console_->sound.stopSongs();
             menuScreen();
             return;
-        } else {
-            play_->tick();
-            console_->frameInterrupt();
         }
+        play_->tick();
+        console_->frameInterrupt();
         if (play_->sceneOver()) {
             storyScene_ = false;
             play_.reset();
@@ -132,33 +121,7 @@ void Game::tick()
         inEnding_ = false;
     if (inEnding_ && pressed_)
         ending_->press();
-    if (pressed_ && !inMenuScreen_ && !inEnding_ && skipScenes_ && inStory_ && !(pressed_ & kStartButton)) {
-        // ours: the start (logo, title, story) played on at once to its next
-        // scene (or to its end), its frames not shown; then on as usual.
-        // Start still goes to the menu's screen. Not in a scene's first
-        // second (still black, unpacking): it would skip a scene not seen yet
-        constexpr int kSceneJustBegun = 60;
-        if (sinceMark_ >= kSceneJustBegun) {
-            script_.clearMark();
-            constexpr int kMostFrames = 60 * 60 * 5;
-            // the music taken on with them, silently (the sound unit run
-            // each frame, as tick() does)
-            console_->sound.setDiscard(true);
-            for (int frame = 0; frame < kMostFrames && !script_.marked() && !script_.done(); ++frame) {
-                if (frame > 0)
-                    console_->sound.runFrame();
-                script_.run();
-                console_->frameInterrupt();
-            }
-            console_->sound.setDiscard(false);
-            script_.clearMark();
-            sinceMark_ = 0;
-            return;
-        }
-        pressed_ = 0;   // the scene just begun: the button does nothing
-    }
     if (pressed_ && !inMenuScreen_ && !inEnding_) {
-        inStory_ = false;
         script_.clear();
         console_->stopFade();
         console_->sound.stopSongs();
@@ -170,9 +133,6 @@ void Game::tick()
             startStep_ = 0;
             storyScene_ = true;
             play_ = std::make_unique<Play>(*console_, *sprites_, *menus_);
-            // the buttons held already (a skip's, still down) are not new
-            // presses for the scene
-            play_->setPad(held_);
             play_->startScene(0, 0);
             return;
         }
@@ -180,7 +140,6 @@ void Game::tick()
             // 03:8056: songs stopped, a wait, then the demo's level (0x15,
             // its moves' place cleared: $0a75-$0b74) played by itself
             startStep_ = 0;
-            inStory_ = false;
             console_->sound.stopSongs();
             script_.add([this] {
                 for (uint32_t k = 0; k < 0x100; ++k)
@@ -197,18 +156,10 @@ void Game::tick()
         else
             intro_->start();
         afterDemo_ = false;
-        inStory_ = true;
-        script_.mark();   // our skip: the story is the next scene
         story_->start();
         startStep_ = 1;
     }
     script_.run();
-    if (script_.marked()) {
-        script_.clearMark();
-        sinceMark_ = 0;
-    } else {
-        ++sinceMark_;
-    }
     console_->frameInterrupt();
 }
 
@@ -229,7 +180,6 @@ void Game::menuScreen()
 {
     script_.clear();
     inMenuScreen_ = true;
-    inStory_ = false;
     startStep_ = 0;
     script_.add([this] {
         Console& c = *console_;

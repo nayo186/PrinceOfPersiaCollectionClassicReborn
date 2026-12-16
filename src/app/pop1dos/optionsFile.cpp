@@ -1,11 +1,13 @@
 #include "app/pop1dos/optionsFile.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 
 #include "platform/userData.h"
+#include "util/pictureFilter.h"
 
 namespace {
 using pop1dos::GraphicsMode;
@@ -67,6 +69,20 @@ pop1dos::Settings loadOptions()
             settings.crtFilter = value == "1";
         else if (name == "exactPixels")
             settings.exactPixels = value == "1";
+        else if (name == "filter")
+            settings.pictureFilter = std::clamp(std::atoi(value.c_str()), 0, util::kPictureFilters - 1);
+        else if (name == "pad") {
+            // padActions, by button: "0,-1,..."
+            size_t at = 0;
+            for (int& action : settings.padActions) {
+                if (at >= value.size())
+                    break;
+                action = std::clamp(std::atoi(value.c_str() + at), -1, pop1dos::kPadActions - 1);
+                const size_t comma = value.find(',', at);
+                at = comma == std::string::npos ? value.size() + 1 : comma + 1;
+            }
+        } else if (name == "fps")
+            settings.fps = value == "30" ? 30 : value == "60" ? 60 : value == "120" ? 120 : 0;
         else if (name == "graphics")
             settings.graphics = GraphicsMode(indexOf(kGraphicsNames, kGraphicsCount, value, int(settings.graphics)));
         else if (name == "sound") {
@@ -116,6 +132,12 @@ bool saveOptions(const pop1dos::Settings& settings)
     std::fprintf(file, "graphics=%s\n", kGraphicsNames[int(settings.graphics)]);
     std::fprintf(file, "crt=%d\n", settings.crtFilter ? 1 : 0);
     std::fprintf(file, "exactPixels=%d\n", settings.exactPixels ? 1 : 0);
+    std::fprintf(file, "filter=%d\n", settings.pictureFilter);
+    std::fprintf(file, "fps=%d\n", settings.fps);
+    std::string pad;
+    for (const int action : settings.padActions)
+        pad += (pad.empty() ? "" : ",") + std::to_string(action);
+    std::fprintf(file, "pad=%s\n", pad.c_str());
     std::fprintf(file, "sound=%s\n", kSoundNames[int(settings.sound)]);
     std::fprintf(file, "musicVolume=%d\n", settings.musicVolume);
     std::fprintf(file, "effectsVolume=%d\n", settings.effectsVolume);

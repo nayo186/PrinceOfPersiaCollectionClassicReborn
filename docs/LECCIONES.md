@@ -576,3 +576,50 @@ efecto.
   se pasaron a leer de la ROM, como hace su propio código. Un parche que
   cambie código, no datos, no tendría efecto en un motor así.
 
+## Movimiento suave sin tocar el ritmo del juego (2026-12-16)
+
+Un juego que avanza a pocos cuadros por segundo (*Prince of Persia* de DOS,
+12) se puede mostrar a la velocidad de la pantalla sin cambiar su lógica:
+
+- **Qué funcionó**: guardar, en cada cuadro de juego, lo que se dibuja antes
+  de los personajes (la habitación), la lista de cosas que se mueven (con
+  quién es cada una) y las marcas de qué baldosas se pintan encima. Entre dos
+  cuadros, volver a pintar esa lista con cada cosa desplazada hacia su sitio
+  anterior, la fracción de tiempo que falta. Así las baldosas delanteras
+  (columnas, puertas) siguen tapándolas bien; se juntan las marcas de los dos
+  cuadros para que también tapen el sitio de antes.
+- **Emparejar** cada cosa con ella misma en el cuadro anterior por dueño
+  (el cuerpo decide; la espada y la sangre de un personaje se mueven igual
+  que él), y no moverla si cambió de habitación o saltó demasiado (un salto
+  así es un sitio nuevo, no un movimiento).
+- **Seguir el cuerpo, no el dibujo**: la primera versión seguía el borde del
+  dibujo, y cada postura tiene otro ancho y otro encuadre (y mirando a la
+  derecha el borde es el derecho): al cambiar de movimiento o girarse daba
+  un tirón. Lo que funcionó: el centro de los puntos visibles de cada dibujo
+  (en espejo si mira al otro lado) y la línea de los pies. Medido siguiendo
+  los colores del personaje en una captura por tick: ningún salto de más de
+  3 píxeles al arrancar, frenar, girarse, saltar o agacharse (sin la opción,
+  19, uno de 24).
+- **Lo que no se puede**: inventar dibujos intermedios. La animación sigue
+  cambiando de dibujo al ritmo del juego; solo se desliza la posición.
+- **Precio**: la imagen va un cuadro de juego por detrás (hace falta conocer
+  el siguiente para ir hacia él). Por eso es una opción, apagada de entrada.
+- **Pausa**: si un cuadro de juego no dibujó nada nuevo, se muestra el último
+  tal cual (si no, se repetiría el último tramo una y otra vez).
+- **Lo que se abre** (rejas, puertas) se dibuja con su apertura a mitad de
+  camino, volviendo a pintar la habitación con una copia del nivel. Si la
+  apertura cambia menos de un píxel por cuadro (la reja que sube), no hay
+  nada que repartir: ya va todo lo suave que se puede.
+- **Como opción de FPS** (ORIGINAL, 30, 60, 120) y no un sí/no: el jugador
+  elige cuántas imágenes por segundo; el techo es el refresco de la pantalla
+  (con sincronía vertical; sin ella saldrían imágenes cortadas).
+
+
+## Un dibujo de alta resolución en un menú de 320x200 (2026-12-16)
+
+- **Qué no funcionó:** reducir el dibujo del mando al tamaño del juego (124 px de ancho, 4 colores): se distinguía todo, pero quedaba feo y muy pixelado al lado de un dibujo pensado fino.
+- **Qué funcionó:** una capa encima del cuadro, 4 veces más fina (1280x800 para un cuadro de 320x200), con transparencia: el menú dibuja ahí el mando (16 colores con sus bordes suavizados) y las líneas a cada botón (con bordes suaves, calculando cuánto cubre la línea cada píxel), y la ventana la estira suave sobre el mismo rectángulo que el cuadro. Los textos siguen en el cuadro con la letra del juego, así que todo encaja con el resto del menú. La capa se rehace solo cuando cambia la fila elegida, y la ventana solo la vuelve a subir cuando cambia su versión.
+- **Pedir el dibujo:** solo con líneas sobre fondo negro, márgenes amplios y una imagen de referencia de las proporciones. Pedir «líneas gruesas para que se vea pequeño» o forzar detalles (gatillos más altos, vista desde arriba) daba dibujos peores.
+- **Guardarlo como código:** una herramienta escribe un `.inc` con la paleta, los píxeles en tramos (cuántos y de qué color) y el centro de cada botón; el programa no necesita archivos de imágenes al lado y el dibujo de origen se queda en `assets/`.
+- **Cambiar botones:** los botones guardan su acción y, al elegir uno nuevo, los dos se la cambian; así nunca hay dos botones con la misma. En el menú, A, B y Start hacen siempre lo mismo (elegir, volver), sea cual sea su acción en el juego, para que nadie se quede sin poder salir.
+- **Clics en pruebas:** el menú sabe dónde está cada línea al dibujarse; las pruebas que no dibujan entre pasos deben dibujar el cuadro antes de un clic simulado.
