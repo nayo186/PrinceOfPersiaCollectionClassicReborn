@@ -239,19 +239,43 @@ fs::path findPackageRoot(const fs::path& unpacked)
     return fs::path();
 }
 
-// The package's files at its top (never UserData) take the place of the old
-// ones, which go to Update\old; all or nothing
+// The package's folders that come whole from us: their files are replaced
+// one by one as the ones at the top (a file a player added stays). Never
+// Game (the player's copy) nor UserData.
+const char* const kOurFolders[] = { "Languages", "licenses" };
+
+// The package's files to put in place: those at its top and those in our
+// folders, as paths from the package's top
+std::vector<fs::path> packageFiles(const fs::path& root)
+{
+    std::vector<fs::path> files;
+    std::error_code ec;
+    for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
+        const fs::path name = entry.path().filename();
+        if (entry.is_regular_file(ec) && name != kUserDataName)
+            files.push_back(name);
+    }
+    for (const char* folder : kOurFolders)
+        for (const fs::directory_entry& entry : fs::directory_iterator(root / folder, ec))
+            if (entry.is_regular_file(ec))
+                files.push_back(fs::path(folder) / entry.path().filename());
+    return files;
+}
+
+// The package's files take the place of the old ones, which go to
+// Update\old; all or nothing
 bool replaceFiles(const fs::path& root, const fs::path& oldFolder)
 {
     const fs::path target = fs::u8path(programFolder());
     std::error_code ec;
     fs::create_directories(oldFolder, ec);
-    std::vector<std::pair<fs::path, bool>> done;  // file name, an old one was moved
+    for (const char* folder : kOurFolders)
+        fs::create_directories(oldFolder / folder, ec);
+    std::vector<std::pair<fs::path, bool>> done;  // file, an old one was moved
     bool ok = true;
-    for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
-        const fs::path name = entry.path().filename();
-        if (!entry.is_regular_file(ec) || name == kUserDataName)
-            continue;
+    for (const fs::path& name : packageFiles(root)) {
+        if (name.has_parent_path())
+            fs::create_directories(target / name.parent_path(), ec);
         const bool hadOld = fs::exists(target / name, ec);
         if (hadOld) {
             fs::rename(target / name, oldFolder / name, ec);
@@ -260,7 +284,7 @@ bool replaceFiles(const fs::path& root, const fs::path& oldFolder)
                 break;
             }
         }
-        fs::rename(entry.path(), target / name, ec);
+        fs::rename(root / name, target / name, ec);
         if (ec) {
             if (hadOld)
                 fs::rename(oldFolder / name, target / name, ec);

@@ -379,3 +379,23 @@ nada mientras suena.
   empezar si se acaba, cuando la reserva está hecha.
 - **Comprobado**: la demo sigue igual (554 de 554) y la grabación de prueba
   suena; la prueba de oído, del usuario en WSL.
+
+## El actualizador no actualizaba las traducciones (2026-12-17)
+
+- **Qué pasó**: al actualizar desde el launcher se cambiaban los programas,
+  pero no la carpeta `Languages` (ni `licenses`): una traducción corregida
+  en una versión nueva no llegaba a quien actualizaba.
+- **Por qué**: el actualizador solo reemplazaba los archivos sueltos de
+  arriba del paquete y se saltaba todas las carpetas (para no tocar `Game`,
+  donde está la copia del jugador).
+- **Arreglo**: `Languages` y `licenses`, que vienen enteras de nosotros, se
+  actualizan archivo por archivo como los programas (lo viejo a
+  `Update\old`, todo o nada); un archivo que añadió el jugador allí se
+  queda; `Game` y `UserData` nunca se tocan.
+- **Comprobado**: una copia de las funciones compilada aparte, sobre una
+  carpeta de juego de mentira: cambia programas, traducciones y licencias,
+  conserva una traducción del jugador, no toca `Game` ni `UserData`, guarda
+  lo viejo; con un fallo provocado, todo queda como estaba.
+- **Ojo**: la actualización la hace el launcher que ya está instalado, así
+  que el arreglo sirve desde la actualización que haga un launcher que ya
+  lo tenga (desde 0.0.5 hacia la siguiente).

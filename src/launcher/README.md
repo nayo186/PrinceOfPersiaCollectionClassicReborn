@@ -20,7 +20,7 @@ column, the newest version of the collection when there is one.
 | `knownFilesDos.h/.cpp` | The DOS files by size and CRC-32: which version a folder holds (1.3, 1.0, or the 1.0 in Spanish) and which files are missing or different. |
 | `knownFilesSnes.h/.cpp` | The Super Nintendo's ROM by its CRC-32 (American or Japanese; only the American one plays for now). |
 | `launcherText.h/.cpp` | The launcher's texts in English, Spanish, French, Portuguese and Russian (the Cyrillic of the Cinzel titles taken from Inter). |
-| `updater.h/.cpp` | Looks for a newer release on GitHub and installs it (curl and tar of Windows); development builds (`POP_VERSION` "dev") never look. Once an update is installed its notice covers the launcher ("the launcher will close: open it again"), with only the button that closes it, so that the old one cannot go on. |
+| `updater.h/.cpp` | Looks for a newer release on GitHub and installs it (curl and tar of Windows): the programs and files at the package's top, and the files of `Languages` and `licenses` one by one (a file a player added there stays; never `Game` nor `UserData`), all or nothing; development builds (`POP_VERSION` "dev") never look. Once an update is installed its notice covers the launcher ("the launcher will close: open it again"), with only the button that closes it, so that the old one cannot go on. |
 | `folderDialog.h/.cpp` | Explorer's folder dialog. |
 | `launcherAssets.h`, `embedFiles.cmake` | The fonts compiled into the program. |
 | `assets/fonts/` | Inter and Cinzel (SIL Open Font License, their licenses next to them). |
