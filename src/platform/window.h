@@ -20,6 +20,7 @@ struct KeyPress {
     bool shift = false;
     bool ctrl = false;
     bool alt = false;
+    int scancode = 0;   // the key's place on the keyboard (SDL's scancode)
     bool pad = false;   // a pad's button, standing for the key (0: none)
     int padButton = -1; // which (PadButton), or -1
     // A click of the mouse's left button on the frame, at this pixel of it
@@ -53,12 +54,27 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys);
 // The keys held down right now (all up while the window is not in front).
 HeldKeys heldKeys();
 
+// True while the window has the keyboard's focus (without it, the keys and
+// the pad are not read: another program is in use)
+bool windowHasFocus();
+
 // A console's pad held right now (all up while the window is not in front):
-// the pad's buttons (padConsoleButtons) and, on the keyboard, the arrows
-// (and keypad) as the directional pad, Shift as A, Space as B, Ctrl as X,
-// T as Y, Q as L, W as R, Enter as Start (not with Alt) and Esc or
-// Backspace as Select
-ConsoleButtons consoleButtons();
+// the pad's buttons (padConsoleButtons) and the keys of setConsoleKeys (a
+// key with Enter's place not with Alt: Alt+Enter is the full screen); or,
+// `asAtFirst`, the keys and the pad's buttons as at first, whatever was
+// changed (so that a menu that changes them can always be used)
+ConsoleButtons consoleButtons(bool asAtFirst = false);
+
+// The key (SDL's scancode, by its place on the keyboard) of each of the
+// console's buttons, by ConsoleButton. At first: the arrows, Shift as A,
+// Space as B, Ctrl as X, T as Y, Q as L, W as R, Esc as Select and Enter
+// as Start; while a button keeps that key, its twin also works (the
+// keypad's arrows and Enter, the right Shift and Ctrl, Backspace for Esc)
+std::array<int, kConsoleButtons> defaultConsoleKeys();
+void setConsoleKeys(const std::array<int, kConsoleButtons>& keys);
+
+// A key's name (by its scancode), in capitals ("LEFT SHIFT")
+std::string keyName(int scancode);
 
 // Full screen (the desktop's size: the screen's resolution never changes)
 // or back to the window.

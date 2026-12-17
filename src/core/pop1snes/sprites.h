@@ -52,6 +52,21 @@ public:
     // $0344: the size of the last drawing drawn (width low, height high)
     int lastSize() const { return size_; }
 
+    // Ours, for the smooth motion (the FPS option): the sprites drawn from
+    // now on belong to this one (1 to 7: the people; 0 nobody)...
+    void setOwner(int owner) { owner_ = owner; }
+    // ...whose height in the game is this (its y, not its drawing's, whose
+    // lowest point goes up and down with each pose). The first call of a
+    // frame counts. Across, each one is followed by the middle of what
+    // shows of it.
+    void setAnchor(int y);
+    // Moves each one's sprites in `oam` (a copy of the sprite table) to
+    // where it would be between its place before and its place now:
+    // `fraction` of the frame after this one gone (0-1). The game moves
+    // its people once a turn (4 frames); a jump too large (another room)
+    // is not smoothed.
+    void moveBetweenTurns(std::array<uint8_t, 544>& oam, double fraction) const;
+
 private:
     void unpack(int frame);                       // 00:ef01
     void unpackTile(uint32_t& p, uint32_t at);    // 00:ef6b, half of it (00:ef74)
@@ -64,7 +79,17 @@ private:
         uint8_t x = 0, y = 0, tile = 0, attributes = 0;
         uint8_t order = 0;   // bit 7 large, bit 6 x's 9th bit, 0-5 depth
         uint8_t next = 0;
+        uint8_t owner = 0;   // ours (setOwner)
     };
+    // Ours: where each owner was and is, frame by frame
+    struct Track {
+        bool present = false;         // drawn the frame before
+        int x = 0, y = 0;             // its place now
+        int fromX = 0, fromY = 0;     // before its last move
+        int since = 99;               // frames since it moved
+        int interval = 4;             // frames between its last two moves
+    };
+    static constexpr int kOwners = 8;
 
     Console& console_;
     std::array<Entry, 128> entries_{};
@@ -72,8 +97,13 @@ private:
     int first_ = 0;                   // 7f:f3a5
     int slot_ = 0;                    // $0342: the next free slot
     std::array<bool, 0x68> used_{};   // 7f:df10: slots used this frame
-    uint16_t size_ = 0;
-    int rowsSent_ = 0;                // store rows sent at the last endFrame               // $0344: the last drawing's size
+    uint16_t size_ = 0;               // $0344: the last drawing's size
+    int rowsSent_ = 0;                // store rows sent at the last endFrame
+    int owner_ = 0;
+    std::array<Track, kOwners> tracks_{};
+    std::array<uint8_t, 128> oamOwner_{};   // the owner of each sprite of the table
+    std::array<bool, kOwners> anchored_{};  // this frame: setAnchor called
+    std::array<int, kOwners> anchorY_{};
 };
 
 } // namespace pop1snes

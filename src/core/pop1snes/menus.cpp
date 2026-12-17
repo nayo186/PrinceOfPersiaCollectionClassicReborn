@@ -1,5 +1,7 @@
 #include "core/pop1snes/menus.h"
 
+#include "core/pop1snes/optionsMenu.h"
+
 #include <algorithm>
 #include <cstring>
 
@@ -9,7 +11,6 @@ namespace {
 constexpr uint32_t kMap = 0x7ee000, kKeptMap = 0x7ef800;   // BG3's map and its copy
 constexpr uint32_t Level = 0x7e0579, NextLevel = 0x7e0544;
 constexpr uint32_t Buttons = 0x7e0e1d;          // 6 buttons' actions, then the repeat ($0e23)
-constexpr uint32_t Repeat = 0x7e0e23;
 constexpr uint32_t Entered = 0x7e0e2d;          // the password typed (and the options' copy)
 constexpr uint32_t Length = 0x7e0e3a, Place = 0x7e0e3b;
 constexpr uint32_t Checked = 0x7e0e4d;          // the letters checked
@@ -21,7 +22,6 @@ constexpr uint32_t kLetters = 0x02dc38;         // the password's 32 letters
 constexpr uint32_t kFirstPassword = 0x02ddf2;
 constexpr uint32_t kGrid = 0x02d583;            // the entry's 40 letters and keys
 constexpr uint32_t kGridColumns = 0x02d5ab, kGridRows = 0x02d5d3;
-constexpr uint32_t kOptionColumns = 0x02e2e7, kOptionRows = 0x02e2f8;
 constexpr int kTimeOver = 0xc738;               // 01:e93b: no time left from here
 
 std::vector<uint8_t> place(int column, int row)
@@ -207,9 +207,31 @@ void Menus::tick(uint16_t held, uint16_t pressed)
             releaseWait_ = false;
         return;
     }
-    // 00:8eba: a button pressed this frame
-    if (!stack_.empty() && pressed)
+    if (stack_.empty())
+        return;
+    stack_.back()->frame();
+    // 00:8eba: a button pressed this frame (ours: not while a key or a
+    // pad's button is waited for)
+    if (pressed && !waitingControl && !stack_.empty())
         stack_.back()->key(keyOf(pressed));
+}
+
+void Menus::click(int x, int y)
+{
+    if (stack_.empty() || releaseWait_ || waitingControl || x < 0 || y < 0)
+        return;
+    int row = y / 8;
+    // 00:8acc: the screen upside down: the windows' rows from below (tile
+    // row t shown at 25 - t)
+    if (at(0x7e04db) != 0)
+        row = 25 - row;
+    stack_.back()->click(x / 8, row);
+}
+
+void Menus::giveControl(bool pad, int code)
+{
+    if (!stack_.empty() && waitingControl)
+        stack_.back()->control(pad, code);
 }
 
 // --- Time -----------------------------------------------------------------------------
@@ -480,6 +502,18 @@ void Menus::recordBestTime()
 
 namespace {
 
+// Ours: the menus' last line, back to the launcher (LAUNCHER) when it
+// started the game, else QUIT (SALIR in Spanish): the windows have room for
+// 10 letters
+void exitLine(Menus& m, int row)
+{
+    const char* label = m.fromLauncher ? "LAUNCHER" : m.spanish ? "SALIR" : "QUIT";
+    std::vector<uint8_t> text = {1, 0, uint8_t(row), ' '};
+    text.insert(text.end(), label, label + std::strlen(label));
+    text.push_back(0);
+    m.print(text);
+}
+
 bool trainingLevel(int level)
 {
     return level >= 0x16 && level < 0x1b;
@@ -509,169 +543,6 @@ struct BestTimesScreen : Menus::Screen {
         m.soundClose();
         m.closeWindow();
         m.waitRelease();
-        m.finish();
-    }
-};
-
-// 02:ddfd: the options
-struct OptionsScreen : Menus::Screen {
-    using Screen::Screen;
-    int saved = 0;
-    void open() override
-    {
-        saved = m.cursor;
-        m.cursor = 0;
-        // 02:e0e9: the buttons and the sound kept, to put back on cancel
-        m.at(0x7e0e35) = m.at(Mono);
-        for (uint32_t k = 0; k < 6; ++k)
-            m.at(Entered + k) = m.at(Buttons + k);
-        m.soundOpen();
-        m.openWindow(3, 6, 0x19, 0x0f, true);
-        draw();
-    }
-    // 02:dfc2: everything written, then the cursor
-    void draw()
-    {
-        m.printRom(0x02e1dd);
-        for (int y = 0; y < 6; ++y) {
-            const int v = m.at(Buttons + uint32_t(y));
-            // 02:e00b: the button's move
-            m.print(place(3, y + 2));
-            uint32_t label = 0x02e255;
-            if (v & 0x04)
-                label = 0x02e262;
-            else if (v & 0x10)
-                label = 0x02e26f;
-            else if (v & 0x20)
-                label = 0x02e27c;
-            else if (v & 0x40)
-                label = 0x02e289;
-            else if (v & 0x80)
-                label = 0x02e296;
-            else if (m.at(Debug) >= 2 && (v & 0x08))
-                label = 0x02e2a3;
-            m.printRom(label);
-            // 02:e093: in a fight
-            m.print(place(0x11, y + 2));
-            m.printRom(v & 1 ? 0x02e2b7 : v & 2 ? 0x02e2be : 0x02e2b0);
-        }
-        m.printRom(m.at(Mono) ? 0x02e2cf : 0x02e2c5);
-        m.printRom(m.at(Repeat) ? 0x02e2d9 : 0x02e2e0);
-        cursor(0x7f);
-        m.sendMap();
-    }
-    void cursor(int letter)
-    {
-        const uint32_t c = uint32_t(m.cursor);
-        m.mark(m.console().rom().byte(kOptionColumns + c), m.console().rom().byte(kOptionRows + c), letter);
-    }
-    void key(int code) override
-    {
-        cursor(0x20);
-        if (code)
-            m.soundMove();
-        int& c = m.cursor;
-        int result = 0;
-        switch (code) {
-        case 3:   // 02:df5a: down
-            c = c == 0x0f ? 0x10 : c == 0x10 ? 0x0c : c == 5 || c == 0x0b ? 0x0f : c < 0x0b ? c + 1 : c == 0x0e ? 6 : 0;
-            break;
-        case 4:   // 02:df92: up
-            c = c == 0 ? 0x0c : c == 6 ? 0x0e : c == 0x0f ? 5 : c == 0x10 ? 0x0f : c >= 0x0c ? 0x10 : c - 1;
-            break;
-        case 2:   // 02:df02: left
-            c = c < 6 ? c + 6 : c < 0x0c ? c - 6 : c == 0x0c ? 0x0e : c >= 0x0f ? c : c - 1;
-            break;
-        case 1:   // 02:df2e: right
-            c = c < 6 ? c + 6 : c < 0x0c ? c - 6 : c == 0x0e ? 0x0c : c >= 0x0f ? c : c + 1;
-            break;
-        case 5:
-        case 6: result = 0xff; break;
-        case 8: result = 0xfe; break;
-        case 9: result = c + 1; break;
-        default: break;
-        }
-        if (result == 0) {
-            cursor(0x7f);
-            m.sendMap();
-            return;
-        }
-        if (result >= 0xfe) {
-            cancel();
-            return leave();
-        }
-        const int item = result - 1;
-        if (item >= 0x11) {
-            cursor(0x7f);
-            m.sendMap();
-            return;
-        }
-        if (item < 0x0c) {
-            change(item);
-        } else if (item == 0x0c) {
-            // 00:99cc: OK, the buttons kept
-            for (uint32_t k = 0; k < 8; ++k)
-                m.at(KeptButtons + k) = m.at(Buttons + k);
-            return leave();
-        } else if (item == 0x0d) {
-            cancel();
-            return leave();
-        } else if (item == 0x0e) {
-            // 02:e1ca: initialize
-            buttonDefaults(m);
-            m.at(Mono) = 0;
-            m.console().sound.setMono(0);
-            m.at(Repeat) = 0;
-        } else if (item == 0x0f) {
-            m.at(Mono) = m.at(Mono) ? 0 : 0xff;   // 02:e1a8
-            m.console().sound.setMono(m.at(Mono));
-        } else {
-            m.at(Repeat) = m.at(Repeat) ? 0 : 0xff;   // 02:e1bb
-        }
-        draw();
-    }
-    // 02:e11a: the next move of a button, or its use in a fight
-    void change(int item)
-    {
-        if (item < 6) {
-            uint8_t& v = m.at(Buttons + uint32_t(item));
-            int next;
-            if (v & 0x10)
-                next = 0x60;
-            else if (v & 0x20)
-                next = 0x40;
-            else if (v & 0x40)
-                next = 0x80;
-            else if (v & 0x80)
-                next = 0x00;
-            else if ((v & 0xfc) == 0)
-                next = 0x04;
-            else if (m.at(Debug) >= 2 && (v & 0x04))
-                next = 0x08;
-            else
-                next = 0x50;
-            v = uint8_t((v & 3) | next);
-        } else {
-            uint8_t& v = m.at(Buttons + uint32_t(item - 6));
-            const int next = (v & 1) ? 2 : (v & 2) ? 0 : 1;
-            v = uint8_t((v & 0xfc) | next);
-        }
-    }
-    // 02:e0d7: the buttons and sound as they were
-    void cancel()
-    {
-        m.at(Mono) = m.at(0x7e0e35);
-        m.console().sound.setMono(m.at(Mono));
-        for (uint32_t k = 0; k < 6; ++k)
-            m.at(Buttons + k) = m.at(Entered + k);
-    }
-    // 02:de70
-    void leave()
-    {
-        m.soundClose();
-        m.closeWindow();
-        m.waitRelease();
-        m.cursor = saved;
         m.finish();
     }
 };
@@ -857,28 +728,39 @@ struct TitleMenuScreen : Menus::Screen {
     void show()   // 00:9163
     {
         m.soundOpen();
-        m.openWindow(3, 3, 0x0d, 8, true);
+        m.openWindow(3, 3, 0x0d, 9, true);   // (ours: a row more, for the exit)
         m.printRom(0x00925c);
+        exitLine(m, 6);
         cursor(0x7f);
         m.sendMap();
     }
     void cursor(int letter) { m.mark(0, m.cursor + 1, letter); }
+    // Ours: a click on a line (the window's letters from column 4, its
+    // lines from row 5), as A on it
+    void click(int column, int row) override
+    {
+        if (column < 4 || column > 14 || row < 5 || row > 10)
+            return;
+        cursor(0x20);
+        m.cursor = row - 5;
+        key(9);
+    }
     void key(int code) override
     {
         cursor(0x20);
         if (code)
             m.soundMove();
         int result = 0;
-        switch (code) {   // 00:9205
-        case 3: m.cursor = (m.cursor + 1) % 5; break;
-        case 4: m.cursor = m.cursor ? m.cursor - 1 : 4; break;
+        switch (code) {   // 00:9205 (ours: 6 lines)
+        case 3: m.cursor = (m.cursor + 1) % 6; break;
+        case 4: m.cursor = m.cursor ? m.cursor - 1 : 5; break;
         case 5:
         case 6: result = 0xff; break;
         case 8: result = 0xfe; break;
         case 9: result = m.cursor + 1; break;
         default: break;
         }
-        if (result == 0 || result >= 6) {
+        if (result == 0 || result >= 7) {
             cursor(0x7f);
             m.sendMap();
             return;
@@ -892,7 +774,10 @@ struct TitleMenuScreen : Menus::Screen {
             m.at(Level) = 0x16;
             return done();
         case 4: return m.push(std::make_unique<BestTimesScreen>(m));
-        default: return m.push(std::make_unique<OptionsScreen>(m));
+        case 5: return m.push(makeOptionsMenu(m));
+        default:   // ours: the game ends (back to the launcher)
+            m.exitChosen = true;
+            return done();
         }
     }
     void resume(int) override
@@ -933,10 +818,21 @@ struct SelectMenuScreen : Menus::Screen {
             text.insert(text.end(), time.begin(), time.end());
             m.print(text);
         }
-        m.openWindow(4, 4, 0x0c, 7, false);
+        m.openWindow(4, 4, 0x0c, 8, false);   // (ours: a row more, for the exit)
         m.printRom(0x009106);
+        exitLine(m, 5);
         cursor(0x7f);
         m.sendMap();
+    }
+    // Ours: a click on a line (the window's letters from column 5, its
+    // lines from row 6), as A on it
+    void click(int column, int row) override
+    {
+        if (column < 5 || column > 14 || row < 6 || row > 10)
+            return;
+        cursor(0x20);
+        m.cursor = row - 6;
+        key(9);
     }
     // 00:9022: the level's number (training: its own number)
     void levelText()
@@ -960,9 +856,9 @@ struct SelectMenuScreen : Menus::Screen {
         if (code)
             m.soundMove();
         int result = 0;
-        switch (code) {   // 00:8fcd
-        case 3: m.cursor = (m.cursor + 1) % 4; break;
-        case 4: m.cursor = m.cursor ? m.cursor - 1 : 3; break;
+        switch (code) {   // 00:8fcd (ours: 5 lines)
+        case 3: m.cursor = (m.cursor + 1) % 5; break;
+        case 4: m.cursor = m.cursor ? m.cursor - 1 : 4; break;
         case 5:
         case 6: result = 0xff; break;
         case 8: result = 0xfe; break;
@@ -984,7 +880,10 @@ struct SelectMenuScreen : Menus::Screen {
         case 3:   // 00:901c: the game ended
             m.at(Level) = 0xfe;
             return done();
-        case 4: return m.push(std::make_unique<OptionsScreen>(m));
+        case 4: return m.push(makeOptionsMenu(m));
+        case 5:   // ours: the game ends (back to the launcher)
+            m.exitChosen = true;
+            return done();
         default: return done();
         }
     }

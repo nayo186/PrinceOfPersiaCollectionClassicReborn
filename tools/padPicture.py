@@ -1,8 +1,8 @@
-"""Makes src/core/pop1dos/padPicture.inc, the pad's picture of the
-controls' menu, from our drawing assets/padPicture.png: cropped and shrunk
-to 4 times the size it takes in the game's 320x200 (the menu draws it finer
-than the game's pixels), in 16 colours, packed in runs; with the place of
-each button in it.
+"""Makes src/platform/padPicture.inc, the pad's picture of the controls'
+menus (platform/padPicture), from our drawing assets/padPicture.png:
+cropped and shrunk to 4 times the size it takes in the DOS game's 320x200
+(the menus draw it finer than the games' pixels), in 16 colours, packed in
+runs; with the place of each button in it.
 
     python tools/padPicture.py
 """
@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "assets", "padPicture.png")
-TARGET = os.path.join(ROOT, "src", "core", "pop1dos", "padPicture.inc")
+TARGET = os.path.join(ROOT, "src", "platform", "padPicture.inc")
 
 WIDTH = 124     # in the game's pixels
 SCALE = 4       # the picture's pixels in each of them
@@ -50,23 +50,22 @@ def main():
     scale = size[0] / crop.size[0]
     with open(TARGET, "w", encoding="utf-8", newline="\n") as out:
         out.write("// Made by tools/padPicture.py from assets/padPicture.png (our own drawing):\n")
-        out.write("// the pad of the controls' menu, 4 times finer than the game's pixels.\n")
-        out.write(f"constexpr int kPadPictureWidth = {WIDTH};    // in the game's pixels\n")
-        out.write(f"constexpr int kPadPictureHeight = {height};\n")
-        out.write(f"constexpr int kPadPictureScale = {SCALE};     // the picture's pixels in each\n")
+        out.write("// the pad of the controls' menus, in its own pixels.\n")
+        out.write(f"constexpr int kPictureWidth = {size[0]};\n")
+        out.write(f"constexpr int kPictureHeight = {size[1]};\n")
         out.write("// Its 16 colours (r, g, b)\n")
-        out.write("constexpr uint8_t kPadPicturePalette[48] = {\n")
+        out.write("constexpr uint8_t kPicturePalette[48] = {\n")
         for i in range(0, 48, 12):
             out.write("    " + ", ".join(str(v) for v in palette[i:i + 12]) + ",\n")
         out.write("};\n")
         out.write("// Its pixels, row by row: runs of (how many, colour)\n")
-        out.write(f"constexpr uint8_t kPadPictureRuns[{len(runs)}] = {{\n")
+        out.write(f"constexpr uint8_t kPictureRuns[{len(runs)}] = {{\n")
         for i in range(0, len(runs), 24):
             out.write("    " + ",".join(str(v) for v in runs[i:i + 24]) + ",\n")
         out.write("};\n")
         out.write("// Each button's middle in it (x, y, in its own pixels), by PadButton; then\n")
         out.write("// the directional pad\n")
-        out.write(f"constexpr int kPadPicturePoints[{len(BUTTONS)}][2] = {{\n")
+        out.write(f"constexpr int kPicturePoints[{len(BUTTONS)}][2] = {{\n")
         for name, bx, by in BUTTONS:
             out.write(f"    {{{round((bx - box[0]) * scale)}, {round((by - box[1]) * scale)}}},  // {name}\n")
         out.write("};\n")

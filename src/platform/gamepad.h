@@ -46,18 +46,36 @@ bool gamepadEvent(const SDL_Event& event, int& key, int& button);
 // Shift (setPadKeys).
 PadKeys padKeys();
 
-// A console's pad (the Super Nintendo's): its buttons by name
+// A console's pad (the Super Nintendo's): its buttons
+enum class ConsoleButton { Up, Down, Left, Right, A, B, X, Y, L, R, Select, Start };
+constexpr int kConsoleButtons = 12;
+// Which are held, by ConsoleButton
 struct ConsoleButtons {
-    bool up = false, down = false, left = false, right = false;
-    bool a = false, b = false, x = false, y = false;
-    bool l = false, r = false, start = false, select = false;
+    std::array<bool, kConsoleButtons> held{};
+    bool& operator[](ConsoleButton button) { return held[size_t(button)]; }
+    bool operator[](ConsoleButton button) const { return held[size_t(button)]; }
 };
 
+// The pad's buttons that can stand for a console's (A to Start: not the
+// sticks pressed)
+constexpr int kPadConsoleButtons = 10;
+// The console's button (ConsoleButton, -1 none) each of the pad's gives, by
+// PadButton. At first: A, B, X and Y as their letters, LB and LT as L, RB
+// and RT as R, Back as Select, Start as Start
+std::array<int, kPadConsoleButtons> defaultPadConsoleButtons();
+void setPadConsoleButtons(const std::array<int, kPadConsoleButtons>& buttons);
+
+// The face button (PadButton A, B, X or Y, by place as gamepadEvent gives
+// them) as the one with that letter printed on it: on Nintendo's pads A is
+// on the right; a PlayStation pad's cross, circle, square and triangle are
+// A, B, X and Y. Other buttons as they are.
+int padButtonByLetter(int button);
+
 // The pad's buttons held right now, as a console's: the directional pad or
-// the left stick, the four face buttons by the letters printed on them (A
-// is the pad's A; a PlayStation pad's cross, circle, square and triangle
-// as A, B, X and Y), the shoulders L and R, Start, and Back as Select
-ConsoleButtons padConsoleButtons();
+// the left stick as the directions, and the buttons (the face ones by their
+// letters, padButtonByLetter) as setPadConsoleButtons says; or, `asAtFirst`,
+// as at first (defaultPadConsoleButtons), whatever was changed
+ConsoleButtons padConsoleButtons(bool asAtFirst = false);
 
 // Closes the pad.
 void closeGamepads();

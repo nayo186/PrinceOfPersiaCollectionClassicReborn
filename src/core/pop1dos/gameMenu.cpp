@@ -4,12 +4,12 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cmath>
 #include <cstdlib>
 
 #include "core/pop1dos/textFont.h"
 #include "core/pop1dos/translation.h"
 #include "platform/gamepad.h"
+#include "platform/padPicture.h"
 
 namespace pop1dos {
 
@@ -40,8 +40,7 @@ constexpr int kRightShift = 0x400000E5;
 
 constexpr int kWaitTicks = 3 * 60;          // for a pad's new button
 constexpr int kPadLines = 10;               // the pad's page: its buttons' lines
-
-#include "core/pop1dos/padPicture.inc"
+constexpr int kPadPictureScale = 4;         // the overlay's pixels in each of the game's
 
 int next(int value, int count, int step)
 {
@@ -69,42 +68,6 @@ int drawText(const PrinceExe& exe, platform::IndexedFrame& frame, const std::str
 {
     // The menu's lines have room over them for the capitals' accents
     return drawString(exe, frame, text, x, baseline, colour, true);
-}
-
-// A line of this width (in the picture's pixels) on a picture with
-// transparency, its edges smooth; from a point to itself, a round dot
-void overlayLine(platform::RgbFrame& picture, float x0, float y0, float x1, float y1, float width, uint32_t colour)
-{
-    const float half = width / 2;
-    const int left = std::max(0, int(std::min(x0, x1) - half - 1));
-    const int right = std::min(picture.width - 1, int(std::max(x0, x1) + half + 1));
-    const int top = std::max(0, int(std::min(y0, y1) - half - 1));
-    const int bottom = std::min(picture.height - 1, int(std::max(y0, y1) + half + 1));
-    const float dx = x1 - x0, dy = y1 - y0;
-    const float length2 = dx * dx + dy * dy;
-    for (int y = top; y <= bottom; ++y) {
-        for (int x = left; x <= right; ++x) {
-            const float cx = float(x) + 0.5f, cy = float(y) + 0.5f;
-            float t = length2 > 0 ? ((cx - x0) * dx + (cy - y0) * dy) / length2 : 0;
-            t = std::clamp(t, 0.0f, 1.0f);
-            const float ox = x0 + t * dx - cx, oy = y0 + t * dy - cy;
-            const float cover = std::clamp(half + 0.5f - std::sqrt(ox * ox + oy * oy), 0.0f, 1.0f);
-            if (cover <= 0)
-                continue;
-            // Over what is there
-            uint32_t& pixel = picture.pixels[size_t(y) * size_t(picture.width) + size_t(x)];
-            const float under = float(pixel >> 24) / 255.0f;
-            const float alpha = cover + under * (1 - cover);
-            uint32_t mixed = uint32_t(std::lround(alpha * 255)) << 24;
-            for (int shift = 0; shift < 24; shift += 8) {
-                const float a = float((colour >> shift) & 0xFF);
-                const float b = float((pixel >> shift) & 0xFF);
-                const float c = alpha > 0 ? (a * cover + b * under * (1 - cover)) / alpha : 0;
-                mixed |= uint32_t(std::lround(c)) << shift;
-            }
-            pixel = mixed;
-        }
-    }
 }
 
 // A small triangle pointing right, like the ones of the hit points
@@ -607,6 +570,8 @@ void GameMenu::drawPad(const PrinceExe& exe, platform::IndexedFrame& out) const
 
     // The picture, in the middle: drawn with its lines in the overlay, finer
     // than the game's pixels (made again when the line chosen changes)
+    const int kPadPictureWidth = platform::padPictureWidth() / kPadPictureScale;   // in the game's pixels
+    const int kPadPictureHeight = platform::padPictureHeight() / kPadPictureScale;
     const int pictureLeft = (kWidth - kPadPictureWidth) / 2;
     const int pictureTop = 30;
     const bool newOverlay = overlayCursor_ != cursor_ || overlay_.pixels.empty();
@@ -614,18 +579,8 @@ void GameMenu::drawPad(const PrinceExe& exe, platform::IndexedFrame& out) const
         overlay_.width = kWidth * kPadPictureScale;
         overlay_.height = platform::IndexedFrame::kHeight * kPadPictureScale;
         overlay_.pixels.assign(size_t(overlay_.width) * size_t(overlay_.height), 0);
-        size_t at = 0;
-        const int pictureWidth = kPadPictureWidth * kPadPictureScale;
-        const size_t pixels = size_t(pictureWidth) * size_t(kPadPictureHeight * kPadPictureScale);
-        for (size_t r = 0; r + 1 < sizeof(kPadPictureRuns) && at < pixels; r += 2) {
-            const uint8_t* rgb = &kPadPicturePalette[kPadPictureRuns[r + 1] * 3];
-            const uint32_t colour = 0xFF000000u | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
-            for (int k = 0; k < kPadPictureRuns[r] && at < pixels; ++k, ++at) {
-                const int x = pictureLeft * kPadPictureScale + int(at % size_t(pictureWidth));
-                const int y = pictureTop * kPadPictureScale + int(at / size_t(pictureWidth));
-                overlay_.pixels[size_t(y) * size_t(overlay_.width) + size_t(x)] = colour;
-            }
-        }
+        platform::drawPadPicture(overlay_, pictureLeft * kPadPictureScale, pictureTop * kPadPictureScale,
+                                 platform::padPictureColours());
         overlayCursor_ = cursor_;
         ++overlayVersion_;
     }
@@ -642,12 +597,14 @@ void GameMenu::drawPad(const PrinceExe& exe, platform::IndexedFrame& out) const
         if (newOverlay) {
             constexpr float kScale = float(kPadPictureScale);
             for (int point : points) {
-                const float px = float(pictureLeft) * kScale + float(kPadPicturePoints[point][0]);
-                const float py = float(pictureTop) * kScale + float(kPadPicturePoints[point][1]);
+                float px = 0, py = 0;
+                platform::padPicturePoint(point, px, py);
+                px += float(pictureLeft) * kScale;
+                py += float(pictureTop) * kScale;
                 const float ex = (float(end) + 0.5f) * kScale;
                 const float ey = (float(middle) + 0.5f) * kScale;
-                overlayLine(overlay_, px, py, ex, ey, selected ? 2.4f : 1.8f, lineColour);
-                overlayLine(overlay_, px, py, px, py, 7.0f, lineColour);   // a dot on the button
+                platform::drawOverlayLine(overlay_, px, py, ex, ey, selected ? 2.4f : 1.8f, lineColour);
+                platform::drawOverlayLine(overlay_, px, py, px, py, 7.0f, lineColour);   // a dot on the button
             }
         }
         // The button's name and what it does; only that if there is no room.
@@ -676,7 +633,7 @@ void GameMenu::drawPad(const PrinceExe& exe, platform::IndexedFrame& out) const
     // Left: LT, LB, Back and the moves (the left stick and the directional pad)
     for (int line = 0; line < 3; ++line)
         buttonLine(line, line, 4, false);
-    drawLabel(-1, 3, 4, false, { int(PadButton::LeftStick), 12 }, std::string(), tr("pad.move", "MOVE"));
+    drawLabel(-1, 3, 4, false, { int(PadButton::LeftStick), platform::kPadPictureDpad }, std::string(), tr("pad.move", "MOVE"));
     // Right: RT, RB, Y, X, B, A, Start
     for (int line = 3; line < kPadLines; ++line)
         buttonLine(line, line - 3, 7, true);

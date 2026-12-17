@@ -46,6 +46,11 @@ public:
     // The picture: 0xRRGGBB a point, row by row
     void render(std::vector<uint32_t>& pixels) const;
 
+    // Sprite n of the table: how many of its points are drawn on the
+    // screen (not see-through), and the sum of their x and the largest y
+    // (to follow what it shows)
+    void spritePoints(int n, int& count, long& sumX, int& bottom) const;
+
     // The layers on the main screen ($212c)
     uint8_t mainScreen() const { return mainScreen_; }
 
@@ -67,12 +72,12 @@ private:
         int layer = 5;
     };
 
-    // True where the layer (0-3 the backgrounds, 4 the sprites, 5 the
-    // colour window) is inside its windows on line `y`, point `x`
-    bool inWindows(int layer, int x, int y) const;
+    // For each point of line `y`, true where the layer (0-3 the
+    // backgrounds, 4 the sprites, 5 the colour window) is inside its windows
+    void lineWindows(int layer, int y, bool* inside) const;
 
-    void drawBackground(int index, int bitsPerPoint, std::vector<int>& colour, std::vector<int>& priority) const;
-    void drawSprites(std::vector<int>& colour, std::vector<int>& priority) const;
+    void drawBackground(int index, int bitsPerPoint, std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const;
+    void drawSprites(std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const;
     int tilePoint(uint16_t charAddress, int tile, int bitsPerPoint, int x, int y) const;
 
     std::array<Background, 4> bg_{};
@@ -103,6 +108,10 @@ private:
     const std::array<uint16_t, kHeight>* lineWindowSelects_ = nullptr;
     uint8_t scrollLatch_ = 0;
     uint8_t hScrollLatch_ = 0;
+    // render()'s work: each layer's colour number (-1 none) and priority a
+    // point, kept between pictures (not made again each time)
+    mutable std::vector<int16_t> layerColour_[5];
+    mutable std::vector<uint8_t> layerPriority_[5];
 };
 
 } // namespace util

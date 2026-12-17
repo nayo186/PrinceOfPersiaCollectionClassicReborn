@@ -36,7 +36,6 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `pcSpeaker.h/.cpp` | The PC's speaker emulated as the exe plays it (1cc8:6a6c, 6add): notes on the timer's interrupts, vibrato, sounds that start again. |
 | `settings.h` | The player's options (full screen, the graphics card, the CRT filter, the FPS, the sound device, the volumes). |
 | `gameMenu.h/.cpp` | The menu of options inside the game (Esc / Start): drawn over the darkened game with the exe's font; video, sound and controls pages (the keyboard's keys; the pad's picture with what each button does, changed with a 3-second wait for the new button or left and right, and restored). Moved with keys, the pad or clicks. |
-| `padPicture.inc` | The pad's picture of the menu (4 times finer than the game's pixels, 16 colours in runs), made by `tools/padPicture.py` from `assets/padPicture.png`; the menu draws it with its lines over the frame (`platform::setFrameOverlay`). |
 | `musicDriver.h/.cpp` | What the original's music drivers share: its sequencer, giving a song's MIDI messages at their time, ticking the driver 60 times a second, resetting it at the end. |
 | `adlibMusic.h/.cpp` | The music as the original's AdLib driver plays it, with the game's instruments (`PRINCE.DAT` resource 1), on the FM chip emulated by Nuked OPL3. |
 | `tandyMusic.h/.cpp` | The music as the original's Tandy driver plays it (1cc8:c34c): MIDI channels 0-2 on the three tones of the Tandy's chip, with the envelopes of `PRINCE.DAT` resource 2. |

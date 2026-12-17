@@ -2,8 +2,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
-#include <initializer_list>
 
 #include "platform/gamepad.h"
 #include "util/pictureFilter.h"
@@ -25,6 +26,7 @@ int scanlineHeight = 0;
 int scanlineFrameHeight = 0;  // the frame's height the shade was made for
 bool crtFilter = false;
 bool exactPixels = false;
+std::array<int, kConsoleButtons> consoleKeys = defaultConsoleKeys();
 SDL_FRect shownAt{};
 const RgbFrame* overlay = nullptr;       // over the frame (setFrameOverlay)
 int overlayVersion = 0;
@@ -257,6 +259,7 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys)
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
             KeyPress press;
             press.key = int(event.key.key);
+            press.scancode = int(event.key.scancode);
             // The keypad's +, - and Enter as the main ones
             if (event.key.key == SDLK_KP_PLUS)
                 press.key = '+';
@@ -297,29 +300,64 @@ HeldKeys heldKeys()
     return held;
 }
 
-ConsoleButtons consoleButtons()
+bool windowHasFocus()
+{
+    return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
+std::array<int, kConsoleButtons> defaultConsoleKeys()
+{
+    return {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN,   SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+            SDL_SCANCODE_LSHIFT, SDL_SCANCODE_SPACE, SDL_SCANCODE_LCTRL, SDL_SCANCODE_T,
+            SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_RETURN};
+}
+
+void setConsoleKeys(const std::array<int, kConsoleButtons>& keys)
+{
+    consoleKeys = keys;
+}
+
+std::string keyName(int scancode)
+{
+    std::string name = SDL_GetScancodeName(SDL_Scancode(scancode));
+    for (char& c : name)
+        c = char(std::toupper(static_cast<unsigned char>(c)));
+    return name;
+}
+
+ConsoleButtons consoleButtons(bool asAtFirst)
 {
     if (!window || (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) == 0)
         return {};
-    ConsoleButtons held = padConsoleButtons();
+    ConsoleButtons held = padConsoleButtons(asAtFirst);
+    const std::array<int, kConsoleButtons> first = defaultConsoleKeys();
+    const std::array<int, kConsoleButtons>& keys = asAtFirst ? first : consoleKeys;
     const bool* state = SDL_GetKeyboardState(nullptr);
-    auto key = [&](bool& button, std::initializer_list<SDL_Scancode> codes) {
-        for (SDL_Scancode code : codes)
-            button = button || state[code];
+    const bool alt = state[SDL_SCANCODE_LALT] || state[SDL_SCANCODE_RALT];
+    // A key held (Enter's not with Alt)
+    auto down = [&](int code) {
+        if (code <= 0 || code >= SDL_SCANCODE_COUNT)
+            return false;
+        if (alt && (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER))
+            return false;
+        return state[code];
     };
-    key(held.up, {SDL_SCANCODE_UP, SDL_SCANCODE_KP_8});
-    key(held.down, {SDL_SCANCODE_DOWN, SDL_SCANCODE_KP_2});
-    key(held.left, {SDL_SCANCODE_LEFT, SDL_SCANCODE_KP_4});
-    key(held.right, {SDL_SCANCODE_RIGHT, SDL_SCANCODE_KP_6});
-    key(held.a, {SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT});
-    key(held.b, {SDL_SCANCODE_SPACE});
-    key(held.x, {SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL});
-    key(held.y, {SDL_SCANCODE_T});
-    key(held.l, {SDL_SCANCODE_Q});
-    key(held.r, {SDL_SCANCODE_W});
-    if (!state[SDL_SCANCODE_LALT] && !state[SDL_SCANCODE_RALT])
-        key(held.start, {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER});
-    key(held.select, {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE});
+    // The twin of a key at first, unless another button took it
+    static const std::pair<int, int> kTwins[] = {
+        {SDL_SCANCODE_UP, SDL_SCANCODE_KP_8},       {SDL_SCANCODE_DOWN, SDL_SCANCODE_KP_2},
+        {SDL_SCANCODE_LEFT, SDL_SCANCODE_KP_4},     {SDL_SCANCODE_RIGHT, SDL_SCANCODE_KP_6},
+        {SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT}, {SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL},
+        {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE}, {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}};
+    for (size_t b = 0; b < keys.size(); ++b) {
+        bool on = down(keys[b]);
+        for (const auto& [key, twin] : kTwins) {
+            if (keys[b] != key || first[b] != key)
+                continue;
+            if (std::find(keys.begin(), keys.end(), twin) == keys.end())
+                on = on || down(twin);
+        }
+        held.held[b] = held.held[b] || on;
+    }
     return held;
 }
 

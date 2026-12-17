@@ -1,5 +1,9 @@
 #include "core/pop1snes/sprites.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
 namespace pop1snes {
 
 namespace {
@@ -18,6 +22,46 @@ void Sprites::startFrame()
     first_ = 0;
     used_.fill(false);
     slot_ = 0;
+    owner_ = 0;
+    anchored_.fill(false);
+}
+
+void Sprites::setAnchor(int y)
+{
+    if (owner_ <= 0 || owner_ >= kOwners || anchored_[size_t(owner_)])
+        return;
+    anchored_[size_t(owner_)] = true;
+    anchorY_[size_t(owner_)] = y;
+}
+
+void Sprites::moveBetweenTurns(std::array<uint8_t, 544>& oam, double fraction) const
+{
+    // Each owner's shift: from where it was to where it is
+    int shiftX[kOwners] = {}, shiftY[kOwners] = {};
+    for (int o = 1; o < kOwners; ++o) {
+        const Track& t = tracks_[size_t(o)];
+        if (!t.present || t.since >= t.interval)
+            continue;
+        const int dx = t.x - t.fromX, dy = t.y - t.fromY;
+        // Another room, or a jump of the game's own: a climb's last step
+        // moves the place a floor up while the drawing stays where it was
+        if (std::abs(dx) > 48 || std::abs(dy) > 40)
+            continue;
+        const double left = 1.0 - std::min(1.0, (double(t.since) + fraction) / double(t.interval));
+        shiftX[o] = -int(std::lround(dx * left));
+        shiftY[o] = -int(std::lround(dy * left));
+    }
+    for (int k = 0; k < 128; ++k) {
+        const int o = oamOwner_[size_t(k)];
+        if (o == 0 || (shiftX[o] == 0 && shiftY[o] == 0))
+            continue;
+        uint8_t& high = oam[size_t(512 + k / 4)];
+        const int bit = (k & 3) * 2;
+        const int x = (oam[size_t(k * 4)] | (((high >> bit) & 1) << 8)) + shiftX[o];
+        oam[size_t(k * 4)] = uint8_t(x);
+        high = uint8_t((high & ~(1 << bit)) | (((x >> 8) & 1) << bit));
+        oam[size_t(k * 4 + 1)] = uint8_t(oam[size_t(k * 4 + 1)] + shiftY[o]);
+    }
 }
 
 void Sprites::draw(int frame, int x, int y, int depth, int priority, int palette, int flip, bool lifted)
@@ -156,6 +200,7 @@ void Sprites::loadFixed(int frame, uint16_t vramWord)
 void Sprites::insert(const Entry& entry)
 {
     Entry e = entry;
+    e.owner = uint8_t(owner_ > 0 && owner_ < kOwners ? owner_ : 0);
     // 00:f25e: before the first one as deep or deeper
     if (count_ == 0x80)
         return;
@@ -189,9 +234,11 @@ void Sprites::endFrame()
     }
     for (int k = 0; k < 32; ++k)
         oam[size_t(512 + k)] = 0xff;
+    oamOwner_.fill(0);
     int at = first_;
     for (int k = 0; k < count_; ++k) {
         const Entry& e = entries_[size_t(at)];
+        oamOwner_[size_t(k)] = e.owner;
         oam[size_t(k * 4)] = e.x;
         oam[size_t(k * 4 + 1)] = e.y;
         oam[size_t(k * 4 + 2)] = e.tile;
@@ -211,6 +258,50 @@ void Sprites::endFrame()
         rowsSent_ += rowUsed ? 1 : 0;
         if (rowUsed)
             console_.copyToVram(kStore + uint32_t(row) * 0x400, uint16_t(kVramSprites + row * 0x200), 0x400);
+    }
+    // Ours: where each owner is now (the smooth motion), if it showed
+    int count[kOwners] = {}, bottom[kOwners] = {};
+    long sumX[kOwners] = {};
+    for (int k = 0; k < count_; ++k) {
+        const int o = oamOwner_[size_t(k)];
+        if (o != 0)
+            console_.ppu.spritePoints(k, count[o], sumX[o], bottom[o]);
+    }
+    for (int o = 1; o < kOwners; ++o) {
+        Track& track = tracks_[size_t(o)];
+        if (count[o] < 8 || !anchored_[size_t(o)]) {
+            track.present = false;
+            continue;
+        }
+        // Across, the middle of what shows (a pose's own offsets are not
+        // moves: following the game's x made it step back); up and down,
+        // the game's own y (the drawing's lowest point goes up and down
+        // with the feet, which made it shake)
+        const int x = int(std::lround(double(sumX[o]) / count[o])), y = anchorY_[size_t(o)];
+        if (!track.present) {
+            track.x = track.fromX = x;
+            track.y = track.fromY = y;
+            track.since = 99;
+        } else if (x != track.x || y != track.y) {
+            // From where the last picture showed it (it may still have been
+            // on its way: a jump to its place would shake it), over the
+            // frames since its last move; after standing still, a turn
+            double fromX = track.x, fromY = track.y;
+            if (track.since < track.interval) {
+                const double left = 1.0 - double(track.since + 1) / double(track.interval);
+                fromX -= (track.x - track.fromX) * left;
+                fromY -= (track.y - track.fromY) * left;
+            }
+            track.interval = track.since + 1 <= 8 ? track.since + 1 : 4;
+            track.fromX = int(std::lround(fromX));
+            track.fromY = int(std::lround(fromY));
+            track.x = x;
+            track.y = y;
+            track.since = 0;
+        } else if (track.since < 99) {
+            ++track.since;
+        }
+        track.present = true;
     }
 }
 

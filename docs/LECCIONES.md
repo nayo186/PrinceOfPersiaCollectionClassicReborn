@@ -610,6 +610,19 @@ Un juego que avanza a pocos cuadros por segundo (*Prince of Persia* de DOS,
   camino, volviendo a pintar la habitación con una copia del nivel. Si la
   apertura cambia menos de un píxel por cuadro (la reja que sube), no hay
   nada que repartir: ya va todo lo suave que se puede.
+- **En una consola (Super Nintendo)** no hace falta guardar nada aparte: la
+  imagen sale de la tabla de sprites y la memoria de vídeo, así que basta
+  con marcar de quién es cada sprite al dibujarlo, copiar la tabla, mover
+  los de cada personaje y volver a hacer la imagen. Los sprites tapados por
+  el fondo siguen tapados (el chip decide por prioridad). Seguir a cada uno
+  por la esquina de su dibujo dio tirones peores que sin suavizar (cada
+  postura tiene otro encuadre); por el centro de sus puntos visibles, pasos
+  de menos de 2 píxeles. Pero a lo alto, el punto más bajo sube y baja con
+  los pies: ahí va mejor la altura que guarda el juego. Y cada paso nuevo
+  debe salir de donde se veía el dibujo, no de su sitio anterior: si el
+  paso anterior aún no había terminado (por ejemplo, tras estar quieto),
+  el dibujo saltaba al cambiar de movimiento. Y medir con la misma regla: las capturas
+  "normales" también salen suavizadas, si no la comparación miente.
 - **Como opción de FPS** (ORIGINAL, 30, 60, 120) y no un sí/no: el jugador
   elige cuántas imágenes por segundo; el techo es el refresco de la pantalla
   (con sincronía vertical; sin ella saldrían imágenes cortadas).
@@ -623,3 +636,54 @@ Un juego que avanza a pocos cuadros por segundo (*Prince of Persia* de DOS,
 - **Guardarlo como código:** una herramienta escribe un `.inc` con la paleta, los píxeles en tramos (cuántos y de qué color) y el centro de cada botón; el programa no necesita archivos de imágenes al lado y el dibujo de origen se queda en `assets/`.
 - **Cambiar botones:** los botones guardan su acción y, al elegir uno nuevo, los dos se la cambian; así nunca hay dos botones con la misma. En el menú, A, B y Start hacen siempre lo mismo (elegir, volver), sea cual sea su acción en el juego, para que nadie se quede sin poder salir.
 - **Clics en pruebas:** el menú sabe dónde está cada línea al dibujarse; las pruebas que no dibujan entre pasos deben dibujar el cuadro antes de un clic simulado.
+
+## Un chip de imagen dibujado en cada imagen, también en Debug (2026-12-16)
+
+Con las imágenes intermedias (opción de FPS) el chip de imagen de la consola
+se dibuja hasta 120 veces por segundo, y la compilación de depuración es la
+que se usa al probar:
+
+- **Qué funcionó**: medir antes de tocar (una orden de prueba que cronometra
+  la imagen y cada filtro); guardar las tablas de trabajo entre imágenes;
+  leer cada baldosa una vez para sus 8 puntos; calcular las ventanas una vez
+  por línea; saltar los sprites que están fuera de la pantalla; y en los
+  bucles de cada punto, punteros directos: en Debug cada acceso a una tabla
+  de la biblioteca estándar se comprueba y era la mitad del tiempo. De 18,9
+  a 5,1 ms en Debug y de 4,4 a 1,8 ms en la normal.
+- **Comprobar que nada cambió**: capturas de referencia antes (demos,
+  historia, final, niveles, menús; más de mil) y comparar byte a byte
+  después.
+- **Una librería ajena lenta en Debug** (xBRZ): su propio CMakeLists.txt
+  quita `/Od /Ob0 /RTC1` y pone `/O2` solo para su carpeta, sin tocar el
+  resto.
+- **Repartir imágenes con la sincronía vertical**: esperar a la hora exacta
+  hace perder refrescos (la imagen que llega un pelo antes espera al
+  siguiente); con medio intervalo de margen, la pantalla marca el ritmo.
+
+## Un mismo dibujo para dos juegos, en otros colores (2026-12-16)
+
+El menú de controles de Super Nintendo usa el dibujo del mando del menú de
+DOS, en los colores de las ventanas de la consola (contorno blanco, dentro
+azul marino, alrededor transparente para que se vea la ventana):
+
+- **Qué funcionó**: tomar cada uno de los 16 colores del dibujo como una
+  mezcla de sus dos colores de origen (el dorado del contorno y el gris
+  azulado de dentro) sobre negro, calculando cuánto lleva de cada uno, y
+  rehacerlo con los dos colores nuevos; lo que no lleva nada de ninguno
+  (el negro de alrededor) queda transparente y lo que lleva un poco (los
+  bordes suavizados), medio transparente. No hace falta otro dibujo ni
+  saber qué número de color es cada parte.
+- **Compartirlo sin que una versión use la otra**: el dibujo pasó de la
+  carpeta del juego de DOS a la parte común (`platform/padPicture`), que
+  lo dibuja en los colores que se le den; se comprobó que la página de DOS
+  quedaba idéntica, byte a byte, y que al rehacer el `.inc` con su
+  herramienta salían los mismos datos.
+- **Encajar letras de baldosas con una capa fina**: las etiquetas van en
+  las filas de 8 puntos de la consola y las líneas de la capa salen de sus
+  posiciones calculadas; con 8 puntos por fila, las etiquetas de un lado
+  en filas seguidas parecían una palabra («RRYXBA»): mejor una fila de por
+  medio y el dibujo más grande, ocupando la pantalla entera.
+- **Esperar una tecla dentro de un juego que lee el mando**: mientras se
+  espera, el juego recibe el mando suelto y el programa le pasa la
+  siguiente tecla o botón aparte; luego espera a que se suelte, para que
+  esa pulsación no haga nada más en el menú.

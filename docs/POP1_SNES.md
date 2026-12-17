@@ -865,16 +865,71 @@ llevan (`SDL_GetGamepadButtonLabel`): la A del mando es la A de la consola
 
 ## Nuestro menú de opciones (no es del ROM)
 
-F1 (o pulsar el stick izquierdo del mando) abre una ventana con las letras
-de las ventanas del ROM (recurso 0): MUSIC y EFFECTS (de 10 en 10 %) y
-CLOSE. Mientras está abierta el juego espera y solo corre el chip de sonido
-(la canción sigue). Los efectos se separan de la música por el número de su
-muestra: `02:95ff` manda el de cada efecto + 0x40, y la música usa números
-menores; las voces no sirven, porque la música también usa las 6 y 7 (se
-vio con `--test-dump`). Se guarda en `UserData\pop1snes\options.ini`.
+OPTION, en el menú del título y en el de Select, abre nuestra ventana en
+lugar de la de la ROM (`02:ddfd`: los botones, estéreo o mono, la
+repetición), a petición del usuario. Es una ventana más del sistema de la
+ROM (marco, letras, cursor y sonidos de `menus`), con su título arriba y
+páginas: OPTION (VIDEO, SOUND), VIDEO (SCREEN ventana o
+pantalla completa, CRT FILTER, FILTER OFF/SOFT/SCALE4X/XBRZ, FPS
+ORIGINAL/30/60/120), SOUND (MUSIC y EFFECTS de 10 en 10 %) y CONTROLS
+(KEYBOARD y PAD). Arriba y abajo eligen, izquierda y derecha (o A)
+cambian; B, Start o Select vuelven atrás.
 
-Su última línea cierra el juego: BACK TO LAUNCHER si lo abrió el launcher
-(que vuelve a aparecer, ver `platform/launcherLink.h`), QUIT GAME si no.
+**CONTROLS**: lo que se elige es qué botón de la consola da cada tecla o
+botón del mando (como en un emulador); lo que hace cada botón dentro del
+juego lo decidía la ventana de la ROM que quitamos. KEYBOARD: los 12
+botones de la consola con su tecla. PAD: el dibujo del mando del menú de
+DOS (`platform/padPicture`) en los colores de las ventanas (contorno
+blanco, dentro azul marino, alrededor transparente), con una línea de cada
+botón al de la consola que da; la cruceta y el stick izquierdo, siempre las
+direcciones. Al pulsar A en una línea parpadea «??? 3» y la siguiente
+tecla (o botón; Esc lo deja como estaba) en 3 s se queda con esa línea: la
+que la tenía se queda con la de antes, para no perder ninguna.
+Izquierda/derecha eligen el botón de la consola de un botón del mando;
+RESTORE vuelve a lo de entrada. Mientras espera, el juego no recibe nada.
+Como en el menú de DOS, dentro de OPTION el teclado y el mando funcionan
+siempre como al principio, cambie lo que cambie (si no, quien quitaba la A
+de todos los botones no podía elegir nada para deshacerlo: le pasó al
+usuario), y el ratón elige líneas con un clic en los menús del título y de
+Select y en todas las páginas de OPTION (en la del mando, en los textos).
+Se guarda en `options.ini` (`keys=` con los scancodes de SDL, `pad=`). La
+ventana del mando ocupa todo el ancho y empieza una fila más abajo en los
+niveles (la consola tapa allí las 2 primeras filas de puntos); con la
+pantalla dada la vuelta, el dibujo también se da la vuelta. La fuente de la
+ROM tiene casi todo el ASCII y flechas (`0x14`-`0x17`, usadas para las
+direcciones). `--test-control` da teclas o botones en una prueba y
+`--test-window` guarda lo que muestra la ventana (con el dibujo).
+Cada cambio se aplica y se guarda al momento en
+`UserData\pop1snes\options.ini`. Con la traducción española, sus palabras
+van en español (sin tildes: las letras de la ROM no las tienen). Los efectos
+se separan de la música por el número de su muestra: `02:95ff` manda el de
+cada efecto + 0x40, y la música usa números menores; las voces no sirven,
+porque la música también usa las 6 y 7 (se vio con `--test-dump`).
+
+**FPS** (mejora propia): el juego mueve a sus personajes una vez por turno
+(cada 4 cuadros, 15 por segundo). Con 30, 60 o 120, entre dos imágenes se
+vuelve a dibujar la pantalla con los sprites de cada personaje (el
+príncipe, su rival, el tercero del nivel 13, el reflejo del espejo)
+desplazados desde su sitio de antes hacia el de ahora; lo demás (rejas,
+suelos, llamas) queda como está. A lo ancho, cada uno se sigue por el
+centro de sus puntos dibujados (la x del juego no sirve: cada postura tiene
+su propio desplazamiento y el dibujo retrocedía); a lo alto, por la y del
+juego (`CharY`: el punto más bajo del dibujo sube y baja con los pies y lo
+hacía temblar). Cada paso nuevo empieza desde donde se veía el dibujo y
+dura lo que pasó desde el anterior (un turno tras estar quieto): antes, al
+empezar a moverse, el dibujo daba un salto a mitad de camino. Un salto de
+más de 48 puntos a lo ancho (otra habitación) o de 40 a lo alto (el último
+paso de trepar, que sube la y un piso con el dibujo en su sitio) no se
+suaviza. Medido con correr, parar, girarse, agacharse, volver y saltar:
+sin la opción 35 tirones de más de 3 puntos; con ella, ninguno. La memoria del juego no cambia: la demo
+sale igual (554 de 554). `--test-smooth` guarda las capturas suavizadas y
+otra a medio cuadro.
+
+Los dos menús (título y Select) tienen una línea nuestra al final, al
+nivel de OPTION, que cierra el juego: LAUNCHER si lo abrió el launcher (que
+vuelve a aparecer, ver `platform/launcherLink.h`), QUIT (SALIR en español)
+si no. Sus ventanas tienen una fila más; no caben palabras de más de 10
+letras.
 
 Un botón durante el arranque (logo, título, historia, demo) lleva a la
 pantalla del menú, como en la ROM (`03:a298`). Probamos una mejora propia

@@ -564,12 +564,13 @@ int main(int argc, char* argv[])
         // FPS (ours): at most that many pictures a second (the screen's
         // refresh is the most); the original's, every turn of the loop
         const Uint64 shownAt = SDL_GetTicksNS();
+        // (half a picture early is on time: the screen's refresh paces the
+        // pictures, and one waiting for the exact time missed it)
         const int fps = game.settings().fps;
-        if (fps == 0 || shownAt >= nextPicture) {
-            if (fps > 0) {
-                const Uint64 every = SDL_NS_PER_SECOND / Uint64(fps);
+        const Uint64 every = fps > 0 ? SDL_NS_PER_SECOND / Uint64(fps) : 0;
+        if (fps == 0 || shownAt + every / 2 >= nextPicture) {
+            if (fps > 0)
                 nextPicture = shownAt > nextPicture + every ? shownAt + every : nextPicture + every;
-            }
             // how far into the next tick the screen is now (the smooth motion)
             const Uint64 lastTick = nextTick - kTickNs;
             game.setTickFraction(shownAt <= lastTick ? 0.0 : std::min(1.0, double(shownAt - lastTick) / double(kTickNs)));

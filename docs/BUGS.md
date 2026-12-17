@@ -279,3 +279,75 @@ nada mientras suena.
 - **Comprobado**: saltando el logo, el menú queda quieto como en Mesen
   (cuadro 900); el logo y el título sin saltar, igual que antes; las demos de
   las dos ROM, iguales que Mesen.
+
+## Super Nintendo: con FPS 60 no pasaba de unas 40 imágenes por segundo (2026-12-16)
+
+- **Qué pasó**: con FPS 60, pantalla completa y SCALE4X, el contador de la
+  barra de juegos de Windows no llegaba a 40 (en la compilación Debug).
+- **Por qué**: dos cosas. Hacer una imagen de la consola tardaba 18,9 ms en
+  Debug (4,4 en la normal): cada imagen preparaba 10 tablas nuevas, leía cada
+  punto de los fondos por separado, miraba las ventanas de la consola hasta
+  11 veces por punto y recorría los sprites escondidos fuera de la pantalla.
+  Y el reparto de imágenes esperaba a la hora exacta: con la sincronía
+  vertical, una imagen que llegaba un pelo antes perdía su refresco.
+- **Arreglo**: `SnesPpu::render` con sus tablas guardadas, las baldosas leídas
+  de 8 en 8, las ventanas una vez por línea (`lineWindows`), los sprites de
+  fuera saltados y punteros directos en los bucles (en Debug cada acceso
+  comprobado costaba mucho). xBRZ compilado optimizado también en Debug
+  (`ThirdParty/xBRZ/CMakeLists.txt`). Medio margen al repartir las imágenes
+  (también en DOS).
+- **Comprobado**: `--test-speed`: la imagen, 5,1 ms en Debug y 1,8 en la
+  normal; SCALE4X 3 y 0,9 ms; xBRZ 15 y 4,8 ms. 1.169 capturas (demos de las
+  dos ROM, historia, final, niveles, menú) idénticas punto por punto a las de
+  antes; las demos, 554 de 554.
+
+## Super Nintendo: con FPS el príncipe temblaba al cambiar de movimiento (2026-12-16)
+
+- **Qué pasó**: con FPS 60, al empezar a correr, parar o girarse, el
+  príncipe daba un pequeño tirón.
+- **Por qué**: tras estar quieto, el deslizamiento de un paso se repartía en
+  8 cuadros en vez de 4; al llegar el paso siguiente a mitad de camino, el
+  dibujo saltaba a su sitio. Además la altura se seguía por el punto más bajo
+  del dibujo, que sube y baja con los pies.
+- **Arreglo**: cada paso sale de donde se veía el dibujo y dura lo que pasó
+  desde el anterior (un turno tras estar quieto); la altura, la del juego
+  (`CharY`).
+- **Comprobado**: corriendo, parando, girándose, agachándose, volviendo y
+  saltando: sin FPS 35 tirones de más de 3 puntos; con FPS ninguno (el paso
+  mayor, 2 puntos) y sin idas y vueltas. Las demos, 554 de 554.
+
+## Super Nintendo: el menú de Select a veces no se veía, o se quedaba pegado (2026-12-16)
+
+- **Qué pasó**: al pulsar Select en un nivel, a veces no salía nada (el
+  juego quedaba quieto) y, otras veces, el menú se quedaba en pantalla
+  aunque se cerrara.
+- **Por qué**: en la ROM el menú (`00:8f0a`) corre dentro del turno, que
+  sigue al cerrarlo. Nosotros abríamos el menú y el resto del turno seguía en
+  el mismo cuadro: si había un letrero («LEVEL 1», «120 MINUTES LEFT»)
+  pendiente, `sendBanner` lo mandaba a la memoria de vídeo encima del menú,
+  y su dibujo (en la misma reserva `7e:f800` que usa el menú para quitarse)
+  mezclaba los dos. Se vio leyendo la memoria del juego abierto: el menú
+  estaba abierto y la consola, bien; el registro de juego (nuevas líneas de
+  Select, Start, pausa, menú y foco) mostraba que se abría y cerraba.
+- **Arreglo**: al abrirse el menú de Select (o la prueba de sonido desde la
+  pausa) el turno se corta y sigue en el cuadro siguiente al cierre.
+- **Comprobado**: empezando desde el menú del título y pulsando Select en
+  cada turno entre los cuadros 320 y 560 (con los letreros): antes, 5 veces
+  sin menú; ahora el menú sale siempre, y al cerrarlo desaparece siempre.
+  Las demos, 554 de 554.
+
+
+## Super Nintendo: sin poder elegir tras cambiar el botón A del mando (2026-12-16)
+
+- **Qué pasó**: en la página nueva del mando, el usuario le dio a su botón A
+  el Start de la consola (`pad=11,…`); ningún botón daba ya A y no podía
+  elegir nada en los menús para deshacerlo.
+- **Por qué**: los menús leían el mando con los cambios hechos, también los
+  de OPTION, que es donde se arreglan.
+- **Arreglo**, como en el menú de DOS: dentro de OPTION el teclado y el
+  mando se leen siempre como al principio (`consoleButtons(true)`), y el
+  ratón elige líneas con un clic en los menús del título y de Select y en
+  todas las páginas de OPTION.
+- **Comprobado**: con clics de prueba (`--test-control "t:c:x:y"`) desde el
+  menú del título y desde el de Select se llega a la página del mando, se
+  elige un botón («??? 3») y RESTORE. Las demos, 554 de 554.

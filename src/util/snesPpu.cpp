@@ -130,7 +130,7 @@ void SnesPpu::setLineWindows(const std::array<uint16_t, kHeight>* window1, const
     lineWindowSelects_ = selects;
 }
 
-bool SnesPpu::inWindows(int layer, int x, int y) const
+void SnesPpu::lineWindows(int layer, int y, bool* inside) const
 {
     int select = 0;
     if (layer < 4) {
@@ -143,8 +143,10 @@ bool SnesPpu::inWindows(int layer, int x, int y) const
         select = (windowSelect_[2] >> ((layer - 4) * 4)) & 0x0f;
     }
     const bool on1 = (select & 2) != 0, on2 = (select & 8) != 0;
-    if (!on1 && !on2)
-        return false;
+    if (!on1 && !on2) {
+        std::fill(inside, inside + kWidth, false);
+        return;
+    }
     int left1 = windowEnds_[0], right1 = windowEnds_[1];
     if (lineWindow1_) {
         left1 = (*lineWindow1_)[size_t(y)] & 0xff;
@@ -155,19 +157,25 @@ bool SnesPpu::inWindows(int layer, int x, int y) const
         left2 = (*lineWindow2_)[size_t(y)] & 0xff;
         right2 = (*lineWindow2_)[size_t(y)] >> 8;
     }
-    // (left beyond right: an empty window)
-    const bool in1 = (x >= left1 && x <= right1) != ((select & 1) != 0);
-    const bool in2 = (x >= left2 && x <= right2) != ((select & 4) != 0);
-    if (!on2)
-        return in1;
-    if (!on1)
-        return in2;
     const int logic = layer < 4 ? (windowLogicBg_ >> (layer * 2)) & 3 : (windowLogicObj_ >> ((layer - 4) * 2)) & 3;
-    switch (logic) {
-    case 0: return in1 || in2;
-    case 1: return in1 && in2;
-    case 2: return in1 != in2;
-    default: return in1 == in2;
+    for (int x = 0; x < kWidth; ++x) {
+        // (left beyond right: an empty window)
+        const bool in1 = (x >= left1 && x <= right1) != ((select & 1) != 0);
+        const bool in2 = (x >= left2 && x <= right2) != ((select & 4) != 0);
+        bool in;
+        if (!on2)
+            in = in1;
+        else if (!on1)
+            in = in2;
+        else if (logic == 0)
+            in = in1 || in2;
+        else if (logic == 1)
+            in = in1 && in2;
+        else if (logic == 2)
+            in = in1 != in2;
+        else
+            in = in1 == in2;
+        inside[x] = in;
     }
 }
 
@@ -191,37 +199,65 @@ int SnesPpu::tilePoint(uint16_t charAddress, int tile, int bitsPerPoint, int x, 
     return colour;
 }
 
-void SnesPpu::drawBackground(int index, int bitsPerPoint, std::vector<int>& colour, std::vector<int>& priority) const
+void SnesPpu::drawBackground(int index, int bitsPerPoint, std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const
 {
     const Background& b = bg_[size_t(index)];
     // $2106: the mosaic, blocks of n+1 points showing their first point
     const int block = (mosaic_ & (1 << index)) ? (mosaic_ >> 4) + 1 : 1;
+    const int planePairs = bitsPerPoint / 2;
+    // (raw pointers in the loops: the checked accesses of a debug build
+    // made a picture too slow)
+    const uint8_t* const memory = vram.data();
+    int16_t* const colours = colour.data();
+    uint8_t* const priorities = priority.data();
     for (int sy = 0; sy < kHeight; ++sy) {
         // The console shows the map's line `scroll + 1` on the screen's first line
         const int my = sy - sy % block;
         const int y = (my + b.vScroll + 1) & 0x3ff;
         const int hScroll = b.lineScroll ? (*b.lineScroll)[size_t(my)] : b.hScroll;
+        const int ty = (y >> 3) & (b.tall ? 63 : 31);
+        // The tile under the point, read once for its 8 points: its map
+        // entry and its row's planes
+        int cachedColumn = -1;
+        int entry = 0;
+        uint8_t planes[4] = {};
         for (int sx = 0; sx < kWidth; ++sx) {
             const int x = (sx - sx % block + hScroll) & 0x3ff;
-            const int tx = (x >> 3) & (b.wide ? 63 : 31);
-            const int ty = (y >> 3) & (b.tall ? 63 : 31);
-            const int screen = (tx >> 5) + (ty >> 5) * (b.wide ? 2 : 1);
-            const size_t entryAt = ((size_t(b.mapAddress) + size_t(screen) * 0x400 + size_t(ty & 31) * 32 + size_t(tx & 31)) * 2) & 0xffff;
-            const int entry = vram[entryAt] | (vram[(entryAt + 1) & 0xffff] << 8);
+            const int column = x >> 3;
+            if (column != cachedColumn) {
+                cachedColumn = column;
+                const int tx = column & (b.wide ? 63 : 31);
+                const int screen = (tx >> 5) + (ty >> 5) * (b.wide ? 2 : 1);
+                const size_t entryAt =
+                    ((size_t(b.mapAddress) + size_t(screen) * 0x400 + size_t(ty & 31) * 32 + size_t(tx & 31)) * 2) & 0xffff;
+                entry = memory[entryAt] | (memory[(entryAt + 1) & 0xffff] << 8);
+                const int py = (entry & 0x8000) ? 7 - (y & 7) : (y & 7);
+                // Two planes a row word; 4 bits a point: planes 2-3 16 bytes later
+                const size_t base = (size_t(b.charAddress) * 2 + size_t(entry & 0x3ff) * 8 * size_t(bitsPerPoint)) & 0xffff;
+                for (int pair = 0; pair < planePairs; ++pair) {
+                    const size_t row = (base + size_t(pair) * 16 + size_t(py) * 2) & 0xffff;
+                    planes[pair * 2] = memory[row];
+                    planes[pair * 2 + 1] = memory[(row + 1) & 0xffff];
+                }
+            }
             const int px = (entry & 0x4000) ? 7 - (x & 7) : (x & 7);
-            const int py = (entry & 0x8000) ? 7 - (y & 7) : (y & 7);
-            const int c = tilePoint(b.charAddress, entry & 0x3ff, bitsPerPoint, px, py);
+            int c = 0;
+            for (int plane = 0; plane < bitsPerPoint; ++plane)
+                c |= ((planes[plane] >> (7 - px)) & 1) << plane;
             if (c == 0)
                 continue;
             const int palette = (entry >> 10) & 7;
-            colour[size_t(sy * kWidth + sx)] = palette * (1 << bitsPerPoint) + c;
-            priority[size_t(sy * kWidth + sx)] = (entry >> 13) & 1;
+            colours[sy * kWidth + sx] = int16_t(palette * (1 << bitsPerPoint) + c);
+            priorities[sy * kWidth + sx] = uint8_t((entry >> 13) & 1);
         }
     }
 }
 
-void SnesPpu::drawSprites(std::vector<int>& colour, std::vector<int>& priority) const
+void SnesPpu::drawSprites(std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const
 {
+    const uint8_t* const memory = vram.data();
+    int16_t* const colours = colour.data();
+    uint8_t* const priorities = priority.data();
     // The lower numbers in front: drawn last
     for (int n = 127; n >= 0; --n) {
         const uint8_t high = uint8_t(oam[size_t(512 + n / 4)] >> (2 * (n % 4)));
@@ -233,27 +269,76 @@ void SnesPpu::drawSprites(std::vector<int>& colour, std::vector<int>& priority) 
         const uint8_t attributes = oam[size_t(4 * n + 3)];
         const int size = kSpriteSizes[objSize_][(high >> 1) & 1];
         const int palette = (attributes >> 1) & 7;
+        if (x + size <= 0 || x >= kWidth)
+            continue;   // (none of its points on the screen)
         // A sprite at y starts on scanline y + 1, the picture's row y (row
         // r shows scanline r + 1)
         for (int yy = 0; yy < size; ++yy) {
             const int sy = (y + yy) & 0xff;
             if (sy >= kHeight)
                 continue;
+            const int py = (attributes & 0x80) ? size - 1 - yy : yy;
+            const int row = ((tile & 0xf0) + ((py >> 3) << 4)) & 0xf0;
+            const uint16_t base = uint16_t(objBase_ + ((tile & 0x100) ? objGap_ : 0));
+            // Each tile's row read once for its 8 points (raw pointers: see
+            // drawBackground)
+            int cachedNumber = -1;
+            uint8_t planes[4] = {};
             for (int xx = 0; xx < size; ++xx) {
                 const int sx = x + xx;
                 if (sx < 0 || sx >= kWidth)
                     continue;
                 const int px = (attributes & 0x40) ? size - 1 - xx : xx;
-                const int py = (attributes & 0x80) ? size - 1 - yy : yy;
-                const int row = ((tile & 0xf0) + ((py >> 3) << 4)) & 0xf0;
                 const int number = row | ((tile + (px >> 3)) & 0x0f);
-                const uint16_t base = uint16_t(objBase_ + ((tile & 0x100) ? objGap_ : 0));
-                const int c = tilePoint(base, number, 4, px & 7, py & 7);
+                if (number != cachedNumber) {
+                    cachedNumber = number;
+                    const size_t at = (size_t(base) * 2 + size_t(number) * 32 + size_t(py & 7) * 2) & 0xffff;
+                    planes[0] = memory[at];
+                    planes[1] = memory[(at + 1) & 0xffff];
+                    planes[2] = memory[(at + 16) & 0xffff];
+                    planes[3] = memory[(at + 17) & 0xffff];
+                }
+                const int shift = 7 - (px & 7);
+                const int c = ((planes[0] >> shift) & 1) | (((planes[1] >> shift) & 1) << 1) |
+                              (((planes[2] >> shift) & 1) << 2) | (((planes[3] >> shift) & 1) << 3);
                 if (c == 0)
                     continue;
-                colour[size_t(sy * kWidth + sx)] = 128 + palette * 16 + c;
-                priority[size_t(sy * kWidth + sx)] = (attributes >> 4) & 3;
+                colours[sy * kWidth + sx] = int16_t(128 + palette * 16 + c);
+                priorities[sy * kWidth + sx] = uint8_t((attributes >> 4) & 3);
             }
+        }
+    }
+}
+
+void SnesPpu::spritePoints(int n, int& count, long& sumX, int& bottom) const
+{
+    // As drawSprites does for one sprite
+    const uint8_t high = uint8_t(oam[size_t(512 + n / 4)] >> (2 * (n % 4)));
+    int x = oam[size_t(4 * n)] | ((high & 1) << 8);
+    if (x >= 256)
+        x -= 512;
+    const int y = oam[size_t(4 * n + 1)];
+    const int tile = oam[size_t(4 * n + 2)] | ((oam[size_t(4 * n + 3)] & 1) << 8);
+    const uint8_t attributes = oam[size_t(4 * n + 3)];
+    const int size = kSpriteSizes[objSize_][(high >> 1) & 1];
+    for (int yy = 0; yy < size; ++yy) {
+        const int sy = (y + yy) & 0xff;
+        if (sy >= kHeight)
+            continue;
+        for (int xx = 0; xx < size; ++xx) {
+            const int sx = x + xx;
+            if (sx < 0 || sx >= kWidth)
+                continue;
+            const int px = (attributes & 0x40) ? size - 1 - xx : xx;
+            const int py = (attributes & 0x80) ? size - 1 - yy : yy;
+            const int row = ((tile & 0xf0) + ((py >> 3) << 4)) & 0xf0;
+            const int number = row | ((tile + (px >> 3)) & 0x0f);
+            const uint16_t base = uint16_t(objBase_ + ((tile & 0x100) ? objGap_ : 0));
+            if (tilePoint(base, number, 4, px & 7, py & 7) == 0)
+                continue;
+            ++count;
+            sumX += sx;
+            bottom = sy > bottom ? sy : bottom;
         }
     }
 }
@@ -266,7 +351,8 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
         return;
 
     // Each layer's colour and priority a point (mode 1: BG3 with 4 colours)
-    std::vector<int> colour[5], priority[5];
+    std::vector<int16_t>* colour = layerColour_;
+    std::vector<uint8_t>* priority = layerPriority_;
     for (int l = 0; l < 5; ++l) {
         colour[l].assign(count, -1);
         priority[l].assign(count, 0);
@@ -280,18 +366,28 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
     static const int kOrderHigh[][2] = {{2, 1}, {4, 3}, {0, 1}, {1, 1}, {4, 2}, {0, 0}, {1, 0}, {4, 1}, {4, 0}, {2, 0}};
     static const int kOrderLow[][2] = {{4, 3}, {0, 1}, {1, 1}, {4, 2}, {0, 0}, {1, 0}, {4, 1}, {2, 1}, {4, 0}, {2, 0}};
     const auto& order = bg3Priority_ ? kOrderHigh : kOrderLow;
-    // The layers' windows on the main or sub screen ($212e, $212f)
-    auto pointOf = [&](size_t p, uint8_t layers, uint8_t windows) {
+    // Each line's windows, worked out once a line for the layers that use
+    // them: the main and sub screens' layers ($212e, $212f), the colour window
+    const uint8_t windowed = uint8_t(mainWindows_ | subWindows_);
+    bool inside[6][kWidth] = {};
+    // The layers' windows on the main or sub screen (raw pointers: see
+    // drawBackground)
+    const int16_t* const colours[5] = {colour[0].data(), colour[1].data(), colour[2].data(), colour[3].data(),
+                                       colour[4].data()};
+    const uint8_t* const priorities[5] = {priority[0].data(), priority[1].data(), priority[2].data(),
+                                          priority[3].data(), priority[4].data()};
+    const uint16_t* const palette = cgram.data();
+    auto pointOf = [&](size_t p, int x, uint8_t layers, uint8_t windows) {
         Point point;
-        const int x = int(p % kWidth), y = int(p / kWidth);
         for (const auto& step : order) {
             const int l = step[0];
             if (!((layers >> l) & 1))
                 continue;
-            if (((windows >> l) & 1) && inWindows(l, x, y))
+            if (((windows >> l) & 1) && inside[l][x])
                 continue;
-            if (colour[l][p] >= 0 && priority[l][p] == step[1]) {
-                point.colour = colour[l][p];
+            const int c = colours[l][p];
+            if (c >= 0 && priorities[l][p] == step[1]) {
+                point.colour = c;
                 point.layer = l;
                 break;
             }
@@ -299,54 +395,65 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
         return point;
     };
 
+    // The 32 levels of a colour at this brightness, as 8 bits
+    uint32_t levels[32];
+    for (int v = 0; v < 32; ++v) {
+        int w = v;
+        if (brightness_ < 15)
+            w = brightness_ == 0 ? 0 : w * (brightness_ + 1) / 16;
+        levels[v] = uint32_t((w << 3) | (w >> 2));
+    }
+
     const bool addSubScreen = (mathControl_ & 0x02) != 0;
     const bool halve = (mathSelect_ & 0x40) != 0;
     const bool subtract = (mathSelect_ & 0x80) != 0;
-    for (size_t p = 0; p < count; ++p) {
-        const Point main = pointOf(p, mainScreen_, mainWindows_);
-        int c = main.colour >= 0 ? cgram[size_t(main.colour)] : cgram[0];
-        // The colour window ($2130 bits 6-7: to black; bits 4-5: no
-        // maths; 1 outside it, 2 inside, 3 always)
-        const bool inColourWindow = inWindows(5, int(p % kWidth), int(p / kWidth));
-        auto applies = [&](int setting) {
-            return setting == 3 || (setting == 1 && !inColourWindow) || (setting == 2 && inColourWindow);
-        };
-        if (applies(mathControl_ >> 6))
-            c = 0;
-        // Colour maths on this layer (bits 0-3 backgrounds, 4 the sprites
-        // of palettes 4-7, 5 the backdrop)
-        bool math = ((mathSelect_ >> main.layer) & 1) && !applies((mathControl_ >> 4) & 3);
-        if (main.layer == 4 && main.colour < 192)
-            math = false;
-        if (math) {
-            int other = fixedColour_;
-            bool half = halve;
-            if (addSubScreen) {
-                const Point sub = pointOf(p, subScreen_, subWindows_);
-                if (sub.colour >= 0)
-                    other = cgram[size_t(sub.colour)];
-                else
-                    half = false;
-            }
-            int result = 0;
-            for (int shift = 0; shift < 15; shift += 5) {
-                const int a = (c >> shift) & 31, b = (other >> shift) & 31;
-                int v = subtract ? a - b : a + b;
-                if (half)
-                    v >>= 1;
-                result |= std::clamp(v, 0, 31) << shift;
-            }
-            c = result;
+    uint32_t* const out = pixels.data();
+    for (int y = 0; y < kHeight; ++y) {
+        for (int l = 0; l < 6; ++l) {
+            if (l == 3 || (l < 5 && !((windowed >> l) & 1)))
+                continue;
+            lineWindows(l, y, inside[l]);
         }
-        uint32_t rgb = 0;
-        for (int shift = 0; shift < 15; shift += 5) {
-            int v = (c >> shift) & 31;
-            if (brightness_ < 15)
-                v = brightness_ == 0 ? 0 : v * (brightness_ + 1) / 16;
-            const uint32_t level = uint32_t((v << 3) | (v >> 2));
-            rgb |= level << (16 - shift / 5 * 8);
+        for (int x = 0; x < kWidth; ++x) {
+            const size_t p = size_t(y) * kWidth + size_t(x);
+            const Point main = pointOf(p, x, mainScreen_, mainWindows_);
+            int c = main.colour >= 0 ? palette[main.colour] : palette[0];
+            // The colour window ($2130 bits 6-7: to black; bits 4-5: no
+            // maths; 1 outside it, 2 inside, 3 always)
+            const bool inColourWindow = inside[5][x];
+            auto applies = [&](int setting) {
+                return setting == 3 || (setting == 1 && !inColourWindow) || (setting == 2 && inColourWindow);
+            };
+            if (applies(mathControl_ >> 6))
+                c = 0;
+            // Colour maths on this layer (bits 0-3 backgrounds, 4 the sprites
+            // of palettes 4-7, 5 the backdrop)
+            bool math = ((mathSelect_ >> main.layer) & 1) && !applies((mathControl_ >> 4) & 3);
+            if (main.layer == 4 && main.colour < 192)
+                math = false;
+            if (math) {
+                int other = fixedColour_;
+                bool half = halve;
+                if (addSubScreen) {
+                    const Point sub = pointOf(p, x, subScreen_, subWindows_);
+                    if (sub.colour >= 0)
+                        other = palette[sub.colour];
+                    else
+                        half = false;
+                }
+                int result = 0;
+                for (int shift = 0; shift < 15; shift += 5) {
+                    const int a = (c >> shift) & 31, b = (other >> shift) & 31;
+                    int v = subtract ? a - b : a + b;
+                    if (half)
+                        v >>= 1;
+                    v = v < 0 ? 0 : v > 31 ? 31 : v;
+                    result |= v << shift;
+                }
+                c = result;
+            }
+            out[p] = (levels[c & 31] << 16) | (levels[(c >> 5) & 31] << 8) | levels[(c >> 10) & 31];
         }
-        pixels[p] = rgb;
     }
 }
 

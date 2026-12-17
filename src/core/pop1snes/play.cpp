@@ -952,6 +952,7 @@ void Play::drawCharBody(bool sword)
     if (!(face & 0x80))
         offset = -offset;
     const int left = (console_.rom().word(kScreenX + uint32_t(index)) + offset) & 0xffff;
+    sprites_.setAnchor(at(CharY));   // ours (the smooth motion): his height in the game
     int screenX = left;
     int flip = 0;
     if (!(face & 0x80)) {
@@ -1255,6 +1256,7 @@ void Play::tick()
     if (paused_) {
         testCode();   // 02:e4c7
         if (menuKeys_ & 0x30) {
+            log_.push_back("  pause ended");
             paused_ = false;
             console_.sound.resume();
             nextTurn_ = frame_;
@@ -1263,6 +1265,9 @@ void Play::tick()
                     menus_.soundTest();
                 else
                     menus_.testMenu();
+                // (the turn waits for the menu, see Select's below)
+                menuKeys_ = 0;
+                return;
             }
         } else {
             nextTurn_ = frame_ + 1;
@@ -1270,12 +1275,20 @@ void Play::tick()
         menuKeys_ = 0;
     } else if (frame_ == nextTurn_) {
         if (at(0x7e0456) != 0xff && (menuKeys_ & 0x30) == 0x10) {
+            log_.push_back("  paused");
             paused_ = true;
             at(0x7e004c) = 0;   // 01:beb9: the test code from its start
             console_.sound.pause();
             nextTurn_ = frame_ + 1;
         } else if (at(0x7e0456) != 0xff && (menuKeys_ & 0x30) == 0x20) {
+            log_.push_back("  Select's menu");
             menus_.selectMenu();
+            // The turn goes on once the menu is closed: in the ROM the menu
+            // runs inside it (00:8f0a). Going on at once, the turn's sign
+            // (sendBanner) was sent over the menu, which opened unseen, and
+            // the sign's map took the menu's in, which then stayed
+            menuKeys_ = 0;
+            return;
         }
         menuKeys_ = 0;
     }
@@ -1401,22 +1414,30 @@ void Play::tick()
     drawMobs();
     // 01:f46d: the one behind first (depth 3), the other in front (depth 1)
     const bool kidInFront = kidDrawnInFront();
+    // (ours: whose sprites they are, for the smooth motion: 1 the prince,
+    // 2 his opponent, 3 the third, 4 the mirror's image)
     at(0x7e025a) = 2;
     at(0x7e0258) = 3;
+    sprites_.setOwner(kidInFront ? 2 : 1);
     if (kidInFront)
         drawShad();
     else
         drawKid();
     at(0x7e0258) = 1;
+    sprites_.setOwner(kidInFront ? 1 : 2);
     if (kidInFront)
         drawKid();
     else
         drawShad();
+    sprites_.setOwner(3);
     drawThird();
+    sprites_.setOwner(0);
     drawWaveRoom();    // 02:af10
     drawRocks();       // 02:be27 (01:f4a5)
     drawEffects();     // 02:c5bb (01:f4a9)
+    sprites_.setOwner(4);
     drawReflection();  // 01:f4ad (01:d0db)
+    sprites_.setOwner(0);
     drawItems();
     drawTorches();
     sprites_.endFrame();

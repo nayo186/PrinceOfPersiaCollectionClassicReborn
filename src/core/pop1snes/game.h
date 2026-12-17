@@ -81,22 +81,63 @@ public:
 
     // The picture of the last frame, 256x224
     const platform::RgbFrame& frame();
+    // Ours (the FPS option): the same picture with the people where they
+    // would be between their last two moves, `fraction` of the next frame
+    // gone (0-1)
+    const platform::RgbFrame& frameBetween(double fraction);
 
-    // Our options menu open: only the sound unit runs, one frame (the
-    // song goes on, the game waits)
-    void soundFrame()
+    // Ours: the values our options (OPTION in the menus) show, and whether
+    // their last line goes back to the launcher and their words are Spanish
+    void setMenuSettings(const MenuSettings& settings, bool fromLauncher, bool spanish)
     {
-        if (console_)
-            console_->sound.runFrame();
+        if (!menus_)
+            return;
+        menus_->ours = settings;
+        menus_->fromLauncher = fromLauncher;
+        menus_->spanish = spanish;
     }
+    // True, with the values, once the player changed one in our options
+    bool takeMenuChange(MenuSettings& changed)
+    {
+        if (!menus_ || !menus_->oursChanged)
+            return false;
+        menus_->oursChanged = false;
+        changed = menus_->ours;
+        return true;
+    }
+    // True once BACK TO LAUNCHER (or QUIT GAME) was chosen: the game ends
+    bool wantsExit() const { return menus_ && menus_->exitChosen; }
+    // Ours: our controls' pages wait for a key (1) or a pad's button (2);
+    // the program gives it (its scancode or PadButton; -1 none) instead of
+    // the console's buttons
+    int waitingControl() const { return menus_ ? menus_->waitingControl : 0; }
+    void giveControl(bool pad, int code)
+    {
+        if (menus_)
+            menus_->giveControl(pad, code);
+    }
+    // Ours: a picture over the screen (the pad's in our controls' page;
+    // nullptr none), and when its pixels change
+    const platform::RgbFrame* menuOverlay() const
+    {
+        return menus_ && menus_->overlayShown ? &menus_->overlay : nullptr;
+    }
+    int menuOverlayVersion() const { return menus_ ? menus_->overlayVersion : 0; }
+    // Ours: a click of the mouse at this pixel, for the menu open (a line
+    // chosen, as in the DOS version)
+    void click(int x, int y)
+    {
+        if (menus_ && menus_->active())
+            menus_->click(x, y);
+    }
+    // Ours: our options are open (the keys and the pad read as at first)
+    bool inOurOptions() const { return menus_ && menus_->oursOpen; }
     // The music's and the effects' volumes (0-100)
     void setVolumes(int music, int effects)
     {
         if (console_)
             console_->sound.setVolumes(music, effects);
     }
-    // The player's ROM (for our options menu's letters)
-    const Rom& rom() const { return rom_; }
 
     // The console's memories (for the tests' comparisons with an emulator)
     const Console* console() const { return console_.get(); }

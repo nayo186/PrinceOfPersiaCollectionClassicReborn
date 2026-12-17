@@ -24,9 +24,14 @@
 //                            the end, <name>.vram, .cgram, .oam and .wram, and
 //                            the sound unit's, .aram and .dsp
 //   --test-sound             with --test-shot: also the sound made, <name>.wav
+//   --test-speed             with --test-shot: at the end, how long a picture
+//                            takes to make (plain and smooth) and to enlarge
+//                            with the filters (Scale4x, xBRZ), printed
+//   --test-smooth            with --test-shots: the captures with the people
+//                            moved smooth (the FPS option), and each also half
+//                            a frame on, <name>_0001h.bmp...
 //   --test-options <m,e>     with --test-shot: the music's and the effects'
-//                            volumes (0-100), and our options menu drawn over
-//                            the last picture
+//                            volumes (0-100)
 //   --level <n>              (development) level n played, not the start
 //   --room <n>               with --level: room n of the level shown instead (from
 //                            1); the arrows go to the room next to it
@@ -44,11 +49,21 @@
 //                            as Play::setPad's: 0100 right, 0200 left, 0800 up,
 //                            0400 down, 0080 A, 8000 B, 4000 Y, 0040 X, 1000
 //                            Start, 2000 Select)
+//   --test-control <list>    with --test-shot: at a frame, the key or pad's
+//                            button our controls' pages wait for:
+//                            "frame:k:scancode" or "frame:p:PadButton"
+//                            (-1 none came); or a click of the mouse,
+//                            "frame:c:x:y" (the screen's pixel); separated
+//                            by commas
+//   --test-window            with --test-shot: also what the window shows at
+//                            the end (with the pad's picture over our
+//                            controls' page), as <name>_window.bmp
 
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -58,7 +73,6 @@
 
 #include "app/pop1snes/optionsFile.h"
 #include "core/pop1snes/game.h"
-#include "core/pop1snes/optionsMenu.h"
 #include "platform/audio.h"
 #include "platform/wavFile.h"
 #include "platform/frameFile.h"
@@ -66,6 +80,7 @@
 #include "platform/launcherLink.h"
 #include "platform/userData.h"
 #include "platform/window.h"
+#include "util/pictureFilter.h"
 
 namespace {
 constexpr int kWindowWidth = 960;
@@ -85,7 +100,7 @@ struct Options {
     int testTicks = 0;          // frames played before the capture
     int testShots = 0;          // also a capture every n frames
     bool testDump = false;      // also the memories at the end
-    std::string testOptions;    // the volumes, and the options menu over the last picture
+    std::string testOptions;    // the volumes
     int level = -1;             // a level's room shown (from 1), not the start
     int room = 0;               // with --level: a room shown (from 1), not the level played
     bool start = false;         // with --level and --room: played from that room
@@ -95,19 +110,23 @@ struct Options {
     std::string testWatch;      // bytes of the memory printed every frame
     std::string testPad;        // the pad held from some frames on, in a test
     bool testSound = false;     // also the sound of the test, to a WAV file
+    bool testSmooth = false;    // the captures also half a frame on
+    bool testSpeed = false;     // how long a picture takes, printed
+    std::string testControl;    // keys or pad's buttons given to our controls' pages
+    bool testWindow = false;    // also what the window shows, at the end
 };
 
-// The keys held (arrows, keypad, Shift) and the pad, as the console's pad:
-// the directions, and A (Shift, the pad's A) to grab
+// The keys and the pad's buttons held, as the console's pad
 uint16_t padOf(const platform::ConsoleButtons& held)
 {
     // The console's pad word ($4218): B Y Select Start up down left right,
     // then A X L R
+    using C = platform::ConsoleButton;
+    static const C kBits[12] = {C::R, C::L, C::X, C::A, C::Right, C::Left,
+                                C::Down, C::Up, C::Start, C::Select, C::Y, C::B};
     uint16_t pad = 0;
-    const bool bits[12] = {held.r, held.l, held.x, held.a, held.right, held.left,
-                           held.down, held.up, held.start, held.select, held.y, held.b};
     for (int k = 0; k < 12; ++k)
-        if (bits[k])
+        if (held[kBits[k]])
             pad |= uint16_t(0x10 << k);
     return pad;
 }
@@ -156,6 +175,14 @@ Options readOptions(int argc, char* argv[])
             options.testDump = true;
         else if (std::strcmp(argv[i], "--test-options") == 0 && hasValue)
             options.testOptions = argv[++i];
+        else if (std::strcmp(argv[i], "--test-speed") == 0)
+            options.testSpeed = true;
+        else if (std::strcmp(argv[i], "--test-control") == 0 && hasValue)
+            options.testControl = argv[++i];
+        else if (std::strcmp(argv[i], "--test-window") == 0)
+            options.testWindow = true;
+        else if (std::strcmp(argv[i], "--test-smooth") == 0)
+            options.testSmooth = true;
         else if (std::strcmp(argv[i], "--test-sound") == 0)
             options.testSound = true;
         else if (std::strcmp(argv[i], "--test-pad") == 0 && hasValue)
@@ -267,6 +294,8 @@ int main(int argc, char* argv[])
         platform::closeWindow();
         return 1;
     }
+    // Our options' words in Spanish when the game is
+    const bool spanish = options.language == "es" && warning.empty();
 
     // The console's memory kept from the last run (options, best times,
     // the last password); not in the tests, which start as at power on
@@ -308,6 +337,10 @@ int main(int argc, char* argv[])
             std::sscanf(options.testOptions.c_str(), "%d,%d", &testMusic, &testEffects);
             game.setVolumes(testMusic, testEffects);
         }
+        pop1snes::MenuSettings testSettings;
+        testSettings.music = testMusic;
+        testSettings.effects = testEffects;
+        game.setMenuSettings(testSettings, options.fromLauncher, spanish);
         uint16_t pad = 0;
         for (int tick = 1; tick <= options.testTicks; ++tick) {
             for (const auto& p : pokes)
@@ -316,6 +349,21 @@ int main(int argc, char* argv[])
             while (padStep < padSteps.size() && padSteps[padStep].first <= tick)
                 pad = padSteps[padStep++].second;
             game.setPad(pad);   // every frame, as when played
+            // --test-control: a key or pad's button given at a frame
+            for (size_t at = 0; at < options.testControl.size();) {
+                size_t end = options.testControl.find(',', at);
+                if (end == std::string::npos)
+                    end = options.testControl.size();
+                int when = 0, code = 0, y = 0;
+                char kind = 0;
+                const int read = std::sscanf(options.testControl.substr(at, end - at).c_str(), "%d:%c:%d:%d", &when,
+                                             &kind, &code, &y);
+                if (read == 4 && kind == 'c' && when == tick)
+                    game.click(code, y);
+                else if (read >= 3 && kind != 'c' && when == tick)
+                    game.giveControl(kind == 'p', code);
+                at = end + 1;
+            }
             game.tick();
             // --test-watch "address:count": those bytes (hex) each frame
             unsigned watchAt = 0, watchCount = 0;
@@ -337,19 +385,40 @@ int main(int argc, char* argv[])
             if (options.testShots > 0 && tick % options.testShots == 0) {
                 char name[16];
                 std::snprintf(name, sizeof(name), "_%04d.bmp", ++shot);
-                saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + name);
+                saved = saved && platform::saveFrameBmp(options.testSmooth ? game.frameBetween(0) : game.frame(),
+                                                         folder + options.testShot + name);
+                if (options.testSmooth) {
+                    std::snprintf(name, sizeof(name), "_%04dh.bmp", shot);
+                    saved = saved && platform::saveFrameBmp(game.frameBetween(0.5), folder + options.testShot + name);
+                }
             }
         }
-        if (!options.testOptions.empty()) {
-            pop1snes::OptionsMenu menu(game.rom(), options.fromLauncher);
-            menu.open(testMusic, testEffects);
-            platform::RgbFrame picture;
-            menu.draw(game.frame(), picture);
-            platform::presentFrame(picture);
-            saved = saved && platform::saveFrameBmp(picture, folder + options.testShot + ".bmp");
-        } else {
-            platform::presentFrame(game.frame());
-            saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + ".bmp");
+        if (options.testWindow)
+            platform::captureNextPresent(folder + options.testShot + "_window.bmp");
+        platform::setFrameOverlay(game.menuOverlay(), game.menuOverlayVersion());
+        platform::presentFrame(game.frame());
+        saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + ".bmp");
+        if (options.testSpeed) {
+            constexpr int kPictures = 200;
+            const Uint64 start = SDL_GetTicksNS();
+            for (int k = 0; k < kPictures; ++k)
+                game.frame();
+            const Uint64 middle = SDL_GetTicksNS();
+            for (int k = 0; k < kPictures; ++k)
+                game.frameBetween(0.5);
+            const Uint64 end = SDL_GetTicksNS();
+            std::printf("picture %.2f ms, smooth %.2f ms", double(middle - start) / 1e6 / kPictures,
+                        double(end - middle) / 1e6 / kPictures);
+            // and each filter that enlarges it
+            std::vector<uint32_t> enlarged;
+            const platform::RgbFrame& picture = game.frame();
+            for (const util::PictureFilter filter : {util::PictureFilter::Scale4x, util::PictureFilter::Xbrz}) {
+                const Uint64 from = SDL_GetTicksNS();
+                for (int k = 0; k < 20; ++k)
+                    util::applyPictureFilter(filter, picture.pixels, picture.width, picture.height, enlarged);
+                std::printf(", filter %d %.2f ms", int(filter), double(SDL_GetTicksNS() - from) / 1e6 / 20);
+            }
+            std::printf("\n");
         }
         if (options.testSound)
             saved = saved && platform::saveWav(recorded, 32000, folder + options.testShot + ".wav");
@@ -376,30 +445,60 @@ int main(int argc, char* argv[])
     platform::setFullscreen(settings.fullscreen);
     platform::setCrtFilter(settings.crtFilter);
     platform::setExactPixels(settings.exactPixels);
+    platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
+    platform::setConsoleKeys(settings.keys);
+    platform::setPadConsoleButtons(settings.pad);
     game.setVolumes(settings.musicVolume, settings.effectsVolume);
-    // Our options menu (F1, or the pad's left stick): the volumes
-    pop1snes::OptionsMenu optionsMenu(game.rom(), options.fromLauncher);
-    platform::RgbFrame menuFrame;
-    uint16_t lastPad = 0;
-    uint16_t padIgnored = 0;   // the buttons that closed the menu, until let go
-    bool menuWasOpen = false;
+    // Our options (OPTION in the game's menus): what they show
+    auto menuSettings = [&] {
+        pop1snes::MenuSettings shown;
+        shown.fullscreen = settings.fullscreen;
+        shown.crtFilter = settings.crtFilter;
+        shown.pictureFilter = settings.pictureFilter;
+        shown.fps = settings.fps;
+        shown.music = settings.musicVolume;
+        shown.effects = settings.effectsVolume;
+        shown.keys = settings.keys;
+        shown.pad = settings.pad;
+        game.setMenuSettings(shown, options.fromLauncher, spanish);
+    };
+    menuSettings();
+    // The log: Select and Start pressed, and the window's focus lost or back
+    // (without it the keys and the pad are not read)
+    uint16_t loggedPad = 0;
+    bool focused = platform::windowHasFocus();
 
     // A frame every 1/60 s
     constexpr Uint64 kTickNs = SDL_NS_PER_SECOND / 60;
     Uint64 nextTick = SDL_GetTicksNS();
+    Uint64 nextPicture = 0;   // FPS: when the next picture may be shown
     std::vector<platform::KeyPress> keys;
     while (platform::pumpWindowEvents(keys)) {
         for (const platform::KeyPress& press : keys) {
+            // Our controls' pages wait for a key (any but with Alt) or a
+            // pad's button (Esc or Backspace: none)
+            if (game.waitingControl() == 1 && !press.pad && !press.click && !press.alt && press.scancode > 0) {
+                game.giveControl(false, press.scancode);
+                continue;
+            }
+            if (game.waitingControl() == 2 && press.pad && press.padButton >= 0) {
+                game.giveControl(true, platform::padButtonByLetter(press.padButton));
+                continue;
+            }
+            if (game.waitingControl() == 2 && !press.pad && (press.key == SDLK_ESCAPE || press.key == SDLK_BACKSPACE)) {
+                game.giveControl(false, -1);
+                continue;
+            }
+            if (press.click) {
+                game.click(press.x, press.y);   // a menu's line chosen
+                continue;
+            }
             if (press.alt && press.key == '\r') {
                 // Alt+Enter: full screen or window
                 settings.fullscreen = !settings.fullscreen;
                 platform::setFullscreen(settings.fullscreen);
                 saveSnesOptions(settings);
-            } else if (press.key == SDLK_F1) {
-                if (optionsMenu.isOpen())
-                    optionsMenu.close();
-                else
-                    optionsMenu.open(settings.musicVolume, settings.effectsVolume);
+                menuSettings();
             }
 #if POP1_DEV_TOOLS
             // --level with --room: the arrows go to the next room
@@ -415,43 +514,64 @@ int main(int argc, char* argv[])
         const Uint64 now = SDL_GetTicksNS();
         if (now > nextTick + SDL_NS_PER_SECOND)
             nextTick = now;
-        const uint16_t pad = padOf(platform::consoleButtons());
+        // (in our options, the keys and the pad as at first, so that what
+        // they change never locks them, as in the DOS version's menu)
+        const uint16_t pad = padOf(platform::consoleButtons(game.inOurOptions()));
+        if (platform::windowHasFocus() != focused) {
+            focused = !focused;
+            writeLog(focused ? "  window focus back" : "  window focus lost: keys and pad not read");
+        }
+        const uint16_t newlyPressed = uint16_t(pad & ~loggedPad);
+        loggedPad = pad;
+        if (newlyPressed & 0x2000)
+            writeLog("  Select pressed");
+        if (newlyPressed & 0x1000)
+            writeLog("  Start pressed");
         while (now >= nextTick) {
-            const uint16_t pressed = uint16_t(pad & ~lastPad);
-            lastPad = pad;
-            if (optionsMenu.isOpen()) {
-                if (optionsMenu.press(pressed))
-                    game.setVolumes(optionsMenu.music(), optionsMenu.effects());
-                if (!optionsMenu.isOpen())
-                    padIgnored = pad;
-                game.soundFrame();
-            } else {
-                if (menuWasOpen) {
-                    // closed: its volumes kept with the options
-                    settings.musicVolume = optionsMenu.music();
-                    settings.effectsVolume = optionsMenu.effects();
-                    saveSnesOptions(settings);
-                }
-                padIgnored &= pad;
-                game.setPad(uint16_t(pad & ~padIgnored));
-                game.tick();
-                for (const std::string& line : game.takeLog())
-                    writeLog(line);
+            // (nothing while a key or button is waited for)
+            game.setPad(game.waitingControl() ? 0 : pad);
+            game.tick();
+            for (const std::string& line : game.takeLog())
+                writeLog(line);
+            pop1snes::MenuSettings chosen;
+            if (game.takeMenuChange(chosen)) {
+                // A change in our options: at once, and kept
+                if (chosen.fullscreen != settings.fullscreen)
+                    platform::setFullscreen(chosen.fullscreen);
+                settings.fullscreen = chosen.fullscreen;
+                settings.crtFilter = chosen.crtFilter;
+                settings.pictureFilter = chosen.pictureFilter;
+                settings.fps = chosen.fps;
+                settings.musicVolume = chosen.music;
+                settings.effectsVolume = chosen.effects;
+                settings.keys = chosen.keys;
+                settings.pad = chosen.pad;
+                platform::setConsoleKeys(settings.keys);
+                platform::setPadConsoleButtons(settings.pad);
+                platform::setCrtFilter(settings.crtFilter);
+                platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
+                game.setVolumes(settings.musicVolume, settings.effectsVolume);
+                saveSnesOptions(settings);
             }
-            menuWasOpen = optionsMenu.isOpen();
             nextTick += kTickNs;
         }
-        if (optionsMenu.wantsExit()) {
-            // its volumes kept, as when it is closed
-            settings.musicVolume = optionsMenu.music();
-            settings.effectsVolume = optionsMenu.effects();
-            saveSnesOptions(settings);
+        if (game.wantsExit())
             break;
-        }
-        if (optionsMenu.isOpen()) {
-            optionsMenu.draw(game.frame(), menuFrame);
-            platform::presentFrame(menuFrame);
+        if (settings.fps > 0) {
+            // Ours: at most that many pictures a second, the people between
+            // their moves (how far into the next frame the time is)
+            // (half a picture early is on time: the screen's refresh paces
+            // the pictures, and one waiting for the exact time missed it)
+            const Uint64 shown = SDL_GetTicksNS();
+            const Uint64 every = SDL_NS_PER_SECOND / Uint64(settings.fps);
+            if (shown + every / 2 >= nextPicture) {
+                nextPicture = shown > nextPicture + every ? shown + every : nextPicture + every;
+                const double fraction = double(shown + kTickNs - std::min(shown + kTickNs, nextTick)) / double(kTickNs);
+                platform::setFrameOverlay(game.menuOverlay(), game.menuOverlayVersion());
+                platform::presentFrame(game.frameBetween(std::min(1.0, fraction)));
+            }
         } else {
+            platform::setFrameOverlay(game.menuOverlay(), game.menuOverlayVersion());
             platform::presentFrame(game.frame());
         }
         SDL_Delay(1);
@@ -459,5 +579,5 @@ int main(int argc, char* argv[])
     writeFileBytes(memoryFile, game.keptMemory());
     platform::stopAudio();
     platform::closeWindow();
-    return optionsMenu.wantsExit() && options.fromLauncher ? platform::kBackToLauncherCode : 0;
+    return game.wantsExit() && options.fromLauncher ? platform::kBackToLauncherCode : 0;
 }

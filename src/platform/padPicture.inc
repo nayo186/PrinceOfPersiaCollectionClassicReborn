@@ -1,17 +1,16 @@
 // Made by tools/padPicture.py from assets/padPicture.png (our own drawing):
-// the pad of the controls' menu, 4 times finer than the game's pixels.
-constexpr int kPadPictureWidth = 124;    // in the game's pixels
-constexpr int kPadPictureHeight = 88;
-constexpr int kPadPictureScale = 4;     // the picture's pixels in each
+// the pad of the controls' menus, in its own pixels.
+constexpr int kPictureWidth = 496;
+constexpr int kPictureHeight = 352;
 // Its 16 colours (r, g, b)
-constexpr uint8_t kPadPicturePalette[48] = {
+constexpr uint8_t kPicturePalette[48] = {
     187, 155, 108, 51, 50, 48, 25, 32, 42, 23, 32, 41,
     24, 31, 41, 22, 31, 41, 25, 30, 42, 23, 30, 42,
     23, 30, 40, 23, 30, 38, 21, 30, 41, 22, 28, 40,
     5, 7, 10, 1, 0, 1, 0, 0, 2, 0, 0, 0,
 };
 // Its pixels, row by row: runs of (how many, colour)
-constexpr uint8_t kPadPictureRuns[87432] = {
+constexpr uint8_t kPictureRuns[87432] = {
     47,15,3,13,3,15,2,13,39,15,4,14,1,13,3,14,3,15,1,13,1,9,3,1,
     6,0,1,1,1,9,2,15,2,14,1,15,1,13,95,15,3,13,149,15,1,14,2,13,
     1,14,1,13,1,15,1,13,1,1,8,0,2,1,1,9,1,12,4,15,2,14,1,13,
@@ -3658,7 +3657,7 @@ constexpr uint8_t kPadPictureRuns[87432] = {
 };
 // Each button's middle in it (x, y, in its own pixels), by PadButton; then
 // the directional pad
-constexpr int kPadPicturePoints[13][2] = {
+constexpr int kPicturePoints[13][2] = {
     {379, 151},  // A
     {414, 115},  // B
     {344, 115},  // X

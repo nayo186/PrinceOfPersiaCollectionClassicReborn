@@ -316,4 +316,16 @@ const platform::RgbFrame& Game::frame()
     return frame_;
 }
 
+const platform::RgbFrame& Game::frameBetween(double fraction)
+{
+    if (!console_ || !sprites_)
+        return frame();
+    // The sprite table moved for this picture only
+    const std::array<uint8_t, 544> kept = console_->ppu.oam;
+    sprites_->moveBetweenTurns(console_->ppu.oam, fraction);
+    frame();
+    console_->ppu.oam = kept;
+    return frame_;
+}
+
 } // namespace pop1snes

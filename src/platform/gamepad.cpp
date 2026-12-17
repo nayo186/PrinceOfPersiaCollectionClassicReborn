@@ -15,6 +15,7 @@ constexpr float kHalfWay = 0.5f;
 std::array<int, kPadButtons> padKeyOf = {
     int(SDLK_LSHIFT), int(SDLK_RETURN), 0, 0, 0, 0, 0, 0, int(SDLK_SPACE), int(SDLK_ESCAPE), int(SDLK_F1), 0};
 bool triggerDown[2] = {false, false};   // LT and RT, past half way
+std::array<int, kPadConsoleButtons> consoleButtonOf = defaultPadConsoleButtons();
 
 constexpr SDL_GamepadButton kSdlButton[kPadButtons] = {
     SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH,
@@ -143,46 +144,58 @@ PadKeys padKeys()
     return keys;
 }
 
-ConsoleButtons padConsoleButtons()
+std::array<int, kPadConsoleButtons> defaultPadConsoleButtons()
 {
+    using C = ConsoleButton;
+    return {int(C::A), int(C::B), int(C::X), int(C::Y), int(C::L), int(C::R),
+            int(C::L), int(C::R), int(C::Select), int(C::Start)};
+}
+
+void setPadConsoleButtons(const std::array<int, kPadConsoleButtons>& buttons)
+{
+    consoleButtonOf = buttons;
+}
+
+int padButtonByLetter(int which)
+{
+    if (!pad || which < int(PadButton::A) || which > int(PadButton::Y))
+        return which;
+    // The letter printed on it, so that A is A on any pad (on Xbox pads A
+    // is below, on Nintendo's on the right); PlayStation pads have none:
+    // as Xbox's (cross A, circle B, square X, triangle Y)
+    switch (SDL_GetGamepadButtonLabel(pad, kSdlButton[which])) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A:
+    case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return int(PadButton::A);
+    case SDL_GAMEPAD_BUTTON_LABEL_B:
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return int(PadButton::B);
+    case SDL_GAMEPAD_BUTTON_LABEL_X:
+    case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: return int(PadButton::X);
+    case SDL_GAMEPAD_BUTTON_LABEL_Y:
+    case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: return int(PadButton::Y);
+    default: return which;   // no label known: by place, as Xbox's
+    }
+}
+
+ConsoleButtons padConsoleButtons(bool asAtFirst)
+{
+    static const std::array<int, kPadConsoleButtons> kFirst = defaultPadConsoleButtons();
+    const std::array<int, kPadConsoleButtons>& given = asAtFirst ? kFirst : consoleButtonOf;
     ConsoleButtons held;
     if (!pad)
         return held;
     const PadKeys keys = padKeys();
-    held.up = keys.up;
-    held.down = keys.down;
-    held.left = keys.left;
-    held.right = keys.right;
-    // The four face buttons by the letter printed on them, so that A is A
-    // on any pad (on Xbox pads A is below, on Nintendo's on the right);
-    // PlayStation pads have no letters: as Xbox's (cross A, circle B,
-    // square X, triangle Y)
-    static const SDL_GamepadButton kFace[4] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
-                                               SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
-    for (SDL_GamepadButton face : kFace) {
-        if (!button(face))
-            continue;
-        switch (SDL_GetGamepadButtonLabel(pad, face)) {
-        case SDL_GAMEPAD_BUTTON_LABEL_A:
-        case SDL_GAMEPAD_BUTTON_LABEL_CROSS: held.a = true; break;
-        case SDL_GAMEPAD_BUTTON_LABEL_B:
-        case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: held.b = true; break;
-        case SDL_GAMEPAD_BUTTON_LABEL_X:
-        case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: held.x = true; break;
-        case SDL_GAMEPAD_BUTTON_LABEL_Y:
-        case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: held.y = true; break;
-        default:   // no label known: by place, as Xbox's
-            held.a = held.a || face == SDL_GAMEPAD_BUTTON_SOUTH;
-            held.b = held.b || face == SDL_GAMEPAD_BUTTON_EAST;
-            held.x = held.x || face == SDL_GAMEPAD_BUTTON_WEST;
-            held.y = held.y || face == SDL_GAMEPAD_BUTTON_NORTH;
-            break;
-        }
+    held[ConsoleButton::Up] = keys.up;
+    held[ConsoleButton::Down] = keys.down;
+    held[ConsoleButton::Left] = keys.left;
+    held[ConsoleButton::Right] = keys.right;
+    for (int b = 0; b < kPadConsoleButtons; ++b) {
+        const bool down = b == int(PadButton::LT)   ? axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay
+                          : b == int(PadButton::RT) ? axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay
+                                                    : button(kSdlButton[b]);
+        const int to = given[size_t(padButtonByLetter(b))];
+        if (down && to >= 0 && to < kConsoleButtons)
+            held.held[size_t(to)] = true;
     }
-    held.l = button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay;
-    held.r = button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) || axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay;
-    held.start = button(SDL_GAMEPAD_BUTTON_START);
-    held.select = button(SDL_GAMEPAD_BUTTON_BACK);
     return held;
 }
 
