@@ -37,6 +37,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -624,14 +625,65 @@ void drawCheckMark(float x, float y, ImU32 colour, bool tick)
 
 // --- The screen ------------------------------------------------------------------
 
+// The folder chosen in SDL's dialog (Linux, macOS), which answers from
+// another thread, for the version it was asked for; taken by the main loop
+// (takeChosenFolder)
+std::mutex s_chosenMutex;
+std::string s_chosenFolder;
+bool s_folderChosen = false;
+VersionId s_chosenFor = VersionId::Dos;
+
+void SDLCALL folderChosen(void*, const char* const* files, int)
+{
+    std::lock_guard<std::mutex> lock(s_chosenMutex);
+    if (files && files[0]) {
+        s_chosenFolder = files[0];
+        s_folderChosen = true;
+    }
+}
+
+void useFolder(Launcher& l, VersionId version, const std::string& chosen, SDL_Renderer* renderer)
+{
+    (version == VersionId::Snes ? l.snesFolder : l.dosFolder) = chosen;
+    saveSettings(l);
+    if (l.version == version)
+        checkFolder(l, renderer);
+}
+
 void chooseFolder(Launcher& l, SDL_Window* window, SDL_Renderer* renderer)
 {
     std::string chosen;
-    if (!chooseFolderNative(window, folderOf(l), text(l, LauncherText::ChooseFolderTitle), chosen))
+    if (chooseFolderNative(window, folderOf(l), text(l, LauncherText::ChooseFolderTitle), chosen)) {
+        useFolder(l, l.version, chosen, renderer);
         return;
-    folderOf(l) = chosen;
-    saveSettings(l);
-    checkFolder(l, renderer);
+    }
+#ifndef _WIN32
+    // Elsewhere SDL's dialog (the desktop's own, through its portal or
+    // zenity), which answers later
+    {
+        std::lock_guard<std::mutex> lock(s_chosenMutex);
+        s_folderChosen = false;
+        s_chosenFor = l.version;
+    }
+    SDL_ShowOpenFolderDialog(folderChosen, nullptr, window, folderOf(l).empty() ? nullptr : folderOf(l).c_str(),
+                             false);
+#endif
+}
+
+// A folder chosen in SDL's dialog, once it answered
+void takeChosenFolder(Launcher& l, SDL_Renderer* renderer)
+{
+    std::string chosen;
+    VersionId version;
+    {
+        std::lock_guard<std::mutex> lock(s_chosenMutex);
+        if (!s_folderChosen)
+            return;
+        s_folderChosen = false;
+        chosen = s_chosenFolder;
+        version = s_chosenFor;
+    }
+    useFolder(l, version, chosen, renderer);
 }
 
 void drawSide(Launcher& l, const Fonts& f)
@@ -1233,6 +1285,7 @@ int main(int argc, char* argv[])
             l.versionChanged = false;
             versionChosen(l, renderer);
         }
+        takeChosenFolder(l, renderer);
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();

@@ -94,7 +94,7 @@ void Sound::renderMusic(int16_t* stereo, int frames)
         for (int i = 0; i < frames * 2; ++i)
             stereo[i] = int16_t(stereo[i] * music);
     }
-    speaker_.render(stereo, frames, speakerSong_ ? music : effectsVolume_);
+    speaker_.render(stereo, frames, speakerSong_ ? music : effectsVolume_.load());
 }
 
 bool Sound::isSong(int id) const

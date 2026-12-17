@@ -412,6 +412,9 @@ int main(int argc, char* argv[])
     pop1dos::Settings settings;
     if (!testing) {
         settings = loadOptions();
+        // (options kept on Windows, used where there is no MIDI synthesizer)
+        if (settings.sound == pop1dos::Sound::Device::GeneralMidi && !platform::kHasMidiSynthesizer)
+            settings.sound = pop1dos::Sound::Device::SoundBlaster;
         platform::setFullscreen(settings.fullscreen);
     } else if (ok && !options.testSound.empty() && !soundDeviceByName(options.testSound, settings.sound)) {
         error = "unknown sound device: " + options.testSound;
@@ -492,7 +495,7 @@ int main(int argc, char* argv[])
                 ok = game.tick(step.held, error);
                 playLog.write(game);
                 if (options.testShots > 0 && ++tick % options.testShots == 0) {
-                    char name[16];
+                    char name[24];
                     std::snprintf(name, sizeof(name), "_%04d.bmp", ++shot);
                     saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + name);
                 }

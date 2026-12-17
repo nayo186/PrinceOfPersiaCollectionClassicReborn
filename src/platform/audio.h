@@ -31,6 +31,14 @@ void stopSamples();
 void playMidi(const util::MidiSong& song, double fromMs = 0);
 // Stops the song of the MIDI synthesizer.
 void stopMidi();
+// Whether this system has a MIDI synthesizer of its own (Windows'; Linux
+// has none to count on)
+constexpr bool kHasMidiSynthesizer =
+#ifdef _WIN32
+    true;
+#else
+    false;
+#endif
 
 // Music made by the game as it plays (an emulated sound chip): `source`
 // fills `frames` stereo 16-bit samples (left, right) at `rate` a second. It

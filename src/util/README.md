@@ -5,7 +5,7 @@ checksums, small containers. Any program could use it.
 
 | File | What it does |
 |---|---|
-| `fileData.h/.cpp` | Reads a whole file into memory. |
+| `fileData.h/.cpp` | Reads a whole file into memory; a name not found is looked for in its folder in any case (on Linux names tell capitals from small letters). |
 | `exepack.h/.cpp` | Unpacks a DOS program compressed with EXEPACK (Microsoft's linker), giving its program image. |
 | `midiFile.h/.cpp` | Reads a standard MIDI file into its messages (system exclusive included), each with its time in milliseconds. |
 | `sn76496.h/.cpp` | The Tandy's (and PCjr's) sound chip, emulated: three square-wave tones with their divider and attenuation, written a byte at a time. |

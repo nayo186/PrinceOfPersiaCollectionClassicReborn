@@ -13,7 +13,12 @@ constexpr uint32_t kResources = 0x1d8000;    // the sound's resources (00:99a1),
 constexpr int kEffects = 0x2e;               // effects 0x2e on: a channel stopped
 constexpr double kSampleRate = 32000;
 constexpr double kFrameRate = 60;           // the program's frames (the console: 60.1)
-constexpr size_t kMostKept = 32000 * 2 / 8;  // 1/8 of a second kept at most (left and right)
+constexpr size_t kMostKept = 32000 * 2 / 2;  // 1/2 second kept at most (left and right)
+// The reserve kept before the sound plays (and again when it ran out): twice
+// the most the output asked for at once, so that it never comes short (on
+// Linux it asks for much more at a time than on Windows); at least 2 frames,
+// at most 1/4 second
+constexpr int kLeastReserve = 32000 / 30, kMostReserve = 32000 / 4;
 
 // The next address of the ROM (bank 00-3f, the upper halves)
 uint32_t advance(uint32_t address, uint32_t bytes)
@@ -435,8 +440,14 @@ void Sound::runFrame()
 void Sound::fill(int16_t* stereo, int frames)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    largestAsked_ = std::max(largestAsked_, frames);
+    const int reserve = std::clamp(largestAsked_ * 2, kLeastReserve, kMostReserve);
+    if (waiting_ && buffer_.size() >= size_t(reserve) * 2)
+        waiting_ = false;
     for (int f = 0; f < frames; ++f) {
-        if (buffer_.size() >= 2) {
+        if (buffer_.size() < 2)
+            waiting_ = true;   // ran out: the reserve made again first
+        if (!waiting_) {
             last_[0] = buffer_.front();
             buffer_.pop_front();
             last_[1] = buffer_.front();

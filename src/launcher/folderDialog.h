@@ -1,6 +1,6 @@
 // Folder picker of the launcher. On Windows it is Explorer's own dialog
 // (address bar to paste a full path, quick access, search); elsewhere the
-// caller uses SDL's dialog.
+// caller uses SDL's dialog (main.cpp, chooseFolder).
 
 #pragma once
 

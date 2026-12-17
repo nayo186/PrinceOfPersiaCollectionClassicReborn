@@ -53,8 +53,18 @@ sound, controllers, launcher, languages, updates) is written once.
    or choose its folder in the launcher with **Browse...**.
 3. Start **`Launcher.exe`** and press **Play**.
 
+**Linux** (x64; any distribution from Ubuntu 24.04's time on): download
+`PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz`, unpack
+it (`tar -xzf ...`), put your game in the same `Game` folders and start
+**`./Launcher`**. The file names of the game may be in capitals or not. On
+Linux there is no system MIDI synthesizer, so the DOS version's General
+MIDI is not offered (AdLib/Sound Blaster plays the same songs).
+
+Your copy of the Super Nintendo ROM (`.sfc` or `.smc`) goes into
+`Game/Prince of Persia/Super Nintendo`.
+
 The launcher offers each new version when it opens; your settings and saves
-are kept. Packages for other systems will come later.
+are kept.
 
 ## Building
 
@@ -70,6 +80,18 @@ build. The programs are in `build\vs2026\src\<Config>\`: `Launcher.exe`
 `PrinceOfPersia.exe`, the DOS version, with the `Languages` folder of the
 translations, and `PrinceOfPersiaSNES.exe`, the Super Nintendo version. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
 download.
+
+**Linux** (GCC or Clang, CMake and Ninja, and SDL3's usual development
+packages: X11, Wayland, ALSA, PulseAudio, PipeWire, udev...; see
+`.github/workflows/release.yml` for the list on Ubuntu):
+
+```
+cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -S . -B build/linux
+ninja -C build/linux
+```
+
+The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia` and
+`PrinceOfPersiaSNES`.
 
 **Translations.** The original exists only in English. Each language is a
 text file of ours in `languages/` (`pop1dos-<code>.txt`): the texts of the
@@ -117,7 +139,9 @@ cmake -S . -B build\player -DPOP1_DEV_TOOLS=OFF
 `Game\Prince of Persia\MS-DOS` folder may hold the game: the launcher finds
 it there by itself the first time. When a
 release is published on GitHub, the same package is built and attached to it
-(`.github/workflows/release.yml`). For now only for Windows.
+(`.github/workflows/release.yml`). On Linux the same command makes
+`PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz` (the C++
+runtime inside the programs, as on Windows).
 
 For tests, `--test-shot <name>` plays with the window hidden and saves the
 screen to `UserData\shots\<name>.bmp`: first the keys of `--test-keys`,

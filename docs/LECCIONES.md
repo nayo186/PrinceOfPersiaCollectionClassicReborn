@@ -687,3 +687,34 @@ azul marino, alrededor transparente para que se vea la ventana):
   espera, el juego recibe el mando suelto y el programa le pasa la
   siguiente tecla o botón aparte; luego espera a que se suelte, para que
   esa pulsación no haga nada más en el menú.
+
+## Llevar el proyecto a Linux (2026-12-16)
+
+- **Qué funcionó**: escribir desde el principio las piezas comunes con su
+  parte para cada sistema (el launcher, el actualizador, el sonido), como en
+  los proyectos hermanos; al compilar con GCC solo salió un error (una
+  expresión `?:` con un `std::atomic<float>` y un `float`, que MSVC acepta)
+  y dos avisos de textos que podían no caber.
+- **Nombres de archivo**: en Linux `PRINCE.EXE` y `prince.exe` son archivos
+  distintos y las copias del juego vienen de las dos formas; la lectura de
+  archivos busca, si no lo encuentra, el mismo nombre en su carpeta sin
+  mirar mayúsculas. Comprobado con una copia con todo en minúsculas.
+- **Comparar con Windows**: las mismas pruebas con capturas en los dos
+  sistemas y comparar byte a byte (salieron idénticas); en Linux con
+  `SDL_VIDEO_DRIVER=offscreen` y `SDL_AUDIODRIVER=dummy` no se abre nada en
+  la pantalla. Una prueba de DOS salía distinta, pero también cambiaba entre
+  dos ejecuciones en Windows (el juego toma números al azar del reloj, como
+  el original): antes de culpar al sistema, repetir la prueba en el mismo.
+- **Compilar en WSL**: leer el código desde `/mnt/d` es lentísimo; copiarlo
+  al disco de Linux con `rsync` y compilar allí tarda unos minutos. Lanzar
+  `wsl.exe` con `< /dev/null`: un programa que lea la entrada lo deja
+  esperando para siempre.
+- **El paquete**: un `.tar.gz` (conserva la marca de ejecutable) con
+  `-static-libstdc++ -static-libgcc`, para no pedir nada al sistema; hecho en
+  Ubuntu 24.04, funciona en sistemas de esa época o más nuevos.
+- **Lo que no hay en Linux**: el sintetizador MIDI del sistema; esa opción
+  no se ofrece allí y unas opciones traídas de Windows pasan a Sound
+  Blaster.
+- **La versión de jugadores no tiene órdenes de prueba**: lanzada con
+  `--test-shot` se abre de verdad y se queda esperando; para probar el
+  paquete, poner dentro los programas de desarrollo.

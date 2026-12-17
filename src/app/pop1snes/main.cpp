@@ -383,7 +383,7 @@ int main(int argc, char* argv[])
                 game.fillSound(recorded.data() + at, 533);
             }
             if (options.testShots > 0 && tick % options.testShots == 0) {
-                char name[16];
+                char name[24];
                 std::snprintf(name, sizeof(name), "_%04d.bmp", ++shot);
                 saved = saved && platform::saveFrameBmp(options.testSmooth ? game.frameBetween(0) : game.frame(),
                                                          folder + options.testShot + name);

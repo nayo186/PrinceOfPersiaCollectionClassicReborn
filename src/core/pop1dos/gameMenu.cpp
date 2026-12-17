@@ -8,6 +8,7 @@
 
 #include "core/pop1dos/textFont.h"
 #include "core/pop1dos/translation.h"
+#include "platform/audio.h"
 #include "platform/gamepad.h"
 #include "platform/padPicture.h"
 
@@ -238,6 +239,9 @@ GameMenu::Action GameMenu::change(Item item, int step)
     }
     case Item::Device:
         settings_.sound = Sound::Device(next(int(settings_.sound), kDeviceCount, step));
+        // (General MIDI only where the system has a synthesizer)
+        if (settings_.sound == Sound::Device::GeneralMidi && !platform::kHasMidiSynthesizer)
+            settings_.sound = Sound::Device(next(int(settings_.sound), kDeviceCount, step));
         return Action::Changed;
     case Item::PadButton: {
         // Its action: none, then each of them

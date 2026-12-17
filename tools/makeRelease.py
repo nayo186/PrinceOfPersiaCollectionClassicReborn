@@ -1,13 +1,17 @@
 """Builds the portable package for players into release/, made to unpack and
-play (for now only for Windows):
+play:
   Windows x64: PrinceOfPersiaCollectionClassicReborn-<version>-windows-x64.zip
+  Linux x64:   PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz
+               (run on Linux, or in WSL; a .tar.gz keeps the programs'
+               "executable" mark, which a .zip loses)
 
-It configures its own build folder (build/release, or $BUILD_DIR) without the
-development tools (POP1_DEV_TOOLS=OFF) and with the version (which the
-launcher uses to look for updates), builds Release and puts together:
-  Launcher.exe, PrinceOfPersia.exe (DOS) and PrinceOfPersiaSNES.exe (Super
-  Nintendo), a program for each version (the C++ runtime inside them, /MT:
-  nothing else to install)
+It configures its own build folder (build/release, build/release-linux, or
+$BUILD_DIR) without the development tools (POP1_DEV_TOOLS=OFF) and with the
+version (which the launcher uses to look for updates), builds Release and
+puts together:
+  Launcher, PrinceOfPersia (DOS) and PrinceOfPersiaSNES (Super Nintendo), a
+  program for each version (.exe on Windows); the C++ runtime inside them
+  (/MT on Windows, -static-libstdc++ on Linux): nothing else to install
   Languages/, the translations
   README.md, LICENSE and the licences of the libraries and the fonts
   (licenses/)
@@ -17,12 +21,18 @@ No file of the games goes into it: each player uses their own copy.
 
 Usage:
   python tools/makeRelease.py <version> [--cmake <cmake.exe>]
+  In WSL, a build folder on Linux's own disk is much faster:
+  BUILD_DIR=~/build/pop-release python3 tools/makeRelease.py <version>
 """
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import zipfile
+
+LINUX = sys.platform.startswith('linux')
+PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES')
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 VS2026_CMAKE = r'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
@@ -86,29 +96,37 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         print(__doc__)
         return 1
-    if not sys.platform.startswith('win'):
-        print('For now the package is made only for Windows (run it on Windows).')
+    if not LINUX and not sys.platform.startswith('win'):
+        print('The package is made on Windows or on Linux.')
         return 1
     version = sys.argv[1]
     cmake = sys.argv[sys.argv.index('--cmake') + 1] if '--cmake' in sys.argv else (
         VS2026_CMAKE if os.path.exists(VS2026_CMAKE) else 'cmake')
-    build = os.path.expanduser(os.environ.get('BUILD_DIR') or os.path.join(ROOT, 'build', 'release'))
-    cmake, generator = visual_studio(cmake)
-    run(cmake, '-G', generator, '-A', 'x64', '-S', ROOT, '-B', build,
-        '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=')
-    run(cmake, '--build', build, '--config', 'Release', '--target', 'Launcher')
+    build = os.path.expanduser(os.environ.get('BUILD_DIR') or
+                               os.path.join(ROOT, 'build', 'release-linux' if LINUX else 'release'))
+    if LINUX:
+        run(cmake, '-G', 'Ninja', '-S', ROOT, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+            '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=',
+            '-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc')
+        run(cmake, '--build', build, '--target', 'Launcher')
+    else:
+        cmake, generator = visual_studio(cmake)
+        run(cmake, '-G', generator, '-A', 'x64', '-S', ROOT, '-B', build,
+            '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=')
+        run(cmake, '--build', build, '--config', 'Release', '--target', 'Launcher')
 
-    name = '%s-%s-windows-x64' % (NAME, version)
+    name = '%s-%s-%s' % (NAME, version, 'linux-x64' if LINUX else 'windows-x64')
+    newline = '\n' if LINUX else '\r\n'
     staging = os.path.join(build, 'package', name)
     shutil.rmtree(staging, ignore_errors=True)
     os.makedirs(os.path.join(staging, 'licenses'))
     for folder, note in GAME_FOLDERS:
         os.makedirs(os.path.join(staging, folder))
-        with open(os.path.join(staging, folder, 'Put the game here (optional).txt'), 'w', newline='\r\n') as f:
+        with open(os.path.join(staging, folder, 'Put the game here (optional).txt'), 'w', newline=newline) as f:
             f.write(note)
-    binaries = os.path.join(build, 'src', 'Release')
-    for file in ('Launcher.exe', 'PrinceOfPersia.exe', 'PrinceOfPersiaSNES.exe'):
-        shutil.copy2(os.path.join(binaries, file), staging)
+    binaries = os.path.join(build, 'src') if LINUX else os.path.join(build, 'src', 'Release')
+    for program in PROGRAMS:
+        shutil.copy2(os.path.join(binaries, program if LINUX else program + '.exe'), staging)
     shutil.copytree(os.path.join(ROOT, 'languages'), os.path.join(staging, 'Languages'))
     shutil.copy2(os.path.join(ROOT, 'README.md'), staging)
     shutil.copy2(os.path.join(ROOT, 'LICENSE'), staging)
@@ -117,12 +135,28 @@ def main():
 
     out = os.path.join(ROOT, 'release')
     os.makedirs(out, exist_ok=True)
-    package = os.path.join(out, name + '.zip')
-    with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for folder, _, files in os.walk(staging):
-            for file in files:
-                path = os.path.join(folder, file)
-                z.write(path, os.path.relpath(path, staging))
+    if LINUX:
+        # In a folder of its name; the programs executable, owned by nobody
+        package = os.path.join(out, name + '.tar.gz')
+
+        def owned_by_root(info):
+            info.uid = info.gid = 0
+            info.uname = info.gname = ''
+            if info.isdir() or os.path.basename(info.name) in PROGRAMS:
+                info.mode = 0o755
+            else:
+                info.mode = 0o644
+            return info
+
+        with tarfile.open(package, 'w:gz', compresslevel=9) as t:
+            t.add(staging, arcname=name, filter=owned_by_root)
+    else:
+        package = os.path.join(out, name + '.zip')
+        with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for folder, _, files in os.walk(staging):
+                for file in files:
+                    path = os.path.join(folder, file)
+                    z.write(path, os.path.relpath(path, staging))
     print(package, os.path.getsize(package) // 1024, 'KB')
     return 0
 

@@ -1,11 +1,11 @@
 # Builds the players' package when a release is published and attaches it to
-# the release: the same steps as tools/makeRelease.py on a PC (Release build
-# without the development tools, the translations and the licences in the
-# package). For now only for Windows.
+# the release: the same steps as tools/makeRelease.py on a PC and on Linux
+# (Release build without the development tools, the translations and the
+# licences in the package), for Windows and Linux.
 #
 # To publish a version: create a release on GitHub with a tag like v0.1.0;
-# PrinceOfPersiaCollectionClassicReborn-0.1.0-windows-x64.zip appears in it
-# when the build ends. It can also be run by hand: with an existing tag it
+# PrinceOfPersiaCollectionClassicReborn-0.1.0-windows-x64.zip and
+# -linux-x64.tar.gz appear in it when the builds end. It can also be run by hand: with an existing tag it
 # builds that tag and attaches the package to its release; without one it
 # builds the branch chosen and only keeps the package as the run's artifact
 # (a test), as a push to the release-test branch does.
@@ -56,3 +56,38 @@ jobs:
         if: env.TAG != ''
         shell: bash
         run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-windows-x64.zip" --clobber
+
+  # Ubuntu 24.04: the oldest system the package is built on is the oldest it
+  # runs on
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxinerama-dev libxtst-dev libwayland-dev libxkbcommon-dev \
+            wayland-protocols libdecor-0-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libgles2-mesa-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev \
+            libpipewire-0.3-dev libudev-dev libdbus-1-dev libibus-1.0-dev
+
+      - name: Build and pack
+        run: |
+          version="${TAG#v}"
+          python3 tools/makeRelease.py "${version:-0.0.0-test}"
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: release/*-linux-x64.tar.gz
+
+      - name: Attach the package to the release
+        if: env.TAG != ''
+        run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-linux-x64.tar.gz" --clobber

@@ -351,3 +351,31 @@ nada mientras suena.
 - **Comprobado**: con clics de prueba (`--test-control "t:c:x:y"`) desde el
   menú del título y desde el de Select se llega a la página del mando, se
   elige un botón («??? 3») y RESTORE. Las demos, 554 de 554.
+
+## Linux: «Examinar…» del launcher no hacía nada (2026-12-16)
+
+- **Qué pasó**: en Linux (WSL) el botón de elegir carpeta no abría nada.
+- **Por qué**: fuera de Windows el diálogo propio devuelve «nada elegido» y
+  el comentario decía que entonces se usaba el de SDL, pero el código nunca
+  lo llamaba.
+- **Arreglo**, como en AITD4: fuera de Windows, `SDL_ShowOpenFolderDialog`
+  (el diálogo del escritorio, por su portal o por zenity), que contesta
+  desde otro hilo; el bucle del launcher recoge la carpeta elegida y la usa
+  para la versión con la que se pidió.
+- **Comprobado**: compila en Windows (que sigue con el del Explorador) y en
+  Linux; la prueba con el diálogo, del usuario en WSL.
+
+## Linux: el sonido de Super Nintendo se entrecortaba (2026-12-16)
+
+- **Qué pasó**: en WSL la música y los efectos de Super Nintendo sonaban a
+  cortes.
+- **Por qué**: el sonido de cada cuadro se fabrica en el bucle del juego y
+  la salida lo recoge desde su hilo sin ninguna reserva. En Windows la
+  salida pide trozos pequeños y siempre había bastante; en Linux pide
+  trozos mucho mayores de una vez, faltaba sonido y el resto se rellenaba
+  con silencio.
+- **Arreglo**: una reserva del doble de lo más que la salida haya pedido de
+  una vez (entre 2 cuadros y 1/4 de segundo); el sonido empieza, y vuelve a
+  empezar si se acaba, cuando la reserva está hecha.
+- **Comprobado**: la demo sigue igual (554 de 554) y la grabación de prueba
+  suena; la prueba de oído, del usuario en WSL.
