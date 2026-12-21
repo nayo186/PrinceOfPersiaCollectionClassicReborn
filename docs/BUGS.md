@@ -399,3 +399,19 @@ nada mientras suena.
 - **Ojo**: la actualización la hace el launcher que ya está instalado, así
   que el arreglo sirve desde la actualización que haga un launcher que ya
   lo tenga (desde 0.0.5 hacia la siguiente).
+
+## Super Nintendo: los sonidos llegaban tarde (2026-12-21)
+
+- **Qué pasó**: en Windows, el sonido de mover el cursor de un menú o el
+  de la caída del príncipe se oía un rato después de verlo.
+- **Por qué**: el arreglo de Linux (la reserva de sonido) dejó acumular
+  hasta medio segundo de sonido esperando (antes, 1/8), y la reserva se
+  medía por el trozo más grande que la salida pidió en toda la partida. Si
+  el juego fabrica sonido un poco más rápido de lo que se oye, se amontona,
+  y cada sonido nuevo espera detrás de todo lo acumulado.
+- **Arreglo**: la reserva sigue lo que la salida pide últimamente (un
+  pedido grande se olvida poco a poco) y nunca se guarda más del doble de
+  la reserva: lo que sobra se tira.
+- **Comprobado**: las demos siguen iguales (554 de 554, EE. UU. y Japón),
+  la grabación de prueba suena; compila en Windows y Linux. La prueba de
+  oído, del usuario.

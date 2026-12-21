@@ -28,11 +28,16 @@ target_include_directories(PopCommon PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(PopCommon PUBLIC SDL3::SDL3-static PRIVATE xBRZ)
 
 pop_sources(DOS_SOURCES core/pop1dos app/pop1dos)
-add_executable(PrinceOfPersia WIN32 ${DOS_SOURCES})
+# The collection's icon, in every program (Windows: its resources)
+if(WIN32)
+    set(ICON_RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/icon.rc")
+endif()
+
+add_executable(PrinceOfPersia WIN32 ${DOS_SOURCES} ${ICON_RESOURCE})
 target_link_libraries(PrinceOfPersia PRIVATE PopCommon NukedOPL3)
 
 pop_sources(SNES_SOURCES core/pop1snes app/pop1snes)
-add_executable(PrinceOfPersiaSNES WIN32 ${SNES_SOURCES})
+add_executable(PrinceOfPersiaSNES WIN32 ${SNES_SOURCES} ${ICON_RESOURCE})
 target_link_libraries(PrinceOfPersiaSNES PRIVATE PopCommon)
 
 # The translations (languages/ of the project) go next to the program, in
@@ -90,7 +95,8 @@ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${LAUNCHER_SOURCES})
 # newest release (a release build sets it; "dev" never looks for updates)
 set(POP_VERSION "dev" CACHE STRING "Version of this build (release tag without v)")
 
-add_executable(Launcher WIN32 ${LAUNCHER_SOURCES} "${LAUNCHER_ASSET_CODE}" platform/userData.cpp platform/userData.h
+add_executable(Launcher WIN32 ${LAUNCHER_SOURCES} "${LAUNCHER_ASSET_CODE}" ${ICON_RESOURCE}
+    platform/userData.cpp platform/userData.h platform/windowIcon.cpp platform/windowIcon.h
     util/crc32.cpp util/crc32.h
     "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_draw.cpp" "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp" "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"

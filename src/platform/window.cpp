@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "platform/gamepad.h"
+#include "platform/windowIcon.h"
 #include "util/pictureFilter.h"
 
 namespace platform {
@@ -148,6 +149,7 @@ bool openWindow(const char* title, int width, int height, bool hidden)
         SDL_Quit();
         return false;
     }
+    setWindowIcon(window);
     SDL_SetRenderVSync(renderer, 1);
     frameTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING,
                                      IndexedFrame::kWidth, IndexedFrame::kHeight);

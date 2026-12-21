@@ -23,6 +23,7 @@
 
 #include "platform/launcherLink.h"
 #include "platform/userData.h"
+#include "platform/windowIcon.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -1212,6 +1213,7 @@ int main(int argc, char* argv[])
     s_scale = scale;
     SDL_Window* window =
         SDL_CreateWindow(kWindowTitle, int(kWidth * scale), int(kHeight * scale), testing ? SDL_WINDOW_HIDDEN : 0);
+    platform::setWindowIcon(window);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (!renderer) {
         SDL_Quit();

@@ -115,7 +115,8 @@ private:
     std::deque<int16_t> buffer_;
     int16_t last_[2] = {};
     bool waiting_ = true;           // until the reserve is made (fill)
-    int largestAsked_ = 0;          // the most frames the output asked for at once
+    int largestAsked_ = 0;          // the most frames the output asked for at once, lately
+    int reserve_ = 32000 / 30;      // the reserve, in frames (fill)
     double frameSamples_ = 0;       // the samples a frame still owes
 };
 

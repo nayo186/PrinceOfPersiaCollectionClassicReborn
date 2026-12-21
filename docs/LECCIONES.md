@@ -718,3 +718,20 @@ azul marino, alrededor transparente para que se vea la ventana):
 - **La versión de jugadores no tiene órdenes de prueba**: lanzada con
   `--test-shot` se abre de verdad y se queda esperando; para probar el
   paquete, poner dentro los programas de desarrollo.
+
+## El icono de la colección (2026-12-21)
+
+- Se siguió lo aprendido en AITD4: dibujado por un script (`tools/makeIcon.py`,
+  a 2048 y reducido con Lanczos), un `.ico` con todos los tamaños de Windows
+  y un `.rc` en cada programa, sin código; SDL3 lo toma para la ventana.
+- Un trazo de grosor uniforme sale liso si se dibuja como un anillo relleno
+  (la figura menos la misma figura metida hacia dentro), no con una línea
+  gruesa de muchos tramos, que deja dientes en cada unión.
+- En los tamaños de 24 píxeles o menos se dibuja otra versión más sencilla
+  (solo el arco de fuera, más grueso): el detalle fino se vuelve mancha.
+- En Linux el `.rc` no existe: el programa pone el icono en su ventana
+  (`SDL_SetWindowIcon` con una imagen de 64x64 incluida en el código).
+- La descripción del `.exe` (`VERSIONINFO`): `FileVersionInfo` de .NET la
+  devuelve vacía aunque está bien; el Explorador sí la muestra. Para
+  comprobarla, leerla como el Explorador (`Shell.Application`,
+  `GetDetailsOf`).

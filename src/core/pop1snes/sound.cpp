@@ -13,11 +13,11 @@ constexpr uint32_t kResources = 0x1d8000;    // the sound's resources (00:99a1),
 constexpr int kEffects = 0x2e;               // effects 0x2e on: a channel stopped
 constexpr double kSampleRate = 32000;
 constexpr double kFrameRate = 60;           // the program's frames (the console: 60.1)
-constexpr size_t kMostKept = 32000 * 2 / 2;  // 1/2 second kept at most (left and right)
 // The reserve kept before the sound plays (and again when it ran out): twice
-// the most the output asked for at once, so that it never comes short (on
+// what the output asks for at once lately, so that it never comes short (on
 // Linux it asks for much more at a time than on Windows); at least 2 frames,
-// at most 1/4 second
+// at most 1/4 second. Never more than twice the reserve is kept waiting: the
+// rest is thrown away, so that a sound is heard when it happens
 constexpr int kLeastReserve = 32000 / 30, kMostReserve = 32000 / 4;
 
 // The next address of the ROM (bank 00-3f, the upper halves)
@@ -50,8 +50,9 @@ void Sound::produce(int cycles)
     frameSamples_ -= double(made.size() / 2);
     std::lock_guard<std::mutex> lock(mutex_);
     buffer_.insert(buffer_.end(), made.begin(), made.end());
-    if (buffer_.size() > kMostKept)
-        buffer_.erase(buffer_.begin(), buffer_.begin() + std::ptrdiff_t(buffer_.size() - kMostKept));
+    const size_t mostKept = size_t(reserve_) * 2 * 2;   // left and right
+    if (buffer_.size() > mostKept)
+        buffer_.erase(buffer_.begin(), buffer_.begin() + std::ptrdiff_t(buffer_.size() - mostKept));
 }
 
 void Sound::waitPort(int port, uint8_t value)
@@ -440,9 +441,10 @@ void Sound::runFrame()
 void Sound::fill(int16_t* stereo, int frames)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    largestAsked_ = std::max(largestAsked_, frames);
-    const int reserve = std::clamp(largestAsked_ * 2, kLeastReserve, kMostReserve);
-    if (waiting_ && buffer_.size() >= size_t(reserve) * 2)
+    // the most asked lately: an old large request is forgotten little by little
+    largestAsked_ = std::max(frames, largestAsked_ - largestAsked_ / 64);
+    reserve_ = std::clamp(largestAsked_ * 2, kLeastReserve, kMostReserve);
+    if (waiting_ && buffer_.size() >= size_t(reserve_) * 2)
         waiting_ = false;
     for (int f = 0; f < frames; ++f) {
         if (buffer_.size() < 2)
