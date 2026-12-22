@@ -1,0 +1,52 @@
+# Prince of Persia (FM Towns): English texts
+#
+# Each line: key = text. '|' starts a new line; "[n]" goes to byte n of the
+# line (8 pixels each), to leave the places where the game writes numbers
+# and names; "{c}" writes c with the game's own letters ({#} is its key).
+# The Japanese signs 【】：− may be used. In the story's pages, '|' starts a
+# paragraph. The signs over the room and the end's headings are already in
+# English in the original: no keys for them.
+name = English
+
+# The title's menu and the game's menu
+menu.title = [2]Start game|[2]Load game|[2]Enter name|[2]Watch replay|[2]Back to the demo
+menu.game = [2]Save|[2]Best times|[2]Enter name|[2]Movement speed|[2]Fight speed|[2]Room change|[2]Quit game|[2]Continue
+menu.moveSpeed = [1]Movement speed (1-9)
+menu.fightSpeed = [1]Fight speed (1-9)
+menu.screenBlank = [1]Room change|[1]Blank screen[17]{O}
+menu.quit = [1]Quit the game?|[13]Yes|[13]No
+# Options (sound, video) and the game's menu's last item: menu.launcher
+# when the launcher started it, else menu.exit
+menu.options = [2]Options
+menu.launcher = [2]Back to the launcher
+menu.exit = [2]Quit the program
+menu.optionList = [2]Sound|[2]Video
+menu.sound = [2]Music volume|[2]Effects volume
+menu.video = [2]Full screen
+menu.name = [1]Player's name (8 letters)|[1]Now:|[6]【[26]】
+menu.confirm = [1]Sure?|[4]Yes|[4]No
+menu.noSave = [1]You cannot save during a replay
+
+# The ten places to save and the best times
+saves.save = [17]Save game|[1]No.[8]Level[16]Lives[23]Time[34]Player|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+saves.load = [17]Load game|[1]No.[8]Level[16]Lives[23]Time[34]Player|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+bestTimes = [1]Level[11]Time[21]Player
+
+# The replay
+replay.none = [1]There is nothing to replay
+replay.readError = [1]Read error. Press the {#} key
+replay.otherDisk = [1]This is not the disk the game started with|[1]Put in the disk the game started with
+
+# The user disk
+disk.insert = [1]Put the user disk in drive 0 and press the {#} key
+disk.writeError = [1]Write error. Press the {#} key
+disk.readError = [1]Read error. Press the {#} key
+disk.makeFirst = [1]The user disk is damaged:|[1]delete UserData/pop1towns/userdisk.img
+disk.other = [1]This is not the disk the game started with.|[1]What it holds now will be erased.|[1]Go on?|[19]Yes|[19]No
+
+# The story (four pages) and the words over the princess's room
+story1 = It was a dark age, torn by war. The Sultan of Persia was fighting in distant lands. While he was away, all the power of the kingdom was left in the hands of his trusted vizier, Jaffar. But Jaffar, who had been waiting for the chance to seize wealth and power and to take the throne himself, rose in rebellion. His rule was harsh, and under his boundless tyranny the country fell into disorder. The suffering people dreamed that the Sultan would return and the good days would come back. To make his power unshakable, Jaffar plotted to marry the Sultan's daughter, a young and beautiful princess.
+story2 = At that time a young traveller came to the city. He knew nothing of what was happening in the city, nor of the plots in the palace. The young man was drawn to the young and beautiful princess and, before he knew it, he had fallen in love with her. He did not know that he had become an obstacle for Jaffar, who wanted the throne...
+story3 = That day too, the two of them were talking in the garden. When Jaffar learned of it he was furious and, feeling that he could not wait a moment longer to carry out his plan, he ordered his men to seize them. The princess was locked away at the top of the palace. Again and again Jaffar demanded that she marry him. But the grieving princess refused him every time.
+story4 = The young man was stripped of his sword and everything he had, and thrown into a dark dungeon. Tortured by Jaffar's men, he feared more for the princess, from whom he had been torn away, than for himself. Feeling the princess's cries of pain, he took his chance when the jailer was not looking and, with great effort, escaped from the dungeon.|He had to save the princess as soon as he could... His love for her gave him courage.
+caption = Before the princess, who would not give in, Jaffar demanded a choice: marriage or death...|When the last grain of the hourglass falls, the princess must decide... in just one hour.|The princess thought of the young man and placed her last hope in him. Only he could save the kingdom, and save her...

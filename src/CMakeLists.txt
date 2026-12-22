@@ -8,6 +8,8 @@
 #   PrinceOfPersia       Prince of Persia for DOS: core/pop1dos + app/pop1dos
 #   PrinceOfPersiaSNES   Prince of Persia for the Super Nintendo:
 #                        core/pop1snes + app/pop1snes
+#   PrinceOfPersiaFMTowns  Prince of Persia for the FM Towns:
+#                        core/pop1towns + app/pop1towns
 # The launcher (launcher/, below) is a separate program on top of platform.
 
 # Every .cpp and .h of these folders
@@ -39,6 +41,10 @@ target_link_libraries(PrinceOfPersia PRIVATE PopCommon NukedOPL3)
 pop_sources(SNES_SOURCES core/pop1snes app/pop1snes)
 add_executable(PrinceOfPersiaSNES WIN32 ${SNES_SOURCES} ${ICON_RESOURCE})
 target_link_libraries(PrinceOfPersiaSNES PRIVATE PopCommon)
+
+pop_sources(TOWNS_SOURCES core/pop1towns app/pop1towns)
+add_executable(PrinceOfPersiaFMTowns WIN32 ${TOWNS_SOURCES} ${ICON_RESOURCE})
+target_link_libraries(PrinceOfPersiaFMTowns PRIVATE PopCommon NukedOPN2)
 
 # The translations (languages/ of the project) go next to the program, in
 # its Languages folder: copied on every build, so that a text changed
@@ -97,7 +103,7 @@ set(POP_VERSION "dev" CACHE STRING "Version of this build (release tag without v
 
 add_executable(Launcher WIN32 ${LAUNCHER_SOURCES} "${LAUNCHER_ASSET_CODE}" ${ICON_RESOURCE}
     platform/userData.cpp platform/userData.h platform/windowIcon.cpp platform/windowIcon.h
-    util/crc32.cpp util/crc32.h
+    util/crc32.cpp util/crc32.h util/cdImage.cpp util/cdImage.h
     "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_draw.cpp" "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp" "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
     "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
@@ -109,7 +115,7 @@ if(MSVC)
     target_compile_definitions(Launcher PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 # Building it builds the games next to it, so it always starts them as they are
-add_dependencies(Launcher PrinceOfPersia PrinceOfPersiaSNES)
+add_dependencies(Launcher PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns)
 set_target_properties(Launcher PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Launcher>")
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Launcher)
 if(POP1_GAME_FOLDER)
@@ -121,6 +127,6 @@ if(POP1_DEV_TOOLS)
 else()
     set(DEV_TOOLS 0)
 endif()
-foreach(target PrinceOfPersia PrinceOfPersiaSNES Launcher)
+foreach(target PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns Launcher)
     target_compile_definitions(${target} PRIVATE POP1_DEV_TOOLS=${DEV_TOOLS})
 endforeach()

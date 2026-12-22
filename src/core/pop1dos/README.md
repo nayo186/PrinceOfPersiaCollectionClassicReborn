@@ -27,7 +27,7 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `playStatus.cpp` | The bottom bar: life, "LEVEL n", the 60 minutes, "Press Button to Continue", the messages of the keys. |
 | `playCutscene.cpp` | The scenes with the princess (title, before some levels, time over, the end), as lists of steps run one per tick. |
 | `textFont.h/.cpp` | The font kept in `PRINCE.EXE` and a line of text placed in a rectangle; UTF-8, with the accents, ñ, ç, ¿ and ¡ it lacks drawn over (or under) its own letters, and Cyrillic from our letters in its style. |
-| `translation.h/.cpp` | The game's texts in another language: our file `Languages/pop1dos-<code>.txt`, read once at the start; English (the exe's) where it has none. |
+| `translation.h/.cpp` | The game's texts in another language: our file `Languages/pop1dos-<code>.txt` (read by `util/translation`), read once at the start; English (the exe's) where it has none. |
 | `storyText.h/.cpp` | The pictures of text of `TITLE.DAT` (story pages, victory, credits, the signs "presents" and "a game by") written again in the translation's language with our own letters, laid out as the original pages. |
 | `storyFontBig.inc`, `storyFontSmall.inc` | Our own letters in the style of the story's pages, drawn as text (`#` ink, `.` none) and compiled into the program; Latin and Cyrillic. |
 | `exeFontCyrillic.inc` | Our Cyrillic letters (Russian) in the style of the exe's font, which has none, for the bottom line and the menu. |

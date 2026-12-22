@@ -44,6 +44,10 @@ add_subdirectory(${THIRD_PARTY}/SDL)
 # for the music as the original's AdLib driver plays it
 add_library(NukedOPL3 STATIC ${THIRD_PARTY}/NukedOPL3/opl3.c)
 target_include_directories(NukedOPL3 PUBLIC ${THIRD_PARTY}/NukedOPL3)
+# Nuked OPN2 1.0.9 (LGPL 2.1 or later): the FM Towns' FM chip (YM3438), for
+# its music and effects as the game's TPLAY_R.COM plays them
+add_library(NukedOPN2 STATIC ${THIRD_PARTY}/NukedOPN2/ym3438.c)
+target_include_directories(NukedOPN2 PUBLIC ${THIRD_PARTY}/NukedOPN2)
 
 # xBRZ 1.8 (GPL 3, by Zenju): the picture filter that redraws the pixels'
 # curves and slopes smooth (its own CMakeLists.txt: optimized also in Debug)

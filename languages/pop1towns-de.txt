@@ -1,0 +1,68 @@
+# Prince of Persia (FM Towns): deutsche Texte
+#
+# Jede Zeile: Schlüssel = Text. '|' beginnt eine neue Zeile; "[n]" geht zu
+# Byte n der Zeile (je 8 Pixel), um die Stellen freizulassen, an denen das
+# Spiel Zahlen und Namen schreibt; "{c}" schreibt c mit den Buchstaben des
+# Spiels ({#} ist seine Taste). Die japanischen Zeichen 【】：− sind
+# erlaubt. In den Seiten der Geschichte beginnt '|' einen Absatz.
+name = Deutsch
+
+# Das Titelmenü und das Spielmenü
+menu.title = [2]Spiel starten|[2]Spiel laden|[2]Name eingeben|[2]Wiederholung ansehen|[2]Zurück zur Demo
+menu.game = [2]Speichern|[2]Bestzeiten|[2]Name eingeben|[2]Laufgeschwindigkeit|[2]Kampfgeschwindigkeit|[2]Raumwechsel|[2]Spiel beenden|[2]Weiterspielen
+menu.moveSpeed = [1]Laufgeschwindigkeit (1-9)
+menu.fightSpeed = [1]Kampfgeschwindigkeit (1-9)
+menu.screenBlank = [1]Raumwechsel|[1]Schwarzbild[17]{O}
+menu.quit = [1]Spiel beenden?|[13]Ja|[13]Nein
+# Optionen (Ton, Video) und der letzte Punkt des Spielmenüs: menu.launcher,
+# wenn der Launcher es gestartet hat, sonst menu.exit
+menu.options = [2]Optionen
+menu.launcher = [2]Zurück zum Launcher
+menu.exit = [2]Programm beenden
+menu.optionList = [2]Ton|[2]Video
+menu.sound = [2]Musiklautstärke|[2]Effektlautstärke
+menu.video = [2]Vollbild
+menu.name = [1]Spielername (8 Buchstaben)|[1]Jetzt:|[6]【[26]】
+menu.confirm = [1]Sicher?|[4]Ja|[4]Nein
+menu.noSave = [1]In einer Wiederholung kann nicht gespeichert werden
+
+# Die zehn Speicherplätze und die Bestzeiten
+saves.save = [16]Spiel speichern|[1]Nr.[8]Level[16]Leben[23]Zeit[34]Spieler|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+saves.load = [17]Spiel laden|[1]Nr.[8]Level[16]Leben[23]Zeit[34]Spieler|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+bestTimes = [1]Level[11]Zeit[21]Spieler
+
+# Die Wiederholung
+replay.none = [1]Es gibt nichts zu wiederholen
+replay.readError = [1]Lesefehler. Drücke die Taste {#}
+replay.otherDisk = [1]Das ist nicht die Diskette vom Spielbeginn|[1]Lege die Diskette vom Spielbeginn ein
+
+# Die Benutzerdiskette
+disk.insert = [1]Lege die Benutzerdiskette in Laufwerk 0|[1]und drücke die Taste {#}
+disk.writeError = [1]Schreibfehler. Drücke die Taste {#}
+disk.readError = [1]Lesefehler. Drücke die Taste {#}
+disk.makeFirst = [1]Die Benutzerdiskette ist beschädigt:|[1]lösche UserData/pop1towns/userdisk.img
+disk.other = [1]Das ist nicht die Diskette vom Spielbeginn.|[1]Was jetzt darauf ist, wird gelöscht.|[1]Weiter?|[19]Ja|[19]Nein
+
+# Die Geschichte (vier Seiten) und die Worte über dem Zimmer der Prinzessin
+story1 = Es war eine dunkle Zeit, vom Krieg zerrissen. Der Sultan von Persien kämpfte in fernen Ländern. Während seines Feldzugs lag die ganze Macht des Reiches in den Händen seines Vertrauten, des Wesirs Jaffar. Doch Jaffar, der nur auf die Gelegenheit wartete, Reichtum und Macht an sich zu reißen und selbst den Thron zu besteigen, erhob sich gegen ihn. Seine Herrschaft war grausam, und unter seiner grenzenlosen Tyrannei versank das Land im Chaos. Das leidende Volk träumte davon, dass der Sultan zurückkehren und die guten Tage wiederkommen würden. Um seine Macht unerschütterlich zu machen, wollte Jaffar die Tochter des Sultans heiraten, eine junge und schöne Prinzessin.
+story2 = Zu jener Zeit kam ein junger Reisender in die Stadt. Er wusste nichts von dem, was in der Stadt geschah, noch von den Ränken im Palast. Der junge Mann fühlte sich zu der jungen, schönen Prinzessin hingezogen und verliebte sich, ehe er sich versah, in sie. Er ahnte nicht, dass er damit zu einem Hindernis für Jaffar geworden war, der nach dem Thron strebte...
+story3 = Auch an jenem Tag sprachen die beiden im Garten miteinander. Als Jaffar davon erfuhr, geriet er in Zorn und, weil er keinen Augenblick länger mit seinem Plan warten wollte, befahl er seinen Männern, die beiden zu ergreifen. Die Prinzessin wurde ganz oben im Palast eingesperrt. Wieder und wieder verlangte Jaffar, dass sie ihn heirate. Doch die trauernde Prinzessin weigerte sich jedes Mal.
+story4 = Dem jungen Mann nahm man sein Schwert und alles, was er besaß, und warf ihn in einen finsteren Kerker. Von Jaffars Männern gefoltert, sorgte er sich mehr um die Prinzessin, von der man ihn getrennt hatte, als um sich selbst. Als er die Schmerzensschreie der Prinzessin spürte, nutzte er einen unachtsamen Moment des Wärters und konnte mit großer Mühe aus dem Kerker fliehen.|Er musste die Prinzessin so schnell wie möglich retten... Seine Liebe zu ihr gab ihm Mut.
+caption = Vor der Prinzessin, die nicht nachgeben wollte, verlangte Jaffar eine Entscheidung: Hochzeit oder Tod...|Wenn das letzte Korn der Sanduhr fällt, muss die Prinzessin sich entscheiden... in nur einer Stunde.|Die Prinzessin dachte an den jungen Mann und setzte ihre letzte Hoffnung in ihn. Nur er konnte das Reich retten, und sie...
+
+# Die Schilder über dem Raum (in Großbuchstaben); '%' ist ihre Zahl
+sign.pushSpace = LEERTASTE DRÜCKEN
+sign.level = LEVEL %
+sign.minutes = NOCH % MINUTEN
+sign.seconds = NOCH % SEKUNDEN
+
+# Die Überschriften am Ende, über den Namen
+ending.1 = Originalspiel
+ending.2 = Programmierung
+ending.3 = Produktleitung
+ending.4 = Grafik und Animation
+ending.5 = Verpackungsdesign
+ending.6 = Titelbild
+ending.7 = Musik
+ending.8 = Handbuch
+ending.9 = Besonderer Dank

@@ -21,3 +21,10 @@ Uses: every layer below (`util/`, `platform/`, `core/`).
 |---|---|
 | `main.cpp` | Start of the program: `--game-folder` (the ROM's folder), `--title-picture` to draw the title for the launcher into `UserData/launcher/pop1snes-title.bmp`, the tests `--test-shot`, `--test-ticks`, `--test-shots`; its window and frames at 60 a second, Alt+Enter; writes `UserData/pop1snes/play.log`. |
 | `optionsFile.h/.cpp` | Its options (full screen, the CRT filter, exact pixels) in `UserData/pop1snes/options.ini`, apart from the DOS version's. |
+
+## pop1towns/ — PrinceOfPersiaFMTowns.exe (FM Towns)
+
+| File | What it does |
+|---|---|
+| `main.cpp` | Start of the program: `--game-folder` (the folder of the CD's image), `--from-launcher` (Esc goes back to it), `--title-picture` to draw the title for the launcher into `UserData/launcher/pop1towns-title.bmp`, the tests `--test-shot`, `--test-ticks`, `--test-shots`, `--test-from` (the captures only from that frame), `--test-sound` (the sound to `<name>.wav`), `--test-steps` (what is held), `--test-poke` (a word of the game's memory changed at a frame), `--level`/`--room`, `--scene`/`--minutes` (the game started at a scene between levels); its window and frames at 60 a second, the sound at our options' volumes (silent in tests), the full screen (Alt+Enter, or the game's menu); writes `UserData/pop1towns/play.log`. `--font-rom` (in tests: the machine's font ROM in place of our letters, to compare). The whole game, from the logo to the end; Esc leaves (in the game it opens its menu). |
+| `optionsFile.h/.cpp` | Its options (the music's and the effects' volumes, the full screen, changed in the game's menu) in `UserData/pop1towns/options.ini`. |

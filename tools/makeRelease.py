@@ -9,8 +9,8 @@ It configures its own build folder (build/release, build/release-linux, or
 $BUILD_DIR) without the development tools (POP1_DEV_TOOLS=OFF) and with the
 version (which the launcher uses to look for updates), builds Release and
 puts together:
-  Launcher, PrinceOfPersia (DOS) and PrinceOfPersiaSNES (Super Nintendo), a
-  program for each version (.exe on Windows); the C++ runtime inside them
+  Launcher, PrinceOfPersia (DOS), PrinceOfPersiaSNES (Super Nintendo) and
+  PrinceOfPersiaFMTowns (FM Towns), a program for each version (.exe on Windows); the C++ runtime inside them
   (/MT on Windows, -static-libstdc++ on Linux): nothing else to install
   Languages/, the translations
   README.md, LICENSE and the licences of the libraries and the fonts
@@ -32,7 +32,7 @@ import tarfile
 import zipfile
 
 LINUX = sys.platform.startswith('linux')
-PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES')
+PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES', 'PrinceOfPersiaFMTowns')
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 VS2026_CMAKE = r'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
@@ -42,9 +42,13 @@ LICENSES = [
     ('ThirdParty/SDL/LICENSE.txt', 'SDL3.txt'),
     ('ThirdParty/imgui/LICENSE.txt', 'Dear-ImGui.txt'),
     ('ThirdParty/NukedOPL3/LICENSE', 'Nuked-OPL3-LGPL-2.1.txt'),
+    ('ThirdParty/NukedOPN2/LICENSE', 'Nuked-OPN2-LGPL-2.1.txt'),
     ('ThirdParty/xBRZ/License.txt', 'xBRZ-GPL-3.txt'),
     ('src/launcher/assets/fonts/Inter-OFL.txt', 'Inter-OFL.txt'),
     ('src/launcher/assets/fonts/Cinzel-OFL.txt', 'Cinzel-OFL.txt'),
+    ('assets/fonts/Shinonome-license.txt', 'Shinonome.txt'),
+    ('assets/fonts/PTSerif-OFL.txt', 'PT-Serif-OFL.txt'),
+    ('assets/fonts/Kurale-OFL.txt', 'Kurale-OFL.txt'),
 ]
 
 

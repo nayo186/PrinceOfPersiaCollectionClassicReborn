@@ -1,0 +1,68 @@
+# Prince of Persia (FM Towns): textos em português
+#
+# Cada linha: chave = texto. '|' começa uma linha nova; "[n]" vai para o
+# byte n da linha (8 pixels cada), para deixar os lugares onde o jogo
+# escreve números e nomes; "{c}" escreve c com as letras do jogo ({#} é a
+# sua tecla). Os sinais japoneses 【】：− podem ser usados. Nas páginas da
+# história, '|' começa um parágrafo.
+name = Português
+
+# O menu do título e o do jogo
+menu.title = [2]Começar jogo|[2]Carregar jogo|[2]Registar nome|[2]Ver repetição|[2]Voltar à demo
+menu.game = [2]Gravar|[2]Melhores tempos|[2]Registar nome|[2]Velocidade de movimento|[2]Velocidade de combate|[2]Mudança de sala|[2]Sair do jogo|[2]Continuar
+menu.moveSpeed = [1]Velocidade de movimento (1-9)
+menu.fightSpeed = [1]Velocidade de combate (1-9)
+menu.screenBlank = [1]Mudança de sala|[1]Ecrã a negro[17]{O}
+menu.quit = [1]Sair do jogo?|[13]Sim|[13]Não
+# Opções (som, vídeo) e o último item do menu do jogo: menu.launcher
+# se o launcher o abriu; se não, menu.exit
+menu.options = [2]Opções
+menu.launcher = [2]Voltar ao launcher
+menu.exit = [2]Sair do programa
+menu.optionList = [2]Som|[2]Vídeo
+menu.sound = [2]Volume da música|[2]Volume dos efeitos
+menu.video = [2]Tela cheia
+menu.name = [1]Nome do jogador (8 letras)|[1]Agora:|[6]【[26]】
+menu.confirm = [1]Certeza?|[4]Sim|[4]Não
+menu.noSave = [1]Não se pode gravar numa repetição
+
+# Os dez lugares para gravar e os melhores tempos
+saves.save = [17]Gravar jogo|[1]N.[8]Nível[16]Vidas[23]Tempo[34]Jogador|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+saves.load = [17]Carregar jogo|[1]N.[8]Nível[16]Vidas[23]Tempo[34]Jogador|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+bestTimes = [1]Nível[11]Tempo[21]Jogador
+
+# A repetição
+replay.none = [1]Não há nada para repetir
+replay.readError = [1]Erro de leitura. Prima a tecla {#}
+replay.otherDisk = [1]Não é o disco com que o jogo começou|[1]Insira o disco com que o jogo começou
+
+# O disco de utilizador
+disk.insert = [1]Insira o disco de utilizador na unidade 0 e prima a tecla {#}
+disk.writeError = [1]Erro de escrita. Prima a tecla {#}
+disk.readError = [1]Erro de leitura. Prima a tecla {#}
+disk.makeFirst = [1]O disco de utilizador está danificado:|[1]apague UserData/pop1towns/userdisk.img
+disk.other = [1]Não é o disco com que o jogo começou.|[1]O que tem agora será apagado.|[1]Continuar?|[19]Sim|[19]Não
+
+# A história (quatro páginas) e as palavras sobre o quarto da princesa
+story1 = Eram tempos sombrios, devastados pela guerra. O Sultão da Pérsia combatia em terras distantes. Enquanto durava a sua campanha, todo o poder do reino ficou nas mãos do seu homem de confiança, o vizir Jaffar. Mas Jaffar, que esperava a ocasião de se apoderar da riqueza e do poder e de se sentar ele próprio no trono, revoltou-se. O seu domínio foi cruel, e sob a sua tirania sem limites o país mergulhou na desordem. O povo, que sofria, sonhava com o regresso do Sultão e dos bons tempos. Para tornar o seu poder inabalável, Jaffar quis casar com a filha do Sultão, uma princesa jovem e bela.
+story2 = Por essa altura chegou à cidade um jovem viajante. Nada sabia do que se passava na cidade nem das intrigas do palácio. O jovem sentiu-se atraído pela jovem e bela princesa e, sem dar por isso, apaixonou-se por ela. E não sabia que, com isso, se tinha tornado um obstáculo para Jaffar, que queria chegar ao trono...
+story3 = Naquele dia, os dois conversavam no jardim. Ao sabê-lo, Jaffar enfureceu-se e, sentindo que não podia esperar nem mais um momento para pôr em prática o seu plano, ordenou aos seus homens que os prendessem. A princesa foi encerrada no alto do palácio. Jaffar exigiu-lhe uma e outra vez que casasse com ele. Mas a princesa, cheia de tristeza, recusou sempre.
+story4 = Ao jovem tiraram a espada e tudo o que levava, e atiraram-no para uma masmorra escura. Torturado pelos homens de Jaffar, o jovem temia mais pela princesa, de quem o tinham separado, do que por si mesmo. Ao sentir os gritos de dor da princesa, aproveitou um descuido do carcereiro e, com muito esforço, conseguiu fugir da masmorra.|Tinha de salvar a princesa quanto antes... O que sentia por ela deu-lhe coragem.
+caption = Diante da princesa, que não queria ceder, Jaffar exigiu que escolhesse: o casamento ou a morte...|Quando cair o último grão da ampulheta, a princesa terá de decidir... dentro de apenas uma hora.|A princesa pensou no jovem e pôs nele a sua última esperança. Só ele poderia salvar o reino e salvá-la a ela...
+
+# Os letreiros sobre a sala (escritos em maiúsculas); '%' é o seu número
+sign.pushSpace = PRIMA ESPAÇO
+sign.level = NÍVEL %
+sign.minutes = FALTAM % MINUTOS
+sign.seconds = FALTAM % SEGUNDOS
+
+# Os títulos do final, sobre os nomes
+ending.1 = Jogo original
+ending.2 = Programação
+ending.3 = Gestor de produto
+ending.4 = Gráficos e animação
+ending.5 = Design da caixa
+ending.6 = Ilustração da capa
+ending.7 = Música
+ending.8 = Manual
+ending.9 = Agradecimentos

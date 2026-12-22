@@ -1,0 +1,68 @@
+# Prince of Persia (FM Towns) : textes en français
+#
+# Chaque ligne : clé = texte. '|' commence une nouvelle ligne ; "[n]" va à
+# l'octet n de la ligne (8 pixels chacun), pour laisser les places où le
+# jeu écrit des nombres et des noms ; "{c}" écrit c avec les lettres du
+# jeu ({#} est sa touche). Les signes japonais 【】：− peuvent servir. Dans
+# les pages de l'histoire, '|' commence un paragraphe.
+name = Français
+
+# Le menu du titre et celui du jeu
+menu.title = [2]Nouvelle partie|[2]Charger une partie|[2]Entrer son nom|[2]Voir un replay|[2]Retour à la démo
+menu.game = [2]Sauvegarder|[2]Meilleurs temps|[2]Entrer son nom|[2]Vitesse de déplacement|[2]Vitesse de combat|[2]Changement de salle|[2]Quitter le jeu|[2]Continuer
+menu.moveSpeed = [1]Vitesse de déplacement (1-9)
+menu.fightSpeed = [1]Vitesse de combat (1-9)
+menu.screenBlank = [1]Changement de salle|[1]Écran noir[17]{O}
+menu.quit = [1]Quitter la partie ?|[13]Oui|[13]Non
+# Options (son, vidéo) et le dernier choix du menu du jeu : menu.launcher
+# si le launcher l'a lancé, sinon menu.exit
+menu.options = [2]Options
+menu.launcher = [2]Retour au launcher
+menu.exit = [2]Quitter le programme
+menu.optionList = [2]Son|[2]Vidéo
+menu.sound = [2]Volume de la musique|[2]Volume des effets
+menu.video = [2]Plein écran
+menu.name = [1]Nom du joueur (8 lettres)|[1]Nom :|[6]【[26]】
+menu.confirm = [1]Sûr ?|[4]Oui|[4]Non
+menu.noSave = [1]Impossible de sauvegarder pendant un replay
+
+# Les dix emplacements de sauvegarde et les meilleurs temps
+saves.save = [15]Sauvegarder la partie|[1]No[7]Niveau[16]Vies[23]Temps[34]Joueur|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+saves.load = [16]Charger une partie|[1]No[7]Niveau[16]Vies[23]Temps[34]Joueur|[3]{1}：|[3]{2}：|[3]{3}：|[3]{4}：|[3]{5}：|[3]{6}：|[3]{7}：|[3]{8}：|[3]{9}：|[1]{1}{0}：
+bestTimes = [1]Niveau[11]Temps[21]Joueur
+
+# Le replay
+replay.none = [1]Il n'y a rien à rejouer
+replay.readError = [1]Erreur de lecture. Appuyez sur la touche {#}
+replay.otherDisk = [1]Ce n'est pas le disque du début de la partie|[1]Insérez le disque du début de la partie
+
+# Le disque utilisateur
+disk.insert = [1]Insérez le disque utilisateur dans le lecteur 0|[1]et appuyez sur la touche {#}
+disk.writeError = [1]Erreur d'écriture. Appuyez sur la touche {#}
+disk.readError = [1]Erreur de lecture. Appuyez sur la touche {#}
+disk.makeFirst = [1]Le disque utilisateur est endommagé :|[1]supprimez UserData/pop1towns/userdisk.img
+disk.other = [1]Ce n'est pas le disque du début de la partie.|[1]Ce qu'il contient sera effacé.|[1]Continuer ?|[19]Oui|[19]Non
+
+# L'histoire (quatre pages) et les mots au-dessus de la chambre de la princesse
+story1 = C'était une époque sombre, ravagée par la guerre. Le Sultan de Perse combattait en des terres lointaines. Pendant son absence, tout le pouvoir du royaume avait été confié à son homme de confiance, le vizir Jaffar. Mais Jaffar, qui attendait l'occasion de s'emparer de la richesse et du pouvoir et de monter lui-même sur le trône, se révolta. Son règne fut dur, et sous sa tyrannie sans bornes le pays sombra dans le désordre. Le peuple, qui souffrait, rêvait du retour du Sultan et des jours heureux. Pour rendre son pouvoir inébranlable, Jaffar voulut épouser la fille du Sultan, une princesse jeune et belle.
+story2 = C'est alors qu'un jeune voyageur arriva dans la ville. Il ne savait rien de ce qui s'y passait, ni des complots du palais. Le jeune homme fut attiré par la jeune et belle princesse et, sans s'en rendre compte, tomba amoureux d'elle. Il ne savait pas qu'il était devenu un obstacle pour Jaffar, qui voulait le trône...
+story3 = Ce jour-là encore, tous deux parlaient dans le jardin. En l'apprenant, Jaffar entra dans une colère noire et, sentant qu'il ne pouvait plus attendre un instant pour exécuter son plan, ordonna à ses hommes de les arrêter. La princesse fut enfermée tout en haut du palais. Jaffar exigea d'elle, encore et encore, qu'elle l'épouse. Mais la princesse, accablée de chagrin, refusa toujours.
+story4 = On prit au jeune homme son épée et tout ce qu'il possédait, et on le jeta dans un sombre cachot. Torturé par les hommes de Jaffar, il craignait plus pour la princesse, dont on l'avait séparé, que pour lui-même. Sentant les cris de douleur de la princesse, il profita d'un moment d'inattention du geôlier et, à grand-peine, parvint à s'échapper du cachot.|Il devait sauver la princesse au plus vite... Son amour pour elle lui donna du courage.
+caption = Face à la princesse, qui refusait de céder, Jaffar exigea qu'elle choisisse : le mariage ou la mort...|Quand le dernier grain du sablier tombera, la princesse devra décider... dans une heure à peine.|La princesse pensa au jeune homme et mit en lui son dernier espoir. Lui seul pouvait sauver le royaume, et la sauver elle...
+
+# Les panneaux au-dessus de la salle (écrits en majuscules) ; '%' est leur nombre
+sign.pushSpace = APPUYEZ SUR ESPACE
+sign.level = NIVEAU %
+sign.minutes = ENCORE % MINUTES
+sign.seconds = ENCORE % SECONDES
+
+# Les titres de la fin, au-dessus des noms
+ending.1 = Jeu original
+ending.2 = Programmation
+ending.3 = Chef de produit
+ending.4 = Graphismes et animation
+ending.5 = Conception de la boîte
+ending.6 = Illustration de couverture
+ending.7 = Musique
+ending.8 = Manuel
+ending.9 = Remerciements

@@ -78,7 +78,8 @@ Then open `build\vs2026\PrinceOfPersia.slnx` (or `.sln`) in Visual Studio and
 build. The programs are in `build\vs2026\src\<Config>\`: `Launcher.exe`
 (choose the game, its version and the folder of your copy, then Play),
 `PrinceOfPersia.exe`, the DOS version, with the `Languages` folder of the
-translations, and `PrinceOfPersiaSNES.exe`, the Super Nintendo version. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
+translations, `PrinceOfPersiaSNES.exe`, the Super Nintendo version, and
+`PrinceOfPersiaFMTowns.exe`, the FM Towns version. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
 download.
 
 **Linux** (GCC or Clang, CMake and Ninja, and SDL3's usual development
@@ -90,8 +91,8 @@ cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -S . -B build/linux
 ninja -C build/linux
 ```
 
-The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia` and
-`PrinceOfPersiaSNES`.
+The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia`,
+`PrinceOfPersiaSNES` and `PrinceOfPersiaFMTowns`.
 
 **Translations.** The original exists only in English. Each language is a
 text file of ours in `languages/` (`pop1dos-<code>.txt`): the texts of the
@@ -164,15 +165,18 @@ something, it calls a hook (a function the upper layer registers).
 Each version is **a program of its own**, since their engines share nothing
 of their own: `PrinceOfPersia.exe` (DOS) is built from `core/pop1dos` and
 `app/pop1dos`, `PrinceOfPersiaSNES.exe` (Super Nintendo) from `core/pop1snes`
-and `app/pop1snes`; both on the common library `PopCommon` (`util` and
-`platform`). A change in one version never touches the other.
+and `app/pop1snes`, `PrinceOfPersiaFMTowns.exe` (FM Towns) from
+`core/pop1towns` and `app/pop1towns`; all on the common library `PopCommon`
+(`util` and `platform`). A change in one version never touches the others.
 
 ```
 app/        the programs as the player sees them: start-up, menus, options
   ↓            app/pop1dos/   PrinceOfPersia.exe     app/pop1snes/  PrinceOfPersiaSNES.exe
+               app/pop1towns/ PrinceOfPersiaFMTowns.exe
 core/       the games: their file formats and their logic
   ↓            core/pop1dos/  Prince of Persia, DOS 1.3 and 1.0
                core/pop1snes/ Prince of Persia, Super Nintendo
+               core/pop1towns/ Prince of Persia, FM Towns
 platform/   window, drawing, sound, keyboard, controllers, UserData
   ↓
 util/       general support, nothing of the games
@@ -188,6 +192,7 @@ Folder map:
 | `src/` | The source code, one folder per layer; each has a `README.md` saying what goes in it. |
 | `ThirdParty/SDL/` | SDL 3.2 (zlib license), built with the project. |
 | `ThirdParty/NukedOPL3/` | Nuked OPL3 1.8 (LGPL 2.1 or later): the FM chip of the AdLib and Sound Blaster, for the music. |
+| `ThirdParty/NukedOPN2/` | Nuked OPN2 1.0.9 (LGPL 2.1 or later): the FM chip of the FM Towns (YM3438), for its music and sound effects. |
 | `ThirdParty/imgui/` | Dear ImGui 1.91.9b (MIT): the launcher's screen. |
 | `ThirdParty/xBRZ/` | xBRZ 1.8 (GPL 3) by Zenju: the picture filter that redraws the pixels' curves and slopes smooth. |
 | `languages/` | The translations, a text file per game and language, and the Super Nintendo's Spanish patch (copied next to the programs). |
@@ -211,6 +216,8 @@ Rules the code follows:
 - [SDL](https://www.libsdl.org/) (zlib license).
 - [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3) by Nuke.YKT (LGPL 2.1
   or later), the emulation of the FM chip that plays the music.
+- [Nuked OPN2](https://github.com/nukeykt/Nuked-OPN2) by Nuke.YKT (LGPL 2.1
+  or later), the emulation of the FM Towns' FM chip (its music and effects).
 - [Dear ImGui](https://github.com/ocornut/imgui) (MIT), the launcher's screen.
 - [xBRZ](https://sourceforge.net/projects/xbrz/) by Zenju (GPL 3), the xBRZ
   picture filter; and Scale2x by Andrea Mazzoleni (AdvanceMAME), the
@@ -218,6 +225,14 @@ Rules the code follows:
 - The [Inter](https://rsms.me/inter/) and
   [Cinzel](https://github.com/NDISCOVER/Cinzel) fonts of the launcher (SIL
   Open Font License).
+- The [Shinonome](http://openlab.ring.gr.jp/efont/shinonome/) font by
+  Yasuyuki Furukawa and the /efont/ project (public domain), the Japanese
+  letters of the FM Towns version.
+- The [PT Serif](https://www.paratype.com/fonts/pt/pt-serif) font by
+  ParaType and the [Kurale](https://github.com/etunni/kurale) font by The
+  Kurale Project Authors (SIL Open Font License), from which the FM Towns
+  version's own letters of the signs and of the end's headings are made
+  for the translations.
 - Traducciones Wave, for the Spanish translation of the Super Nintendo
   version (2023).
 - [SDLPoP](https://github.com/NagyD/SDLPoP), used as a reference to check

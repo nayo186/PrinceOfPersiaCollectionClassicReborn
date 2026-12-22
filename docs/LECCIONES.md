@@ -735,3 +735,56 @@ azul marino, alrededor transparente para que se vea la ventana):
   devuelve vacía aunque está bien; el Explorador sí la muestra. Para
   comprobarla, leerla como el Explorador (`Shell.Application`,
   `GetDetailsOf`).
+
+## Letras que el juego toma de la máquina (FM Towns)
+
+- **Qué pasó**: el texto japonés de la versión de FM Towns no lleva sus letras: el programa las lee de la ROM de letras de la máquina (puertos `0xFF94-0xFF97`). Esa ROM es como una BIOS: no es del juego y no se puede repartir ni pedir a cada jugador.
+- **Qué funcionó**: hacer el dibujo igual que el juego (negrita, borde, colores, todo como el código) pero con una fuente libre del mismo tamaño (Shinonome, 16 × 16, dominio público), solo con los caracteres que usan los textos del juego, sacados por una herramienta a un archivo del código. Con la ROM de la máquina en las pruebas (una opción solo de desarrollo) el resultado es igual píxel a píxel al emulador; así se separa lo que es del dibujo de lo que es de la fuente.
+- **Para otros juegos**: antes de copiar unas letras, mirar de dónde las lee el programa; si son de la máquina, buscar una fuente libre de la misma rejilla y comprobar la altura de la línea base con números (aquí, la mayoría de los caracteres casan sin moverlos).
+
+## Un descompresor de muchas órdenes, sacado ejecutándolo (FM Towns)
+
+- **Qué pasó**: la compresión de los muñecos y niveles de FM Towns tiene 11 tipos de orden y, en varios, 14 o 16 formas según 4 bits (unas 150 variantes, cada una un trozo de código distinto que lee bytes y los coloca en un grupo de 4). Copiarlas a mano una a una era lento y fácil de equivocar.
+- **Qué funcionó**: ejecutar el propio descompresor del programa en un emulador de CPU desde Python (Unicorn, modo de 16 bits): para cada orden, una entrada con bytes de valores distintos (`11 22 33 44`) y el estado anterior también con valores distintos; por el valor de cada byte de salida se sabe de dónde vino (leído en tal orden, fijo, o del grupo anterior). Eso da una tabla pequeña. Después, el mismo emulador da la salida exacta de cada archivo para comparar la versión propia (primero en Python, luego en C++), sin tocar el proyecto.
+- **Qué no**: las formas que el programa no usa saltan a código cualquiera; con el método salen como basura, y hay que dejarlas fuera (nuestro código las trata como error).
+- **Para otros juegos**: cuando una rutina es una gran tabla de casos parecidos, sacar su comportamiento ejecutándola con entradas marcadas y comprobar luego archivo por archivo contra el original.
+
+## Traducir la lógica de un juego comparando su memoria en cada paso (FM Towns)
+
+- **Qué pasó**: la lógica del juego (príncipe, guardias, trampas, espadas) son cientos de rutinas que tocan cientos de variables; un error pequeño (un salto al revés, un orden de llamadas) no se nota en una captura hasta mucho después.
+- **Qué funcionó**: guardar cada variable en la misma dirección que el original (una copia de su segmento de 64 KB) y grabar en el emulador la memoria entera en cada vuelta del bucle (un punto de parada al principio del paso). Una herramienta de prueba fuera del proyecto carga la memoria grabada del paso n, ejecuta nuestro paso y compara con la del paso n+1 byte a byte: el primer byte distinto dice qué variable y en qué paso, y casi siempre en qué rutina. Al final, encadenar nuestros pasos desde nuestro propio arranque (sin recargar la memoria grabada) comprueba que no se arrastra nada.
+- **Qué hay que dejar fuera**: lo que escribe el hardware o la interrupción a su ritmo (contadores de cuadros, la página que se ve, el búfer de estado del CD, la pila) y las listas que ya se comprueban por la imagen.
+- **Sorpresas**: el emulador a veces graba dos veces el mismo paso (dos volcados idénticos seguidos): se saltan. El original dibuja dos veces la sala al entrar en otra (la primera con la pantalla apagada), y el dibujo pone a 0 los relojes: sin eso, los relojes se desvían en cada cambio de sala. Una rutina que «lee las teclas» de la demo en realidad vuelve a leer y borrar la tecla de la interrupción.
+- **Para otros juegos**: si el juego guarda su estado en un segmento fijo, imitar la memoria y comparar paso a paso es mucho más rápido que comparar capturas; las tablas se leen de la copia del jugador en sus mismas direcciones, sin copiarlas al código.
+
+## Un controlador de sonido traducido y comprobado por su memoria (FM Towns)
+
+- **Qué pasó**: los efectos y canciones del chip FM los toca un controlador aparte (un `.COM` cargado en su propio segmento y llamado por una interrupción), que avanza con dos temporizadores del chip. Comparar el sonido de oído con el original no sirve para encontrar errores.
+- **Qué funcionó**: traducir el controlador sobre una copia de su memoria (cada tabla en su dirección) y grabar en el emulador esa memoria en cada parada: un punto de parada en la entrada de cada función que llama el juego (efecto, canción, apagar) y otro en cada toque de cada temporizador. Una herramienta de prueba repite la misma lista de sucesos (función con su registro, o toque A o B) sobre nuestra traducción y compara byte a byte. Los tiempos que da el emulador entre paradas sirven para comprobar el ritmo de los temporizadores (y así el reloj del chip).
+- **Qué no**: el chip se emula aparte (Nuked OPN2): las escrituras de registros de los operadores necesitan que el dato siga puesto una muestra entera (24 pasos del chip), así que se manda una por muestra.
+- **Para otros juegos**: para jugar en el emulador con teclas propias sin teclado, cambiar el registro (`LET AL n`) justo donde la demo pone su tecla grabada: el juego entero sigue igual que con la demo y se puede comparar con nuestro motor con las mismas teclas. Cambiarlo más tarde (donde se leen las teclas) deja mal otras copias de la tecla y el juego corta la demo.
+
+## Menús que esperan en bucles: una función que va a pasos (FM Towns)
+
+**Qué pasó.** Los menús de `SUBPROG.COM` están escritos como casi todo
+código de la época: un bucle que espera dos cuadros, mira las teclas y
+sigue; ventanas dentro de ventanas, cada una con su bucle. Nuestro juego,
+en cambio, avanza un cuadro cada vez (`tick()`), así que habría que partir
+cada bucle en estados.
+
+**Qué funcionó.** `util/blockingTask`: el código del menú corre en su propio
+hilo, pero solo mientras el bucle principal lo espera (se pasan el turno con
+una variable de condición), así que nunca corren a la vez y no hace falta
+proteger nada. Donde el original espera un cuadro, el menú llama a `wait()`
+y el juego dibuja ese cuadro. Así la traducción queda casi línea a línea con
+el original (los mismos bucles, las mismas llamadas). Al cerrar el programa
+con el menú abierto, `wait()` lanza una excepción que deshace la pila del
+hilo y se espera a que acabe.
+
+**Cuidado.** El hilo del menú toca la memoria del juego y la pantalla: el
+bucle principal no debe tocarlas mientras el menú tiene el turno (solo lo
+tiene dentro de `resume()`). Lo que el jugador teclea se guarda en una cola
+y el menú la lee cuando le toca.
+
+**Sirve para** cualquier juego cuyo código espere en bucles (menús,
+diálogos, escenas con su propio bucle).

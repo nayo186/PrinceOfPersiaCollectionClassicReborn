@@ -415,3 +415,19 @@ nada mientras suena.
 - **Comprobado**: las demos siguen iguales (554 de 554, EE. UU. y Japón),
   la grabación de prueba suena; compila en Windows y Linux. La prueba de
   oído, del usuario.
+
+## FM Towns: la ventana del nombre se quedaba detrás del menú (2026-12-21)
+
+- **Qué pasaba**: al elegir «Registrar nombre» (en el menú del título o en
+  el del juego), la ventana para escribirlo aparecía y el menú se volvía a
+  dibujar encima, sin dejar escribir.
+- **Por qué**: el original, mientras se escribe, da el nombre por acabado si
+  el botón A (o B) del mando está apretado: lee el mando tal cual
+  (`2810:2076`). En la máquina, dibujar la ventana tardaba lo suficiente
+  para que el jugador ya hubiera soltado el botón con el que eligió; aquí
+  se dibuja al instante, y ese botón (Enter o Espacio) seguía apretado.
+- **Arreglo**: antes de empezar a escribir se espera a que se suelten A y B
+  (`Menus::typeName`).
+- **Comprobado**: con Espacio apretado medio segundo al elegir la opción,
+  la ventana se queda delante, esperando el nombre (captura). La prueba
+  con el teclado, del usuario.
