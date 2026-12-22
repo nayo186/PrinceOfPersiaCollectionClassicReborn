@@ -15,7 +15,7 @@ puts together:
   Languages/, the translations
   README.md, LICENSE and the licences of the libraries and the fonts
   (licenses/)
-  Game/Prince of Persia/MS-DOS/ and .../Super Nintendo/, where the game's
+  Game/Prince of Persia/MS-DOS/, .../Super Nintendo/ and .../FM Towns/, where the game's
   files may be copied (optional: else the launcher asks for the folder)
 No file of the games goes into it: each player uses their own copy.
 
@@ -67,6 +67,13 @@ Nintendo (the American one, a .sfc or .smc file), and the launcher finds the
 game by itself the first time it starts, wherever the package is carried.
 
 Without it, choose the ROM's folder in the launcher with Browse...
+'''),
+    (os.path.join('Game', 'Prince of Persia', 'FM Towns'),
+     '''Optional: copy here the image of your Prince of Persia CD for the FM
+Towns (a .cue or .ccd file with its .img), and the launcher finds the game
+by itself the first time it starts, wherever the package is carried.
+
+Without it, choose the image's folder in the launcher with Browse...
 '''),
 ]
 
