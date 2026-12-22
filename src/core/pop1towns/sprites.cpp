@@ -62,11 +62,52 @@ SpriteSize SpriteTable::size(int index) const
 
 void SpriteTable::draw(Page& page, const std::vector<uint8_t>& screenMask, int index, int x, int row, bool mirrored) const
 {
-    drawAt(page, screenMask, index, x / 4, row, mirrored);
+    const int pixels = x >= 0 ? x % 4 : 0;
+    drawAt(page, screenMask, index, (x - pixels) / 4, row, mirrored, 0, SpriteEffect::None, pixels);
+}
+
+double SpriteTable::middle(int index, bool mirrored, int cut) const
+{
+    size_t at = start(index);
+    if (at == 0)
+        return -1;
+    const int width = data_[at];
+    const int height = data_[at + 1];
+    at += 2;
+    double sum = 0;
+    long count = 0;
+    for (int column = 0; column < width; ++column) {
+        for (int y = 0; y < height;) {
+            if (at >= data_.size())
+                return -1;
+            const uint8_t n = data_[at++];
+            if (n & 0x80) {
+                y += (n & 0x7f) + 1;
+                continue;
+            }
+            for (int k = 0; k <= n; ++k, ++y) {
+                if (at + 4 > data_.size())
+                    return -1;
+                const uint8_t mask = data_[at + 3];
+                at += 4;
+                if (y < cut)
+                    continue;
+                for (int bit = 0; bit < 8; ++bit)
+                    if (mask & (0x80 >> bit)) {
+                        sum += column * 8 + bit + 0.5;
+                        ++count;
+                    }
+            }
+        }
+    }
+    if (count == 0)
+        return -1;
+    const double middle = sum / double(count);
+    return mirrored ? width * 8 - middle : middle;
 }
 
 void SpriteTable::drawAt(Page& page, const std::vector<uint8_t>& screenMask, int index, int x, int row, bool mirrored, int cut,
-                         SpriteEffect effect) const
+                         SpriteEffect effect, int pixels) const
 {
     size_t at = start(index);
     if (at == 0)
@@ -74,9 +115,10 @@ void SpriteTable::drawAt(Page& page, const std::vector<uint8_t>& screenMask, int
     const int width = data_[at];
     const int height = data_[at + 1];
     at += 2;
-    // In bytes: x / 2, and half a byte more if x is odd
+    // In bytes: x / 2, and half a byte more if x is odd (and ours, `pixels`
+    // more)
     const int firstByte = x >> 1;  // rounded down, also below 0
-    const bool half = (x & 1) != 0;
+    const int shift = (x & 1) * 4 + pixels;  // 0 to 7
     // Each byte column from the top (1000:795f): a count n, with 0x80 n + 1
     // rows left as they are, otherwise n + 1 rows of 4 bytes (blue, red,
     // green, mask)
@@ -116,19 +158,22 @@ void SpriteTable::drawAt(Page& page, const std::vector<uint8_t>& screenMask, int
                     mask = reversed(mask);
                 }
                 const size_t rowAt = size_t(screenRow) * kRowBytes;
-                if (!half) {
+                if (shift == 0) {
                     if (byte >= 0 && byte < kRowBytes)
                         put(page, screenMask, rowAt + size_t(byte), planes, mask);
                     continue;
                 }
-                // Half a byte to the right (1000:7ab1): the left half into
-                // this byte, the right one into the next
-                const uint8_t high[3] = {uint8_t(planes[0] >> 4), uint8_t(planes[1] >> 4), uint8_t(planes[2] >> 4)};
-                const uint8_t low[3] = {uint8_t(planes[0] << 4), uint8_t(planes[1] << 4), uint8_t(planes[2] << 4)};
+                // Half a byte to the right (1000:7ab1; ours, any number of
+                // pixels): the left part into this byte, the right one into
+                // the next
+                const uint8_t high[3] = {uint8_t(planes[0] >> shift), uint8_t(planes[1] >> shift),
+                                         uint8_t(planes[2] >> shift)};
+                const uint8_t low[3] = {uint8_t(planes[0] << (8 - shift)), uint8_t(planes[1] << (8 - shift)),
+                                        uint8_t(planes[2] << (8 - shift))};
                 if (byte >= 0 && byte < kRowBytes)
-                    put(page, screenMask, rowAt + size_t(byte), high, uint8_t(mask >> 4));
+                    put(page, screenMask, rowAt + size_t(byte), high, uint8_t(mask >> shift));
                 if (byte + 1 >= 0 && byte + 1 < kRowBytes)
-                    put(page, screenMask, rowAt + size_t(byte) + 1, low, uint8_t(mask << 4));
+                    put(page, screenMask, rowAt + size_t(byte) + 1, low, uint8_t(mask << (8 - shift)));
             }
         }
     }

@@ -916,12 +916,17 @@ void Game::drawPass()
     if (drewTwice_) {
         screenOff_ = true;
         draw.frame();
+        drawn_[ram_.b(ram::kWritePage) & 1].number = 0;
         play_.flip();
         showPage();
         play_.betweenDraws();
         showPalette(play_.backPalette());
     }
-    draw.frame();
+    // (what it draws kept for the smooth motion)
+    DrawnFrame& kept = drawn_[ram_.b(ram::kWritePage) & 1];
+    draw.frame(&kept);
+    kept.number = ++drawnCount_;
+    kept.newRoom = drewTwice_;
     play_.startWait();
 }
 
@@ -956,6 +961,68 @@ const platform::RgbFrame& Game::frame()
     if (screenOff_)
         std::fill(frame_.pixels.begin(), frame_.pixels.end(), 0);
     return frame_;
+}
+
+const platform::RgbFrame& Game::frameBetween(double fraction)
+{
+    // The page shown and the next one drawn, one after the other in the
+    // same room
+    const int shown = screen_.shown & 1;
+    if (step_ == Step::Princess || step_ == Step::LevelScene) {
+        // The princess's scenes: their characters between their steps
+        const double progress = princessScene_.progress(fraction);
+        if (screenOff_ || progress <= 0 || progress >= 1)
+            return frame();
+        princessScene_.between(screen_, progress, betweenPage_);
+        std::swap(screen_.pages[size_t(shown)], betweenPage_);
+        screen_.toFrame(frame_);
+        std::swap(screen_.pages[size_t(shown)], betweenPage_);
+        return frame_;
+    }
+    const DrawnFrame& from = drawn_[size_t(shown)];
+    const DrawnFrame& to = drawn_[size_t(shown ^ 1)];
+    const double progress = play_.waitProgress(fraction);
+    if (step_ != Step::Playing || screenOff_ || from.number == 0 || to.number != from.number + 1 || to.newRoom ||
+        to.room != from.room || (ram_.b(ram::kShownPage) & 1) != shown || progress <= 0 || progress >= 1)
+        return frame();
+    // Drawn with the game's memory and mask, put back after
+    const std::array<uint8_t, 0x10000> seg = ram_.seg;
+    const std::vector<uint8_t> mask = ram_.frontMask;
+    PlayDraw draw(ram_, screen_);
+    draw.between(from, to, progress, betweenPage_);
+    ram_.seg = seg;
+    ram_.frontMask = mask;
+    std::swap(screen_.pages[size_t(shown)], betweenPage_);
+    screen_.toFrame(frame_);
+    std::swap(screen_.pages[size_t(shown)], betweenPage_);
+    return frame_;
+}
+
+int Game::betweenSame()
+{
+    const int shown = screen_.shown & 1;
+    if (step_ == Step::Princess || step_ == Step::LevelScene) {
+        if (princessScene_.progress(0) < 0)
+            return -1;
+        princessScene_.between(screen_, 0, betweenPage_);
+    } else {
+        const DrawnFrame& from = drawn_[size_t(shown)];
+        const DrawnFrame& to = drawn_[size_t(shown ^ 1)];
+        if (step_ != Step::Playing || screenOff_ || from.number == 0 || to.number != from.number + 1 ||
+            to.newRoom || to.room != from.room)
+            return -1;
+        const std::array<uint8_t, 0x10000> seg = ram_.seg;
+        const std::vector<uint8_t> mask = ram_.frontMask;
+        PlayDraw draw(ram_, screen_);
+        draw.between(from, to, 0, betweenPage_);
+        ram_.seg = seg;
+        ram_.frontMask = mask;
+    }
+    for (size_t p = 0; p < 3; ++p)
+        for (size_t k = 0; k < size_t(kPageBytes); ++k)
+            if (betweenPage_.planes[p][k] != screen_.pages[size_t(shown)].planes[p][k])
+                return 0;
+    return 1;
 }
 
 std::vector<std::string> Game::takeLog()

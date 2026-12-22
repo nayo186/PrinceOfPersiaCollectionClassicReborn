@@ -2,6 +2,8 @@
 
 #include "core/pop1towns/princessScene.h"
 
+#include <cmath>
+
 #include <algorithm>
 
 #include "core/pop1towns/picture.h"
@@ -291,6 +293,59 @@ void PrincessScene::drawList(Page& to) const
     }
 }
 
+double PrincessScene::progress(double fraction) const
+{
+    if (phase_ != Phase::Waiting || stepFrames_ <= 0 || drawnNumber_[size_t(writePage_ ^ 1)] == 0)
+        return -1;
+    if (drawnNumber_[size_t(writePage_)] != drawnNumber_[size_t(writePage_ ^ 1)] + 1)
+        return -1;
+    return std::min(1.0, (frames_ + fraction) / double(stepFrames_));
+}
+
+void PrincessScene::anchor(const Drawn& d, double& x, double& y)
+{
+    x = 4.0 * d.x + std::max(0.0, d.table->middle(d.image, d.mirrored));
+    y = d.y + d.size.height;
+}
+
+void PrincessScene::between(const Screen& screen, double progress, Page& target) const
+{
+    const size_t shown = size_t(writePage_ ^ 1);
+    target = screen.pages[shown];
+    // The background under the pictures, as the step found it
+    for (const Kept& k : kept_[shown]) {
+        size_t at = 0;
+        for (size_t p = 0; p < 3; ++p)
+            for (int row = 0; row < k.rows; ++row)
+                for (int b = 0; b < k.words * 2; ++b)
+                    target.planes[p][size_t(k.at + row * kRowBytes + b) & (kPageMemory - 1)] = k.bytes[at++];
+    }
+    for (const Drawn& d : drawn_[shown]) {
+        int moveX = 0;
+        int moveY = 0;
+        if (d.kind >= 4) {
+            // The same character on the next page, facing the same way
+            for (const Drawn& next : drawn_[size_t(writePage_)]) {
+                if (next.kind != d.kind || next.mirrored != d.mirrored)
+                    continue;
+                double fromX, fromY, toX, toY;
+                anchor(d, fromX, fromY);
+                anchor(next, toX, toY);
+                if (std::abs(toX - fromX) <= 48 && std::abs(toY - fromY) <= 96) {
+                    moveX = int(std::lround((toX - fromX) * progress));
+                    moveY = int(std::lround((toY - fromY) * progress));
+                }
+                break;
+            }
+        }
+        const int y = d.y + moveY;
+        const int x = 4 * d.x + moveX;
+        if (y < 0 || y + d.size.height > kPlayHeight || x < 0)
+            continue;
+        d.table->draw(target, screenMask_, d.image, 40 + x, 8 + y, d.mirrored);
+    }
+}
+
 bool PrincessScene::hasScene(int level)
 {
     switch (level) {
@@ -463,6 +518,7 @@ void PrincessScene::setUp(int minutes)
 void PrincessScene::start(Screen& screen, int level, int minutes, uint16_t random,
                           const std::array<const SpriteTable*, 4>& kidTables, bool sounds)
 {
+    drawnNumber_ = {};
     palette_ = screen.palette;
     level_ = level;
     random_ = random;
@@ -558,6 +614,8 @@ void PrincessScene::step(Screen& screen)
     buildList();
     keep(page, writePage_);
     drawList(page);
+    drawn_[size_t(writePage_)] = list_;
+    drawnNumber_[size_t(writePage_)] = ++drawnCount_;
     // 1000:a7ff: the step's length
     stepFrames_ = speed_ / 4 + 4;
     phase_ = Phase::Waiting;

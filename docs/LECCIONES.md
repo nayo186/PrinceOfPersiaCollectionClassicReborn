@@ -788,3 +788,32 @@ y el menú la lee cuando le toca.
 
 **Sirve para** cualquier juego cuyo código espere en bucles (menús,
 diálogos, escenas con su propio bucle).
+
+## Movimiento suave sin retraso, con dos páginas (2026-12-22)
+
+Un juego que dibuja cada paso en la página que no se ve y la muestra al
+acabar su espera (*Prince of Persia* de FM Towns: 4 cuadros o más por paso):
+
+- **Qué funcionó**: mientras se ve un paso, el siguiente ya está dibujado en
+  la otra página. Guardar lo que dibuja cada página (la sala sin
+  personajes, la lista de lo que se mueve con su dueño, y lo que se pinta
+  después como "bits cambiados") y, entre dos pasos, rehacer la página que
+  se ve con los personajes desplazados hacia los de la otra la parte de la
+  espera que ha pasado. A diferencia de DOS, la imagen no va un paso por
+  detrás.
+- **Rehacer con el código del juego**: escribir cada entrada guardada en la
+  memoria del juego y llamar a sus funciones de dibujo (máscara de lo que
+  tapa, dibujo), sobre una copia de su memoria que se devuelve después:
+  nada de la lógica cambia. Comprobar primero que rehecha sin mover nada es
+  igual punto a punto.
+- **Un error que costó**: marcar "solo la espada" con el bit alto de la
+  dirección del dueño, cuando esa dirección ya lo tenía (0xe6c6): todo
+  parecía funcionar (la comprobación sin mover salía igual) pero nada se
+  movía. Medir el movimiento, no solo la igualdad.
+- **Dibujo de 4 en 4 puntos**: para deslizar hace falta dibujar punto a
+  punto; con planos de un bit por punto basta desplazar cada byte entre
+  ese y el siguiente.
+- **Escenas con su propio dibujo**: el mismo truco sirve para cualquier
+  parte que dibuje en la página oculta y luego la muestre (las escenas de
+  entre niveles): guardar la lista de dibujos de cada página y el fondo
+  que taparon, y rehacer la que se ve con los personajes desplazados.

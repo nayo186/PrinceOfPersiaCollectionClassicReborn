@@ -14,14 +14,17 @@ menu.moveSpeed = [1]Laufgeschwindigkeit (1-9)
 menu.fightSpeed = [1]Kampfgeschwindigkeit (1-9)
 menu.screenBlank = [1]Raumwechsel|[1]Schwarzbild[17]{O}
 menu.quit = [1]Spiel beenden?|[13]Ja|[13]Nein
-# Optionen (Ton, Video) und der letzte Punkt des Spielmenüs: menu.launcher,
+# Optionen (Ton, Video, Steuerung) und der letzte Punkt des Spielmenüs: menu.launcher,
 # wenn der Launcher es gestartet hat, sonst menu.exit
 menu.options = [2]Optionen
 menu.launcher = [2]Zurück zum Launcher
 menu.exit = [2]Programm beenden
-menu.optionList = [2]Ton|[2]Video
+menu.optionList = [2]Ton|[2]Video|[2]Steuerung
 menu.sound = [2]Musiklautstärke|[2]Effektlautstärke
-menu.video = [2]Vollbild
+menu.video = [2]Vollbild|[2]Weichzeichner|[2]FPS
+menu.controls = [2]Tastatur|[2]Gamepad
+menu.keys = [2]Hoch|[2]Runter|[2]Links|[2]Rechts|[2]Aktion|[2]Zurücksetzen
+menu.pad = [2]Aktion|[2]Springen|[2]Menü|[2]Zurücksetzen
 menu.name = [1]Spielername (8 Buchstaben)|[1]Jetzt:|[6]【[26]】
 menu.confirm = [1]Sicher?|[4]Ja|[4]Nein
 menu.noSave = [1]In einer Wiederholung kann nicht gespeichert werden

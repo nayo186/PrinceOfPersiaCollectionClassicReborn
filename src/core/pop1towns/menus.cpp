@@ -4,7 +4,12 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string>
 #include <vector>
+
+#include "platform/gamepad.h"
+#include "platform/padPicture.h"
+#include "platform/window.h"
 
 namespace pop1towns {
 
@@ -27,7 +32,18 @@ constexpr int kGoOnItem = 8;
 // SUBPROG.COM's end
 constexpr uint16_t kOptionListText = 0xff00;  // sound, video
 constexpr uint16_t kSoundText = 0xff01;       // music's volume, effects' volume
-constexpr uint16_t kVideoText = 0xff02;       // full screen
+constexpr uint16_t kVideoText = 0xff02;       // full screen, soft filter, FPS
+constexpr uint16_t kControlsText = 0xff03;    // keyboard, pad
+constexpr uint16_t kKeysText = 0xff04;        // up, down, left, right, action, restore
+constexpr uint16_t kPadText = 0xff05;         // action, jump, menu, restore
+// The pad's window: its top, left and right (bytes); the picture's colours
+// as the windows' (their gold frame, a blue darker than theirs) and its
+// lines' (the one chosen white)
+constexpr int kPadTop = 0x70, kPadLeft = 4, kPadRight = 0x4c, kPadRows = 0xb8;
+constexpr uint32_t kPadOutline = 0xDDDD00, kPadInside = 0x000060;
+constexpr uint32_t kPadLine = 0xFF8888CCu, kPadLineChosen = 0xFFEEEEEEu;
+constexpr int kOverlayScale = 2;   // the overlay's pixels in each of the screen's
+constexpr int kWaitFrames = 3 * 60;
 constexpr int kLineBytes = 0x14 * 80;         // a line of a window on the page
 constexpr uint16_t kNoSaveText = 0x0a75;    // "no saving in the replay"
 constexpr uint16_t kMoveSpeedText = 0x055c;
@@ -451,9 +467,12 @@ void Menus::showValue(int line, const char* text, int cells)
     // Its letters at the right, a byte from the window's edge
     const uint16_t di = uint16_t((ram_.w(menu::kTop) + 2) * 80 + line * kLineBytes + ram_.w(menu::kRight) - 1 -
                                  2 * cells);
+    // (right-aligned: a shorter text with blanks before it)
+    const int length = int(std::char_traits<char>::length(text));
     for (int k = 0; k < cells; ++k) {
+        const int letter = k - (cells - length);
         window_.clearCell(uint16_t(di + 2 * k));
-        window_.fontLetter(uint16_t(di + 2 * k), uint8_t(text[k]));
+        window_.fontLetter(uint16_t(di + 2 * k), letter < 0 ? uint8_t(' ') : uint8_t(text[letter]));
     }
 }
 
@@ -464,15 +483,17 @@ void Menus::optionsWindow(int top)
     ram_.setW(menu::kChoice, 0);
     for (;;) {
         openOwn(0x16, top, kOptionListText, 0);
-        const int item = window_.choose(2);
+        const int item = window_.choose(3);
         if (item < 0)
             break;
         const uint16_t chosen = ram_.w(menu::kChoice);
         const MenuWindow::Kept kept = window_.keep();
         if (item == 0)
             soundWindow();
-        else
+        else if (item == 1)
             videoWindow();
+        else
+            controlsWindow();
         window_.putBack(kept);
         ram_.setW(menu::kChoice, chosen);
     }
@@ -523,15 +544,211 @@ void Menus::soundWindow()
     }
 }
 
-void Menus::videoWindow()
+std::array<int, 5> Menus::defaultKeys()
+{
+    // SDL's scancodes: the arrows up, down, left, right; Space
+    return {82, 81, 80, 79, 44};
+}
+
+std::array<int, 3> Menus::defaultPadButtons()
+{
+    return {int(platform::PadButton::A), int(platform::PadButton::B), int(platform::PadButton::Start)};
+}
+
+const char* Menus::padButtonName(int button)
+{
+    static const char* const kNames[] = {"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START"};
+    return button >= 0 && button < int(std::size(kNames)) ? kNames[button] : "";
+}
+
+std::string Menus::keyText(int scancode, int cells)
+{
+    std::string text;
+    for (const char c : platform::keyName(scancode))
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == ',' || c == '/')
+            text.push_back(c);
+    if (int(text.size()) > cells)
+        text.resize(size_t(cells));
+    return text;
+}
+
+void Menus::showValueAt(int line, int column, const char* text, int cells)
+{
+    const uint16_t di = uint16_t((ram_.w(menu::kTop) + 2) * 80 + line * kLineBytes + column);
+    const int length = int(std::char_traits<char>::length(text));
+    for (int k = 0; k < cells; ++k) {
+        window_.clearCell(uint16_t(di + 2 * k));
+        window_.fontLetter(uint16_t(di + 2 * k), k < length ? uint8_t(text[k]) : uint8_t(' '));
+    }
+}
+
+int Menus::waitControl(int kind, int line, int cells, int column)
+{
+    // "..." and the seconds left, blinking, until a key or button comes
+    waiting_ = kind;
+    controlGot_ = -2;
+    int shown = -1;
+    for (int left = kWaitFrames; left > 0 && controlGot_ == -2; --left) {
+        const bool on = (left / 15) % 2 == 0;
+        const int look = on ? (left + 59) / 60 : 0;
+        if (look != shown) {
+            shown = look;
+            const std::string text = on ? "... " + std::to_string(look) : std::string();
+            if (column != 0)
+                showValueAt(line, column, text.c_str(), cells);
+            else
+                showValue(line, text.c_str(), cells);
+        }
+        window_.frame();
+    }
+    waiting_ = 0;
+    const int got = controlGot_;
+    controlGot_ = -2;
+    return got >= 0 ? got : -1;
+}
+
+void Menus::controlsWindow()
 {
     ram_.setW(menu::kChoice, 0);
     for (;;) {
-        openOwn(0x20, optionsTop_ + 0x2c, kVideoText, 7);
-        showValue(0, options.fullscreen ? "ON " : "OFF", 3);
-        if (window_.choose(1) < 0)
+        openOwn(0x20, optionsTop_ + 0x40, kControlsText, 0);
+        const int item = window_.choose(2);
+        if (item < 0)
             return;
-        options.fullscreen = !options.fullscreen;
+        const uint16_t chosen = ram_.w(menu::kChoice);
+        const MenuWindow::Kept kept = window_.keep();
+        if (item == 0)
+            keyboardWindow();
+        else
+            padWindow();
+        window_.putBack(kept);
+        ram_.setW(menu::kChoice, chosen);
+    }
+}
+
+void Menus::keyboardWindow()
+{
+    constexpr int kCells = 11;   // "RIGHT SHIFT"
+    const int width = (window_.textPixels(kKeysText) + 7) / 8 + 1 + 2 * kCells + 1;
+    const int left = std::min(0x2a, 78 - width);
+    ram_.setW(menu::kChoice, 0);
+    for (;;) {
+        openOwn(left, optionsTop_ + 0x54, kKeysText, 2 * kCells + 1);
+        for (int k = 0; k < 5; ++k)
+            showValue(k, keyText(options.keys[size_t(k)], kCells).c_str(), kCells);
+        const int item = window_.choose(6);
+        if (item < 0)
+            return;
+        if (item == 5) {
+            options.keys = defaultKeys();
+        } else {
+            const int got = waitControl(1, item, kCells, 0);
+            if (got < 0)
+                continue;
+            // The line that had it takes this one's old key
+            for (int& key : options.keys)
+                if (key == got)
+                    key = options.keys[size_t(item)];
+            options.keys[size_t(item)] = got;
+        }
+        if (onOptions)
+            onOptions();
+    }
+}
+
+void Menus::padWindow()
+{
+    constexpr int kCells = 5;   // "START"
+    const int labels = (window_.textPixels(kPadText) + 7) / 8 + 1;
+    padTop_ = kPadTop;
+    padValuesEnd_ = kPadLeft + labels + 2 + 2 * kCells;
+    ram_.setW(menu::kChoice, 0);
+    for (;;) {
+        // (open() makes it a line longer for each line past the first)
+        window_.open(kPadLeft, kPadTop, kPadRight, kPadTop + kPadRows - 3 * kItemRows, kPadText);
+        padOpen_ = true;
+        overlayChoice_ = -1;
+        for (int k = 0; k < 3; ++k)
+            showValueAt(k, kPadLeft + labels + 2, padButtonName(options.padButtons[size_t(k)]), kCells);
+        const int item = window_.choose(4);
+        if (item < 0)
+            break;
+        if (item == 3) {
+            options.padButtons = defaultPadButtons();
+        } else {
+            const int got = waitControl(2, item, kCells, kPadLeft + labels + 2);
+            if (got < 0 || got >= platform::kPadConsoleButtons)
+                continue;
+            for (int& button : options.padButtons)
+                if (button == got)
+                    button = options.padButtons[size_t(item)];
+            options.padButtons[size_t(item)] = got;
+        }
+        if (onOptions)
+            onOptions();
+    }
+    padOpen_ = false;
+}
+
+const platform::RgbFrame* Menus::overlay()
+{
+    if (!padOpen_)
+        return nullptr;
+    const int choice = ram_.w(menu::kChoice);
+    if (choice == overlayChoice_ && !overlay_.pixels.empty())
+        return &overlay_;
+    overlayChoice_ = choice;
+    ++overlayVersion_;
+    platform::RgbFrame& o = overlay_;
+    o.width = kScreenWidth * kOverlayScale;
+    o.height = kScreenHeight * kOverlayScale;
+    o.pixels.assign(size_t(o.width) * size_t(o.height), 0);
+    // The picture in the middle of the window's room right of the values
+    const int pictureWidth = platform::padPictureWidth() / kOverlayScale;
+    const int room = kPadRight * 8 - padValuesEnd_ * 8;
+    const int pictureLeft = padValuesEnd_ * 8 + std::max(16, (room - pictureWidth) / 2);
+    const int pictureTop = padTop_ + 2;
+    platform::drawPadPicture(o, pictureLeft * kOverlayScale, pictureTop * kOverlayScale,
+                             platform::padPictureColours(kPadOutline, kPadInside));
+    // A line from each value to its button, a dot on the button
+    for (int k = 0; k < 3; ++k) {
+        const uint32_t colour = k == choice ? kPadLineChosen : kPadLine;
+        float x = 0, y = 0;
+        platform::padPicturePoint(options.padButtons[size_t(k)], x, y);
+        x += float(pictureLeft * kOverlayScale);
+        y += float(pictureTop * kOverlayScale);
+        const float endX = float((padValuesEnd_ * 8 + 6) * kOverlayScale);
+        const float endY = float((padTop_ + 2 + k * kItemRows + 8) * kOverlayScale);
+        platform::drawOverlayLine(o, x, y, endX, endY, k == choice ? 3.0f : 2.2f, colour);
+        platform::drawOverlayLine(o, x, y, x, y, 8.0f, colour);
+    }
+    return &overlay_;
+}
+
+void Menus::videoWindow()
+{
+    static const int kFps[] = {0, 30, 60, 120};
+    const auto onOff = [](bool on) { return std::string(on ? "ON" : "OFF"); };
+    ram_.setW(menu::kChoice, 0);
+    for (;;) {
+        openOwn(0x20, optionsTop_ + 0x2c, kVideoText, 17);
+        showValue(0, onOff(options.fullscreen).c_str(), 3);
+        showValue(1, onOff(options.softFilter).c_str(), 3);
+        const std::string fps = options.fps == 0 ? "ORIGINAL" : std::to_string(options.fps);
+        showValue(2, fps.c_str(), 8);
+        const int item = window_.choose(3);
+        if (item < 0)
+            return;
+        if (item == 0) {
+            options.fullscreen = !options.fullscreen;
+        } else if (item == 1) {
+            options.softFilter = !options.softFilter;
+        } else {
+            int at = 0;
+            while (at < 3 && kFps[at] != options.fps)
+                ++at;
+            options.fps = kFps[(at + 1) % 4];
+        }
         if (onOptions)
             onOptions();
     }
@@ -894,6 +1111,9 @@ void Menus::prepareMenus(const OwnMenuTexts& texts)
     window_.translate(kOptionListText, texts.optionList);
     window_.translate(kSoundText, texts.sound);
     window_.translate(kVideoText, texts.video);
+    window_.translate(kControlsText, texts.controls);
+    window_.translate(kKeysText, texts.keys);
+    window_.translate(kPadText, texts.pad);
 }
 
 void Menus::prepareDisk()

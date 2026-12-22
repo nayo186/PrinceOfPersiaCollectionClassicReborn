@@ -15,14 +15,17 @@ menu.moveSpeed = [1]Movement speed (1-9)
 menu.fightSpeed = [1]Fight speed (1-9)
 menu.screenBlank = [1]Room change|[1]Blank screen[17]{O}
 menu.quit = [1]Quit the game?|[13]Yes|[13]No
-# Options (sound, video) and the game's menu's last item: menu.launcher
+# Options (sound, video, controls) and the game's menu's last item: menu.launcher
 # when the launcher started it, else menu.exit
 menu.options = [2]Options
 menu.launcher = [2]Back to the launcher
 menu.exit = [2]Quit the program
-menu.optionList = [2]Sound|[2]Video
+menu.optionList = [2]Sound|[2]Video|[2]Controls
 menu.sound = [2]Music volume|[2]Effects volume
-menu.video = [2]Full screen
+menu.video = [2]Full screen|[2]Soft filter|[2]FPS
+menu.controls = [2]Keyboard|[2]Pad
+menu.keys = [2]Up|[2]Down|[2]Left|[2]Right|[2]Action|[2]Restore
+menu.pad = [2]Action|[2]Jump|[2]Menu|[2]Restore
 menu.name = [1]Player's name (8 letters)|[1]Now:|[6]【[26]】
 menu.confirm = [1]Sure?|[4]Yes|[4]No
 menu.noSave = [1]You cannot save during a replay

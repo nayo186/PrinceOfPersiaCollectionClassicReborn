@@ -25,9 +25,12 @@ void translateMenus(const util::Translation& translation, MenuWindow& window);
 struct OwnMenuTexts {
     std::vector<uint8_t> options;     // the game's menu's item "options"
     std::vector<uint8_t> leave;       // its last item
-    std::vector<uint8_t> optionList;  // sound, video
+    std::vector<uint8_t> optionList;  // sound, video, controls
     std::vector<uint8_t> sound;       // music's volume, effects' volume
-    std::vector<uint8_t> video;       // full screen
+    std::vector<uint8_t> video;       // full screen, soft filter, FPS
+    std::vector<uint8_t> controls;    // keyboard, pad
+    std::vector<uint8_t> keys;        // up, down, left, right, action, restore
+    std::vector<uint8_t> pad;         // action, jump, menu, restore
 };
 OwnMenuTexts ownMenuTexts(const util::Translation& translation, bool fromLauncher);
 

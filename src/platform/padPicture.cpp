@@ -29,6 +29,41 @@ std::array<uint32_t, 16> padPictureColours()
     return colours;
 }
 
+std::array<uint32_t, 16> padPictureColours(uint32_t outline, uint32_t inside)
+{
+    constexpr float kGold[3] = {187, 155, 108}, kInside[3] = {24, 31, 41};
+    const float newOutline[3] = {float(outline >> 16 & 0xff), float(outline >> 8 & 0xff), float(outline & 0xff)};
+    const float newInside[3] = {float(inside >> 16 & 0xff), float(inside >> 8 & 0xff), float(inside & 0xff)};
+    std::array<uint32_t, 16> colours = padPictureColours();
+    for (uint32_t& colour : colours) {
+        const float c[3] = {float(colour >> 16 & 0xff), float(colour >> 8 & 0xff), float(colour & 0xff)};
+        // The least squares: c = a gold + f inside
+        float gg = 0, gi = 0, ii = 0, cg = 0, ci = 0;
+        for (int k = 0; k < 3; ++k) {
+            gg += kGold[k] * kGold[k];
+            gi += kGold[k] * kInside[k];
+            ii += kInside[k] * kInside[k];
+            cg += c[k] * kGold[k];
+            ci += c[k] * kInside[k];
+        }
+        const float det = gg * ii - gi * gi;
+        const float a = std::max(0.0f, (cg * ii - ci * gi) / det);
+        const float f = std::max(0.0f, (ci * gg - cg * gi) / det);
+        const float alpha = std::min(1.0f, a + f);
+        if (alpha < 0.02f) {
+            colour = 0;
+            continue;
+        }
+        uint32_t made = uint32_t(alpha * 255 + 0.5f) << 24;
+        for (int k = 0; k < 3; ++k) {
+            const float v = (a * newOutline[k] + f * newInside[k]) / (a + f);
+            made |= uint32_t(std::min(255.0f, v) + 0.5f) << (16 - 8 * k);
+        }
+        colour = made;
+    }
+    return colours;
+}
+
 void drawPadPicture(RgbFrame& picture, int x, int y, const std::array<uint32_t, 16>& colours)
 {
     const size_t pixels = size_t(kPictureWidth) * size_t(kPictureHeight);

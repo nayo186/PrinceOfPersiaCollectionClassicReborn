@@ -78,6 +78,12 @@ public:
     void blank();
     // The pass's blanks over: the page drawn shown (then afterDraw())
     bool waitOver();
+    // Not the original's: how far the wait is (0 just shown, 1 the next
+    // page's turn), `fraction` of a blank after the last one counted
+    double waitProgress(double fraction) const
+    {
+        return waitBlanks_ == 0 ? 0.0 : (w(0xcdaa) + fraction) / double(waitBlanks_);
+    }
     // The page drawn shown at once (1000:6ebf)
     void flip();
     // The palette set by the last start or flip (its address), once, or 0

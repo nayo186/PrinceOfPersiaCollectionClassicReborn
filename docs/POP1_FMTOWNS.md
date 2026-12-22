@@ -773,8 +773,47 @@ las opciones, la pantalla vuelve a estar como antes de abrir la ventana
 elegida (`MenuWindow::keep`/`putBack`: la página y cuál es la última
 ventana). Opciones abre *Sonido* (el volumen de la música y el de los
 efectos, de 0 a 10: se elige uno y se cambia con las flechas, se oye al
-momento; A lo deja, B lo devuelve) y *Vídeo* (pantalla completa ON/OFF con
-A; también Alt+Enter). Se guardan en `UserData\pop1towns\options.ini`. El
+momento; A lo deja, B lo devuelve) y *Vídeo* (cada línea ON/OFF con A:
+pantalla completa, también con Alt+Enter, y el filtro suave de Super
+Nintendo; *FPS*: ORIGINAL, 30, 60 o 120, el movimiento suave).
+
+**El movimiento suave** (nuestro, `PlayDraw::between`): el juego dibuja
+cada paso en la página que no se ve y la muestra al acabar la espera (4
+cuadros o más), así que mientras se ve un paso el siguiente ya está
+dibujado. Cada dibujo guarda lo suyo (`DrawnFrame`: la sala con las llamas,
+la lista de lo que se mueve con de quién es cada entrada, y lo que se pinta
+después de la lista: pinchos delanteros, vidas, letreros, como los bits que
+cambió). Entre dos pasos se rehace la página que se ve con el príncipe y el
+guardia (y sus espadas) desplazados hacia donde están en la otra, la parte
+de la espera que ha pasado: sin retraso, la imagen llega al paso siguiente
+justo cuando el juego lo muestra. Se sigue el centro de los puntos de cada
+dibujo y su fila de abajo; no se desliza al girarse, al cambiar de sala ni
+en saltos de más de 48 puntos a lo ancho o 96 filas. Los muñecos se pueden
+dibujar punto a punto (el original, de 4 en 4). Se dibuja con la memoria del
+juego y su máscara, que se guardan y se devuelven. Comprobado: rehecha sin
+mover a nadie, la página es igual punto a punto (nivel 1 y la demo entera,
+`--test-smooth`); el príncipe al correr no avanza más de 4 puntos de un
+cuadro al siguiente (sin la opción, hasta 13).
+
+También en las escenas de la princesa (`PrincessScene::between`): cada paso
+se dibuja igual en la página que no se ve y se cambia al acabar su espera;
+cada página guarda su lista de dibujos, y entre dos pasos se rehace la que
+se ve (el fondo guardado bajo los dibujos puesto de vuelta) con la princesa
+y el otro personaje (Jaffar, el ratón o el príncipe) desplazados hacia los
+de la otra. Comprobado igual punto a punto en todas las escenas; en la del
+final, los saltos del príncipe al entrar pasan de 10 a 1. Los 9 trozos de
+partida del final son juego y ya se suavizan.
+
+**Controles** (nuestros, en Opciones): *Teclado* (arriba, abajo, izquierda,
+derecha y acción: se elige la línea y se pulsa la tecla nueva en 3
+segundos; la línea que la tenía se queda con la vieja; Esc lo deja) y
+*Mando* (acción, saltar y menú, que son el A, el B y el RUN del mando de
+FM Towns; con el dibujo del mando de los otros menús en el dorado y el azul
+de estas ventanas). El teclado numérico sigue como en el original, y en los
+menús funcionan siempre también las teclas y botones de siempre. Se guardan
+en `options.ini` (`keys=`, `pad=`). Se probaron y se quitaron el filtro CRT (las tramas de 8 colores
+ya se parecen a la rejilla de un monitor: era el doble) y suavizar las
+tramas (mezclar los puntos alternados en el color que imitan: se veía mal). Se guardan en `UserData\pop1towns\options.ini`. El
 chip FM toca a la vez las canciones y los efectos: un efecto suena en los
 canales 4 y 5 del chip (las pistas 10 y 11) mientras calla las pistas de la
 canción en ellos (`12f1`), así que su volumen se aplica canal a canal en la
@@ -936,7 +975,7 @@ los títulos del final del original, que ya lo están).
 
 ## Lo que falta
 
-- Más opciones (las mejoras): filtros de imagen, controles.
+- Más opciones (las mejoras): los controles.
 
 ## Ver el original: Tsugaru
 

@@ -14,14 +14,17 @@ menu.moveSpeed = [1]Velocidade de movimento (1-9)
 menu.fightSpeed = [1]Velocidade de combate (1-9)
 menu.screenBlank = [1]Mudança de sala|[1]Ecrã a negro[17]{O}
 menu.quit = [1]Sair do jogo?|[13]Sim|[13]Não
-# Opções (som, vídeo) e o último item do menu do jogo: menu.launcher
+# Opções (som, vídeo, controles) e o último item do menu do jogo: menu.launcher
 # se o launcher o abriu; se não, menu.exit
 menu.options = [2]Opções
 menu.launcher = [2]Voltar ao launcher
 menu.exit = [2]Sair do programa
-menu.optionList = [2]Som|[2]Vídeo
+menu.optionList = [2]Som|[2]Vídeo|[2]Controles
 menu.sound = [2]Volume da música|[2]Volume dos efeitos
-menu.video = [2]Tela cheia
+menu.video = [2]Tela cheia|[2]Filtro suave|[2]FPS
+menu.controls = [2]Teclado|[2]Comando
+menu.keys = [2]Cima|[2]Baixo|[2]Esquerda|[2]Direita|[2]Ação|[2]Restaurar
+menu.pad = [2]Ação|[2]Saltar|[2]Menu|[2]Restaurar
 menu.name = [1]Nome do jogador (8 letras)|[1]Agora:|[6]【[26]】
 menu.confirm = [1]Certeza?|[4]Sim|[4]Não
 menu.noSave = [1]Não se pode gravar numa repetição

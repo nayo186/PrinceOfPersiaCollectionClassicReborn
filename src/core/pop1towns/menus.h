@@ -15,6 +15,7 @@
 // level, the lives, the time, 0xcd24 the keys' record or replay, 0xf2cb
 // back to the demo) is what MAIN.COM goes on with.
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -23,6 +24,7 @@
 #include "core/pop1towns/playRam.h"
 #include "core/pop1towns/translation.h"
 #include "core/pop1towns/userDisk.h"
+#include "platform/rgbFrame.h"
 
 namespace pop1towns {
 
@@ -33,7 +35,17 @@ public:
         int musicVolume = 100;    // 0 to 100 %, in tens
         int effectsVolume = 100;
         bool fullscreen = false;
+        bool softFilter = false;    // enlarged smoothly
+        int fps = 0;                // 0 the original's; 30, 60 or 120: the people slid between steps
+        // The keys (SDL's scancodes) of up, down, left, right and the action
+        std::array<int, 5> keys = defaultKeys();
+        // The pad's buttons (platform::PadButton) of the action, the jump
+        // and the game's menu
+        std::array<int, 3> padButtons = defaultPadButtons();
     };
+    // The keys and buttons as at first: the arrows and Space; A, B and Start
+    static std::array<int, 5> defaultKeys();
+    static std::array<int, 3> defaultPadButtons();
 
     Menus(PlayRam& ram, MenuWindow& window, UserDisk& disk) : ram_(ram), window_(window), disk_(disk) {}
 
@@ -75,6 +87,17 @@ public:
     void prepareMenus(const OwnMenuTexts& texts);
     // The title's menu waits for its item (not in one of its windows)
     bool atTop() const { return atTop_; }
+    // Not the original's: a new key (1) or pad's button (2) is waited for
+    // in the controls' windows (0 none): what is pressed goes to control()
+    int waitingControl() const { return waiting_; }
+    // The key (its scancode) or the pad's button (PadButton) pressed; -1
+    // to give up (Esc)
+    void control(int code) { controlGot_ = code; }
+    // Not the original's: the pad's picture with its lines over the screen
+    // while the pad's window is open (nullptr if it is not), made again
+    // when the line chosen changes; its version tells when it is new
+    const platform::RgbFrame* overlay();
+    int overlayVersion() const { return overlayVersion_; }
 
 private:
     enum class Disk { Cancelled, UserDisk, OtherDisk };
@@ -112,7 +135,7 @@ private:
     bool quit();
     // 2810:0fd1's question alone: true for yes
     bool askQuit();
-    // Not the original's: our options' window (sound, video), its top at
+    // Not the original's: our options' window (sound, video, controls), its top at
     // `top` (its windows below it)
     void optionsWindow(int top);
     // Not the original's: menu `text`'s lines with "options" put in as line
@@ -121,14 +144,35 @@ private:
     // Not the original's: the volumes' window: one chosen, then changed
     // with the arrows (heard at once; A keeps it, B puts it back)
     void soundWindow();
-    // Not the original's: the full screen's window, turned on or off with A
+    // Not the original's: the video's window: the full screen and the soft
+    // filter, each turned on or off with A, and the pictures a second
+    // (ORIGINAL, 30, 60, 120, the next one with A)
     void videoWindow();
+    // Not the original's: the controls' window (the keyboard, the pad)
+    void controlsWindow();
+    // Not the original's: the keyboard's keys: a line chosen, then the
+    // next key pressed is its (within 3 seconds; the one that had it takes
+    // the line's old one); and back to the first ones
+    void keyboardWindow();
+    // Not the original's: the pad's buttons, as the keys, with the pad's
+    // picture beside them and lines to the buttons
+    void padWindow();
+    // The next key or button (`kind` 1 or 2) waited for on line `line`
+    // (its value `cells` wide, at byte `column` of the page if not 0), the
+    // seconds left shown; -1 if none came or Esc was pressed
+    int waitControl(int kind, int line, int cells, int column);
+    // A pad's button's name (FONT.DAT's letters)
+    static const char* padButtonName(int button);
+    // A key's name in FONT.DAT's letters, at most `cells` long
+    static std::string keyText(int scancode, int cells);
     // One of our windows at (left, top) with its text at `text`, as wide as
     // its text and `values` bytes more for the values at the right
     void openOwn(int left, int top, uint16_t text, int values);
     // Value `text` (FONT.DAT's letters) at the right of line `line` of
-    // the window open, in a place `cells` letters wide
+    // the window open, in a place `cells` letters wide (right-aligned)
     void showValue(int line, const char* text, int cells);
+    // The same at byte `column` of the page, left-aligned
+    void showValueAt(int line, int column, const char* text, int cells);
     // 2810:08c1: the list of the ten saved games
     void listSaves();
     // 2810:0942: a saved game's line, at 0xf28b
@@ -178,6 +222,15 @@ private:
     UserDisk& disk_;
     bool atTop_ = false;
     int optionsTop_ = 0;        // our options' window's top
+    int waiting_ = 0;           // waitingControl()
+    int controlGot_ = -1;
+    // The pad's window: open, its place, where its values end (bytes)
+    bool padOpen_ = false;
+    int padTop_ = 0;
+    int padValuesEnd_ = 0;
+    int overlayChoice_ = -1;
+    int overlayVersion_ = 0;
+    platform::RgbFrame overlay_;
     // 2810:0743's: what the place held before (0xf236-0xf245, cs:07e9-07ed)
     uint16_t savedAt_ = 0;
     uint8_t savedBefore_[8] = {};

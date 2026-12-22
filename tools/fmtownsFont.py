@@ -172,7 +172,7 @@ def jis_of(lead, trail):
 
 
 # The Japanese of our own windows (src/core/pop1towns/translation.cpp)
-OWN_TEXTS = "オプション ランチャーに戻る プログラム終了 サウンド ビデオ 音楽の音量 効果音の音量 フルスクリーン"
+OWN_TEXTS = "オプション ランチャーに戻る プログラム終了 サウンド ビデオ 音楽の音量 効果音の音量 フルスクリーン スムーズフィルター ＦＰＳ コントロール キーボード パッド 上 下 左 右 アクション 元に戻す ジャンプ メニュー"
 
 
 def used_characters(folder):

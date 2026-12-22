@@ -20,6 +20,12 @@ int padPictureHeight();
 // inside, black around it
 std::array<uint32_t, 16> padPictureColours();
 
+// Its colours made again in a game's own (0xRRGGBB): its gold outline in
+// `outline`, its dark inside in `inside`, what is around it see-through.
+// Each colour is taken as a mix of the outline and the inside over black,
+// and made again of the new ones
+std::array<uint32_t, 16> padPictureColours(uint32_t outline, uint32_t inside);
+
 // Draws it on `picture` with its top left corner at x, y, in these colours
 // (0xAARRGGBB, by the colours of padPictureColours; their pixels replace
 // what was there)

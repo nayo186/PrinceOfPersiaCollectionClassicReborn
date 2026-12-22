@@ -1,6 +1,6 @@
 #pragma once
 
-// The FM Towns version's options, in UserData/pop1towns/options.ini (apart
+// The FM Towns version's options (volumes, full screen, soft filter, FPS, keys, pad's buttons), in UserData/pop1towns/options.ini (apart
 // from the other versions'): one "name=value" a line. What is missing or
 // not understood keeps its default.
 

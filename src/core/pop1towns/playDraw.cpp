@@ -3,6 +3,7 @@
 #include "core/pop1towns/playDraw.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/pop1towns/level.h"
 #include "core/pop1towns/ownFonts.h"
@@ -35,6 +36,8 @@ constexpr uint16_t kNoKind = 0xffff;
 
 Page& PlayDraw::page()
 {
+    if (target_ != nullptr)
+        return *target_;
     return screen_.pages[ram_.b(ram::kWritePage) & 1];
 }
 
@@ -52,10 +55,17 @@ void PlayDraw::move(int dx, int dy)
     ram_.setW(ram::kBottom, uint16_t(ram_.w(ram::kBottom) + dy));
 }
 
-void PlayDraw::frame()
+void PlayDraw::frame(DrawnFrame* kept)
 {
+    kept_ = kept;
+    owners_.clear();
     drawTiles();
     drawFlames();
+    if (kept_ != nullptr) {
+        kept_->room = ram_.b(ram::kRoom);
+        kept_->background = page();
+        kept_->entries.clear();
+    }
     ram_.setW(ram::kDrawCount, 0);
     ram_.setW(ram::kDrawFirst, ram::kDrawList);
     ram_.setW(ram::kDrawEnd, ram::kDrawList);
@@ -69,9 +79,21 @@ void PlayDraw::frame()
         addCharacter(ram::kKid);
     }
     drawList();
+    Page before;
+    if (kept_ != nullptr)
+        before = page();
     drawSpikeFronts();
     drawLives();
     drawText();
+    if (kept_ != nullptr) {
+        // What was drawn after the list: the bits it changed
+        kept_->after = page();
+        kept_->afterMask.assign(kPageMemory, 0);
+        for (size_t p = 0; p < 3; ++p)
+            for (size_t k = 0; k < size_t(kPageMemory); ++k)
+                kept_->afterMask[k] |= uint8_t(before.planes[p][k] ^ kept_->after.planes[p][k]);
+    }
+    kept_ = nullptr;
     // 1000:56e9: in a new room the timers start again
     if (ram_.b(0xf260) != 0)
         for (uint16_t at : {uint16_t(0xcdac), uint16_t(0xcdaa), uint16_t(0xcdae), uint16_t(0xcdb0)})
@@ -766,6 +788,7 @@ void PlayDraw::addCharacter(uint16_t si)
         stos(di, 0);
         ram_.setW(entry, ram_.w(bx));
         ram_.setW(bx, entry);
+        owners_[entry] = {si, true};
         ram_.setW(ram::kDrawEnd, di);
         ram_.setW(ram::kDrawCount, uint16_t(ram_.w(ram::kDrawCount) + 1));
         return;
@@ -787,6 +810,7 @@ void PlayDraw::addCharacter(uint16_t si)
         kind |= 0x80;
     stos(di, kind);
     stos(di, 0);
+    owners_[entry] = {si, false};
     addSword(si, di);
     ram_.setW(ram::kDrawEnd, di);
     ram_.setW(ram::kDrawCount, uint16_t(ram_.w(ram::kDrawCount) + 1));
@@ -890,11 +914,27 @@ void PlayDraw::drawList()
     // 1000:670a: each entry, and the sword after its character
     int count = ram_.w(ram::kDrawCount);
     uint16_t si = ram_.w(ram::kDrawFirst);
+    const auto keep = [&](uint16_t at, uint16_t owner, bool sword) {
+        if (kept_ == nullptr)
+            return;
+        DrawnFrame::Entry entry;
+        for (size_t k = 0; k < entry.bytes.size(); ++k)
+            entry.bytes[k] = ram_.b(uint16_t(at + k));
+        entry.owner = owner;
+        entry.sword = sword;
+        kept_->entries.push_back(entry);
+    };
     for (; count > 0; --count) {
+        const auto owner = owners_.find(si);
+        // (an entry that is only a sword: its person's)
+        const bool onlySword = owner != owners_.end() && owner->second.second;
+        const uint16_t whose = owner != owners_.end() ? owner->second.first : 0;
+        keep(si, whose, onlySword);
         drawEntry(si);
         const uint16_t sword = ram_.w(uint16_t(si + 0x1a));
         if (sword != 0) {
             ram_.setW(uint16_t(sword + 0xc), 0xffff);
+            keep(sword, whose, true);
             drawEntry(sword);
         }
         si = ram_.w(si);
@@ -1060,7 +1100,96 @@ void PlayDraw::maskCell(int column, int row)
                 ram_.tileMasks[size_t(front) * kTileMaskBytes + size_t(y) * 2 + size_t(k)];
 }
 
-void PlayDraw::drawPicture(uint16_t si)
+// ---------------------------------------------------------------- ours
+
+bool PlayDraw::anchor(const DrawnFrame::Entry& entry, double& x, double& y)
+{
+    const auto w = [&](int at) { return uint16_t(entry.bytes[size_t(at)] | entry.bytes[size_t(at + 1)] << 8); };
+    const SpriteTable* table = ram_.table(w(2) & 0x7fff);
+    if (table == nullptr)
+        return false;
+    const uint16_t image = w(4);
+    const int cut = int16_t(w(0x18));
+    const double middle = table->middle(image & 0xff, (image & 0x8000) != 0, cut);
+    if (middle < 0)
+        return false;
+    x = 4.0 * int16_t(w(6)) + middle;
+    y = double(int16_t(w(8)) + entry.bytes[0xb] - cut);
+    return true;
+}
+
+void PlayDraw::between(const DrawnFrame& from, const DrawnFrame& to, double fraction, Page& target)
+{
+    // How far each person moves: from where its body is seen on `from` to
+    // where it is on `to`, the fraction of the way (not when it turns
+    // round, or jumps further than any run or fall: there the original
+    // jumps too)
+    constexpr double kFarthestAcross = 48;  // pixels
+    constexpr double kFarthestDown = 96;    // rows
+    std::map<uint16_t, std::pair<int, int>> moves;
+    for (const DrawnFrame::Entry& a : from.entries) {
+        if (a.owner == 0 || a.sword)
+            continue;
+        for (const DrawnFrame::Entry& b : to.entries) {
+            if (b.owner != a.owner || b.sword)
+                continue;
+            if (((a.bytes[5] ^ b.bytes[5]) & 0x80) != 0)
+                break;
+            double ax, ay, bx, by;
+            if (!anchor(a, ax, ay) || !anchor(b, bx, by))
+                break;
+            if (std::abs(bx - ax) > kFarthestAcross || std::abs(by - ay) > kFarthestDown)
+                break;
+            moves[a.owner] = {int(std::lround((bx - ax) * fraction)), int(std::lround((by - ay) * fraction))};
+            break;
+        }
+    }
+    target = from.background;
+    target_ = &target;
+    // Each entry written over the list's first place and drawn from there
+    const uint16_t si = ram::kDrawList;
+    for (const DrawnFrame::Entry& entry : from.entries) {
+        for (size_t k = 0; k < entry.bytes.size(); ++k)
+            ram_.setB(uint16_t(si + k), entry.bytes[k]);
+        int pixels = 0;
+        const auto move = moves.find(entry.owner);
+        if (entry.owner != 0 && move != moves.end()) {
+            const int left = 4 * ram_.sw(uint16_t(si + 6)) + move->second.first;
+            const int x = left >= 0 ? left / 4 : -((3 - left) / 4);
+            pixels = left - 4 * x;
+            ram_.setW(uint16_t(si + 6), uint16_t(x));
+            ram_.setW(uint16_t(si + 8), uint16_t(ram_.sw(uint16_t(si + 8)) + move->second.second));
+        }
+        drawEntryMoved(si, pixels);
+    }
+    // What was drawn after the list
+    for (size_t p = 0; p < 3; ++p)
+        for (size_t k = 0; k < size_t(kPageMemory) && k < from.afterMask.size(); ++k) {
+            const uint8_t m = from.afterMask[k];
+            if (m != 0)
+                target.planes[p][k] = uint8_t((target.planes[p][k] & ~m) | (from.after.planes[p][k] & m));
+        }
+    target_ = nullptr;
+}
+
+void PlayDraw::drawEntryMoved(uint16_t si, int pixels)
+{
+    // As drawEntry (1000:6735), the mask a byte wider when the picture
+    // reaches into the next one
+    const uint16_t kind = ram_.w(uint16_t(si + 0x16));
+    const bool shown = int16_t(kind) >= 0 || !(kind & 0x80) || (kind & 0xff) == 0xff || ram_.w(uint16_t(si + 4)) == 9 ||
+                       (kind & 0x40);
+    if (!shown)
+        return;
+    const uint8_t width = ram_.b(uint16_t(si + 0xa));
+    if (pixels != 0)
+        ram_.setB(uint16_t(si + 0xa), uint8_t(width + 1));
+    maskEntry(si);
+    ram_.setB(uint16_t(si + 0xa), width);
+    drawPicture(si, pixels);
+}
+
+void PlayDraw::drawPicture(uint16_t si, int pixels)
 {
     // 1000:6b9b: the colours (the kid hurt, some guards) and the 9 ways of
     // clipping; the cut only when it is not clipped at a side or the bottom
@@ -1086,7 +1215,7 @@ void PlayDraw::drawPicture(uint16_t si)
     // mirror's reflection carries, drops out)
     const SpriteTable* table = ram_.table(ram_.w(uint16_t(si + 2)) & 0x7fff);
     if (table != nullptr)
-        table->drawAt(page(), ram_.frontMask, image & 0xff, x, y, (image & 0x8000) != 0, cut, effect);
+        table->drawAt(page(), ram_.frontMask, image & 0xff, x, y, (image & 0x8000) != 0, cut, effect, pixels);
 }
 
 void PlayDraw::drawSpikeFronts()

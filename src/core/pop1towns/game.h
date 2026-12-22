@@ -28,6 +28,7 @@
 #include "core/pop1towns/menus.h"
 #include "core/pop1towns/menuWindow.h"
 #include "core/pop1towns/play.h"
+#include "core/pop1towns/playDraw.h"
 #include "core/pop1towns/playRam.h"
 #include "core/pop1towns/princessScene.h"
 #include "core/pop1towns/screen.h"
@@ -56,6 +57,17 @@ public:
     // Not the original's: our options (the volumes heard at once)
     void setOptions(const Menus::Options& options);
     const Menus::Options& options() const { return menus_.options; }
+    // Not the original's: a new key (1) or pad's button (2) waited for in
+    // the controls' windows, 0 none; control() gives it (its scancode, or
+    // its PadButton; -1 to give up)
+    int waitingControl() const { return inMenus() ? menus_.waitingControl() : 0; }
+    void control(int code) { menus_.control(code); }
+    // Not the original's: the pad's picture over the screen in its window
+    // (nullptr when it is not open), and its version
+    const platform::RgbFrame* overlay() { return inMenus() ? menus_.overlay() : nullptr; }
+    int overlayVersion() const { return menus_.overlayVersion(); }
+    // The title's or the game's menu is open
+    bool inMenus() const { return step_ == Step::Menu || step_ == Step::GameMenu; }
     // True once after the player changed an option in the game's menu
     bool takeOptionsChanged()
     {
@@ -78,6 +90,14 @@ public:
     void tick();
     // The screen as it is now
     const platform::RgbFrame& frame();
+    // Not the original's (the smooth motion): the screen in the game with
+    // its people slid towards where the next step has them, `fraction` of
+    // a frame after the last tick; elsewhere as frame()
+    const platform::RgbFrame& frameBetween(double fraction);
+    // For development: the page shown drawn again from what was kept, its
+    // people not moved (in the game, or the princess's scenes): 1 if it is
+    // the same, 0 if not, -1 if there is nothing to draw between now
+    int betweenSame();
     // A key was pressed (it ends the presentation and the demo)
     void keyPressed() { keyPressed_ = true; }
     // A key of the FM Towns keyboard typed (its code, menu::kKey...): the
@@ -192,6 +212,10 @@ private:
     std::vector<uint8_t> subprogram_;   // SUBPROG.COM, the graphics module (its tables)
     util::Translation translation_;
     bool fromLauncher_ = false;
+    // Ours, the smooth motion: what each page's last frame drew
+    std::array<DrawnFrame, 2> drawn_;
+    unsigned drawnCount_ = 0;
+    Page betweenPage_;
     bool optionsChanged_ = false;
     bool leaving_ = false;
     std::atomic<float> cdVolume_{1.0f};   // the CD's music (the sound's thread reads it)

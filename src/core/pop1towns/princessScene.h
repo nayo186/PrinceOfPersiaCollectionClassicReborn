@@ -51,6 +51,14 @@ public:
     bool skippable() const { return level_ < 0xf; }
     // The game's second random numbers as the scene leaves them
     uint16_t random() const { return random_; }
+    // Not the original's, for the smooth motion: how far the step shown is
+    // towards the next one, already drawn on the other page (`fraction`
+    // of a frame more), from 0 to 1; -1 if the next one is not drawn
+    double progress(double fraction) const;
+    // Not the original's: the page shown drawn again into `target` with
+    // the characters `progress` of the way towards where they are on the
+    // other page (not when they turn or jump far)
+    void between(const Screen& screen, double progress, Page& target) const;
     // An effect of the characters' sequences (the princess's steps...)
     std::function<void(int)> onSound;
 
@@ -119,6 +127,9 @@ private:
     void putBack(Page& to, int page);
     // 1000:a548: the pictures drawn
     void drawList(Page& to) const;
+    // Not the original's: where a picture stands: the middle of its
+    // pixels across, its bottom row
+    static void anchor(const Drawn& d, double& x, double& y);
     // 1000:5250: the next frame of a flame, at random
     uint8_t flameFrame(uint8_t last);
     // The script (1000:a860) up to its next step, and that step (1000:a431)
@@ -155,6 +166,11 @@ private:
     Phase phase_ = Phase::Done;
     int frames_ = 0;
     int stepFrames_ = 0;
+    // Not the original's, for the smooth motion: each page's pictures and
+    // its step's number
+    std::array<std::vector<Drawn>, 2> drawn_;
+    std::array<unsigned, 2> drawnNumber_{};
+    unsigned drawnCount_ = 0;
 };
 
 } // namespace pop1towns

@@ -26,6 +26,8 @@
 //   --test-from <n>          with --test-shots: the captures only from frame n
 //                            on (the first, <name>_0001.bmp, at frame n)
 //   --test-sound             with --test-shot: also the sound made, <name>.wav
+//   --test-smooth            with --test-shot: the captures with the smooth motion,
+//                            and each frame drawn again unmoved compared with the game's
 //   --font-rom <file>        the FM Towns' font ROM (FMT_FNT.ROM) in place of our
 //                            letters, to compare them with the original's
 //   --level <1-14>           the game started at once at that level
@@ -52,6 +54,7 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdio>
@@ -72,6 +75,12 @@
 #include "util/translation.h"
 
 namespace {
+// Our video options to the window (all but the full screen)
+void applyVideo(const pop1towns::Menus::Options& options)
+{
+    platform::setPictureFilter(options.softFilter ? util::PictureFilter::Soft : util::PictureFilter::None);
+}
+
 constexpr int kWindowWidth = 960;
 constexpr int kWindowHeight = 720;
 constexpr const char* kCollectionName = "Prince of Persia Collection: Classic Reborn";
@@ -80,14 +89,36 @@ constexpr const char* kWindowTitle =
 // The most frames played to reach the title for the launcher's picture
 constexpr int kTitleFramesMax = 60 * 60;
 
+// The pad's buttons the player chose (the action as the FM Towns pad's A,
+// the jump as its B, the menu as its RUN; Back as its SELECT if it has
+// nothing else)
+void applyControls(const pop1towns::Menus::Options& options)
+{
+    using platform::ConsoleButton;
+    std::array<int, platform::kPadConsoleButtons> buttons;
+    buttons.fill(-1);
+    const ConsoleButton gives[3] = {ConsoleButton::A, ConsoleButton::B, ConsoleButton::Start};
+    for (size_t k = 0; k < 3; ++k)
+        buttons[size_t(options.padButtons[k])] = int(gives[k]);
+    if (buttons[size_t(platform::PadButton::Back)] < 0)
+        buttons[size_t(platform::PadButton::Back)] = int(ConsoleButton::Select);
+    platform::setPadConsoleButtons(buttons);
+}
+
 // The game's pad as the machine's: its 6 bits (up, down, left, right, A,
-// B) from the player's pad (A the action, B jump)
-uint8_t padBits()
+// B) from the player's pad (A the action, B jump); in the menus also as at
+// first (so that they can always be used)
+uint8_t padBits(bool menus)
 {
     if (!platform::windowHasFocus())
         return 0;
     using platform::ConsoleButton;
-    const platform::ConsoleButtons held = platform::padConsoleButtons();
+    platform::ConsoleButtons held = platform::padConsoleButtons();
+    if (menus) {
+        const platform::ConsoleButtons first = platform::padConsoleButtons(true);
+        for (size_t k = 0; k < held.held.size(); ++k)
+            held.held[k] = held.held[k] || first.held[k];
+    }
     // The FM Towns pad's RUN and SELECT are up and down, and left and
     // right, together (the game's menu): our Start and Select
     if (held[ConsoleButton::Start])
@@ -100,8 +131,10 @@ uint8_t padBits()
 }
 
 // The keyboard as MAIN.COM reads it (1000:8ae5): the arrows, the keypad's
-// 7 8 9 up, 1 2 3 down, 7 4 1 left, 9 6 3 right, and Space the action
-uint8_t keyBits()
+// 7 8 9 up, 1 2 3 down, 7 4 1 left, 9 6 3 right, and Space the action. Not
+// the original's: the arrows and the action the keys the player chose (in
+// the menus also the first ones)
+uint8_t keyBits(const pop1towns::Menus::Options& options, bool menus)
 {
     if (!platform::windowHasFocus())
         return 0;
@@ -113,16 +146,20 @@ uint8_t keyBits()
         return false;
     };
     uint8_t bits = 0;
-    if (any({SDL_SCANCODE_UP, SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_8, SDL_SCANCODE_KP_9}))
+    if (any({SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_8, SDL_SCANCODE_KP_9}))
         bits |= 1;
-    if (any({SDL_SCANCODE_DOWN, SDL_SCANCODE_KP_1, SDL_SCANCODE_KP_2, SDL_SCANCODE_KP_3}))
+    if (any({SDL_SCANCODE_KP_1, SDL_SCANCODE_KP_2, SDL_SCANCODE_KP_3}))
         bits |= 2;
-    if (any({SDL_SCANCODE_LEFT, SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_4, SDL_SCANCODE_KP_1}))
+    if (any({SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_4, SDL_SCANCODE_KP_1}))
         bits |= 4;
-    if (any({SDL_SCANCODE_RIGHT, SDL_SCANCODE_KP_9, SDL_SCANCODE_KP_6, SDL_SCANCODE_KP_3}))
+    if (any({SDL_SCANCODE_KP_9, SDL_SCANCODE_KP_6, SDL_SCANCODE_KP_3}))
         bits |= 8;
-    if (any({SDL_SCANCODE_SPACE}))
-        bits |= 0x10;
+    const std::array<int, 5> first = pop1towns::Menus::defaultKeys();
+    for (size_t k = 0; k < 5; ++k) {
+        const int code = options.keys[k];
+        if ((code > 0 && code < SDL_SCANCODE_COUNT && key[code]) || (menus && key[first[k]]))
+            bits |= uint8_t(k < 4 ? 1 << k : 0x10);
+    }
     return bits;
 }
 
@@ -170,6 +207,7 @@ struct Options {
     int testShots = 0;          // also a capture every n frames
     int testFrom = 0;           // the captures only from this frame
     bool testSound = false;     // also the sound of the test, to a WAV file
+    bool testSmooth = false;    // the smooth motion in the captures, and checked
     std::string testSteps;      // what is held during the test
     std::string testPoke;       // words of the game's memory changed during it
     int level = 0;              // the game started at once at that level
@@ -184,6 +222,8 @@ struct TestStep {
     uint8_t pad = 0;
     uint8_t keys = 0;
     bool press = false;
+    int newKey = 0;     // a key (its scancode) for the controls' window waiting for one
+    int newPad = -1;    // a pad's button (PadButton) for it
 };
 
 std::vector<TestStep> readTestSteps(const std::string& text)
@@ -208,6 +248,8 @@ std::vector<TestStep> readTestSteps(const std::string& text)
             case 'B': step.pad |= 0x20; break;
             case 'M': step.pad |= 0x03; break;
             case 'K': step.press = true; break;
+            case 'W': step.newKey = SDL_SCANCODE_W; break;
+            case 'X': step.newPad = int(platform::PadButton::X); break;
             default: break;
             }
         steps.push_back(step);
@@ -240,6 +282,8 @@ Options readOptions(int argc, char* argv[])
             options.testFrom = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--test-sound") == 0)
             options.testSound = true;
+        else if (std::strcmp(argv[i], "--test-smooth") == 0)
+            options.testSmooth = true;
         else if (std::strcmp(argv[i], "--font-rom") == 0 && hasValue)
             options.fontRom = argv[++i];
         else if (std::strcmp(argv[i], "--test-steps") == 0 && hasValue)
@@ -337,6 +381,8 @@ int main(int argc, char* argv[])
     if (!testing) {
         game.setOptions(loadTownsOptions());
         platform::setFullscreen(game.options().fullscreen);
+        applyVideo(game.options());
+        applyControls(game.options());
     }
     if (options.level > 0)
         game.startAtLevel(options.level, options.room);
@@ -351,6 +397,11 @@ int main(int argc, char* argv[])
         int shot = 0;
         std::vector<int16_t> recorded;
         const std::vector<TestStep> steps = readTestSteps(options.testSteps);
+        int smoothSame = 0;
+        int smoothDiffer = 0;
+        const auto shown = [&]() -> const platform::RgbFrame& {
+            return options.testSmooth ? game.frameBetween(0) : game.frame();
+        };
         size_t step = 0;
         int stepFrames = 0;
         // --test-poke "tick:address:value,...", hexadecimal address and value
@@ -376,12 +427,22 @@ int main(int argc, char* argv[])
             if (step < steps.size()) {
                 if (stepFrames == 0 && steps[step].press)
                     game.keyPressed();
+                if (stepFrames == 0 && steps[step].newKey != 0 && game.waitingControl() == 1)
+                    game.control(steps[step].newKey);
+                if (stepFrames == 0 && steps[step].newPad >= 0 && game.waitingControl() == 2)
+                    game.control(steps[step].newPad);
                 game.input(steps[step].pad, steps[step].keys);
                 ++stepFrames;
             } else {
                 game.input(0, 0);
             }
             game.tick();
+            if (options.testSmooth) {
+                const int same = game.betweenSame();
+                if (same == 0 && smoothDiffer++ < 10)
+                    std::printf("%5d Drawn again unmoved: not the same\n", tick);
+                smoothSame += same == 1 ? 1 : 0;
+            }
             if (game.leaving()) {
                 std::printf("%5d Leaving chosen: the test ends\n", tick);
                 break;
@@ -398,11 +459,20 @@ int main(int argc, char* argv[])
             if (options.testShots > 0 && tick >= options.testFrom && (tick - options.testFrom) % options.testShots == 0) {
                 char name[24];
                 std::snprintf(name, sizeof(name), "_%04d.bmp", ++shot);
-                saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + name);
+                saved = saved && platform::saveFrameBmp(shown(), folder + options.testShot + name);
             }
         }
-        platform::presentFrame(game.frame());
-        saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + ".bmp");
+        // With the soft filter chosen in the test, what the window shows as
+        // well (<name>_window.bmp)
+        if (game.options().softFilter || game.overlay() != nullptr) {
+            platform::setFrameOverlay(game.overlay(), game.overlayVersion());
+            applyVideo(game.options());
+            platform::captureNextPresent(folder + options.testShot + "_window.bmp");
+        }
+        if (options.testSmooth)
+            std::printf("Smooth motion: %d frames drawn again the same, %d not\n", smoothSame, smoothDiffer);
+        platform::presentFrame(shown());
+        saved = saved && platform::saveFrameBmp(shown(), folder + options.testShot + ".bmp");
         if (options.testSound)
             saved = saved && platform::saveWav(recorded, util::kCdAudioRate, folder + options.testShot + ".wav");
         platform::closeWindow();
@@ -418,10 +488,21 @@ int main(int argc, char* argv[])
     // A frame every 1/60 s
     constexpr Uint64 kTickNs = SDL_NS_PER_SECOND / 60;
     Uint64 nextTick = SDL_GetTicksNS();
+    Uint64 nextPicture = nextTick;
     std::vector<platform::KeyPress> keys;
     while (platform::pumpWindowEvents(keys)) {
         bool leave = false;
         for (const platform::KeyPress& press : keys) {
+            if (const int waiting = game.waitingControl(); waiting != 0 && !press.click) {
+                // A new key or button for the controls' window (Esc gives up)
+                if (!press.pad && press.scancode == SDL_SCANCODE_ESCAPE)
+                    game.control(-1);
+                else if (waiting == 1 && !press.pad && press.scancode > 0)
+                    game.control(press.scancode);
+                else if (waiting == 2 && press.pad && press.padButton >= 0)
+                    game.control(platform::padButtonByLetter(press.padButton));
+                continue;
+            }
             if (press.alt && press.key == '\r') {
                 // Alt+Enter: full screen or window (kept as the options' one)
                 pop1towns::Menus::Options chosen = game.options();
@@ -451,7 +532,7 @@ int main(int argc, char* argv[])
         const Uint64 now = SDL_GetTicksNS();
         if (now > nextTick + SDL_NS_PER_SECOND)
             nextTick = now;
-        game.input(padBits(), keyBits());
+        game.input(padBits(game.inMenus()), keyBits(game.options(), game.inMenus()));
         bool fullscreen = game.options().fullscreen;
         while (now >= nextTick && !game.leaving()) {
             game.tick();
@@ -460,10 +541,12 @@ int main(int argc, char* argv[])
             nextTick += kTickNs;
         }
         // Our options changed in the game's menu: the full screen now, the
-        // file written (the volumes the game sets itself)
+        // video filters, the file written (the volumes the game sets itself)
         if (game.takeOptionsChanged()) {
             if (game.options().fullscreen != fullscreen)
                 platform::setFullscreen(game.options().fullscreen);
+            applyVideo(game.options());
+            applyControls(game.options());
             saveTownsOptions(game.options());
         }
         if (game.leaving()) {
@@ -471,7 +554,23 @@ int main(int argc, char* argv[])
             backToLauncher = options.fromLauncher;
             break;
         }
-        platform::presentFrame(game.frame());
+        // The pad's picture of the controls' window, or none
+        platform::setFrameOverlay(game.overlay(), game.overlayVersion());
+        if (game.options().fps > 0) {
+            // Ours: at most that many pictures a second, the people between
+            // their steps (how far into the next tick the time is); half a
+            // picture early is on time (the screen's refresh paces them)
+            const Uint64 shown = SDL_GetTicksNS();
+            const Uint64 every = SDL_NS_PER_SECOND / Uint64(game.options().fps);
+            if (shown + every / 2 >= nextPicture) {
+                nextPicture = shown > nextPicture + every ? shown + every : nextPicture + every;
+                const double fraction =
+                    double(shown + kTickNs - std::min(shown + kTickNs, nextTick)) / double(kTickNs);
+                platform::presentFrame(game.frameBetween(std::min(1.0, fraction)));
+            }
+        } else {
+            platform::presentFrame(game.frame());
+        }
         SDL_Delay(1);
     }
     platform::stopAudio();
