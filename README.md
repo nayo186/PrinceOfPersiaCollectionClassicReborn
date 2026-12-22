@@ -21,6 +21,8 @@ and
 | Game | Version | State |
 |---|---|---|
 | *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving |
+| *Prince of Persia* (1992) | Super Nintendo (USA and Japan) | **Playable from start to end**: the whole game, its story, bosses, passwords, best times and ending, with the console's own sound chip; in Spanish with the Traducciones Wave translation |
+| *Prince of Persia* (1992) | FM Towns (Japanese CD) | **Playable from start to end**: the whole game, its scenes, CD music and FM songs, menus, saved games and replays on a user disk; translated into English, Spanish, Portuguese, French, German and Russian |
 | *Prince of Persia*, other versions | Other computers and consoles, other languages | Planned |
 | *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS | Planned |
 
@@ -31,16 +33,23 @@ sound, controllers, launcher, languages, updates) is written once.
 
 - **A launcher**: choose the game, its version and the folder of your copy,
   which is checked file by file (it tells which version you have).
-- **Controllers**, played like the keyboard; the mouse pointer hides while
-  you play with one.
-- **Full screen** and an optional **CRT filter**, the picture always in 4:3;
-  optional **exact pixels**: every pixel of the game the same size.
+- **Controllers** and a **controls page** in every version: change each key
+  and each controller button, with a picture of the controller; the mouse
+  pointer hides while you play with one.
+- **Smooth motion** (optional): up to 120 frames per second, the characters
+  moving between their steps, in every version.
+- **Full screen**, **picture filters** (soft, and Scale4x and xBRZ in DOS and
+  Super Nintendo) and an optional **CRT filter**, the picture always in 4:3;
+  optional **exact pixels** in DOS: every pixel of the game the same size.
+- **Back to the launcher** from the menus of every version.
 - **Every graphics mode** of the original: VGA, EGA, CGA, Tandy and Hercules,
   chosen in the game's menu (Esc).
 - **Every sound card** of the original: AdLib and Sound Blaster (with an
   emulated FM chip), MT-32, Tandy, Game Blaster and the PC speaker.
-- **Translations** into Spanish, French, Portuguese and Russian, the story's
-  pages included, written with letters drawn in the style of the game.
+- **Translations** of the DOS version into Spanish, French, Portuguese and
+  Russian, and of the FM Towns version into English, Spanish, Portuguese,
+  French, German and Russian, the story's pages included, written with
+  letters drawn in the style of each game.
 
 ## Download
 
@@ -61,7 +70,8 @@ Linux there is no system MIDI synthesizer, so the DOS version's General
 MIDI is not offered (AdLib/Sound Blaster plays the same songs).
 
 Your copy of the Super Nintendo ROM (`.sfc` or `.smc`) goes into
-`Game/Prince of Persia/Super Nintendo`.
+`Game/Prince of Persia/Super Nintendo`, and the image of the FM Towns CD
+(a `.cue` or `.ccd` with its `.img`) into `Game/Prince of Persia/FM Towns`.
 
 The launcher offers each new version when it opens; your settings and saves
 are kept.
@@ -95,7 +105,8 @@ The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia`,
 `PrinceOfPersiaSNES` and `PrinceOfPersiaFMTowns`.
 
 **Translations.** The original exists only in English. Each language is a
-text file of ours in `languages/` (`pop1dos-<code>.txt`): the texts of the
+text file of ours in `languages/` (`pop1dos-<code>.txt`; the FM Towns
+version's, `pop1towns-<code>.txt`, translate its Japanese texts): the texts of the
 bottom line and the menu are written with the game's font (accents drawn
 over its letters), and the story's pages and the title's signs with the
 letters of our own drawn in the style of the original pages. There are
