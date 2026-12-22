@@ -8,8 +8,8 @@
 // Options:
 //   --game-folder <folder>   folder of the player's ROM (.sfc or .smc)
 //   --language <code>        the game in a translation of Languages/
-//                            (pop1snes-<code>.txt and its patch, applied
-//                            in memory); en or none: the ROM's own
+//                            (pop1snes-<code>.txt, with the American ROM);
+//                            en or none: the ROM's own
 //   --title-picture          for the launcher: writes the title screen to
 //                            UserData/launcher/pop1snes-title.bmp and ends
 //   --from-launcher          started by the launcher: the menu goes back to it
@@ -294,9 +294,6 @@ int main(int argc, char* argv[])
         platform::closeWindow();
         return 1;
     }
-    // Our options' words in Spanish when the game is
-    const bool spanish = options.language == "es" && warning.empty();
-
     // The console's memory kept from the last run (options, best times,
     // the last password); not in the tests, which start as at power on
     const std::string memoryFile = platform::userDataFolder("pop1snes") + "memory.bin";
@@ -340,7 +337,7 @@ int main(int argc, char* argv[])
         pop1snes::MenuSettings testSettings;
         testSettings.music = testMusic;
         testSettings.effects = testEffects;
-        game.setMenuSettings(testSettings, options.fromLauncher, spanish);
+        game.setMenuSettings(testSettings, options.fromLauncher);
         uint16_t pad = 0;
         for (int tick = 1; tick <= options.testTicks; ++tick) {
             for (const auto& p : pokes)
@@ -449,6 +446,7 @@ int main(int argc, char* argv[])
     platform::setConsoleKeys(settings.keys);
     platform::setPadConsoleButtons(settings.pad);
     game.setVolumes(settings.musicVolume, settings.effectsVolume);
+    game.setOutline(settings.outline);
     // Our options (OPTION in the game's menus): what they show
     auto menuSettings = [&] {
         pop1snes::MenuSettings shown;
@@ -456,11 +454,12 @@ int main(int argc, char* argv[])
         shown.crtFilter = settings.crtFilter;
         shown.pictureFilter = settings.pictureFilter;
         shown.fps = settings.fps;
+        shown.outline = settings.outline;
         shown.music = settings.musicVolume;
         shown.effects = settings.effectsVolume;
         shown.keys = settings.keys;
         shown.pad = settings.pad;
-        game.setMenuSettings(shown, options.fromLauncher, spanish);
+        game.setMenuSettings(shown, options.fromLauncher);
     };
     menuSettings();
     // The log: Select and Start pressed, and the window's focus lost or back
@@ -542,6 +541,8 @@ int main(int argc, char* argv[])
                 settings.crtFilter = chosen.crtFilter;
                 settings.pictureFilter = chosen.pictureFilter;
                 settings.fps = chosen.fps;
+                settings.outline = chosen.outline;
+                game.setOutline(settings.outline);
                 settings.musicVolume = chosen.music;
                 settings.effectsVolume = chosen.effects;
                 settings.keys = chosen.keys;

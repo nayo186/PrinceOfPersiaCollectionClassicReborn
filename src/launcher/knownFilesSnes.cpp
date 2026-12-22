@@ -15,9 +15,6 @@ constexpr size_t kRomSize = 0x100000;
 constexpr size_t kCopierHeader = 512;
 constexpr uint32_t kUsaCrc = 0x891BB2BBu;
 constexpr uint32_t kJapanCrc = 0xCFC71E89u;
-// The American ROM patched already with the Spanish translation of
-// languages/pop1snes-es.txt (Traducciones Wave): its "patched" CRC
-constexpr uint32_t kUsaSpanishCrc = 0x4D2CEA94u;
 } // namespace
 
 FolderCheck checkSnesFolder(const std::string& folder)
@@ -45,10 +42,8 @@ FolderCheck checkSnesFolder(const std::string& folder)
         if (bytes.size() != kRomSize)
             continue;
         const uint32_t crc = util::crc32(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
-        if (crc == kUsaCrc || crc == kJapanCrc || crc == kUsaSpanishCrc) {
+        if (crc == kUsaCrc || crc == kJapanCrc) {
             check.edition = crc == kJapanCrc ? Edition::SnesJapan : Edition::SnesUsa;
-            if (crc == kUsaSpanishCrc)
-                check.language = "es";
             return check;
         }
         check.edition = Edition::Unknown;

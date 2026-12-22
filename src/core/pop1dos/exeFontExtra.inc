@@ -1,13 +1,23 @@
 R"FONT(
-// The Cyrillic letters (Russian) in the style of PRINCE.EXE's own font,
-// which has none: 7 rows above the baseline, 2 below, strokes 2 dots wide.
-// Drawn for this project; the same format as storyFontBig.inc. The letters
+// The letters PRINCE.EXE's own font lacks, in its style: the German ß and
+// the Cyrillic ones (Russian). 7 rows above the baseline, 2 below, strokes
+// 2 dots wide. Drawn for this project; the same format as storyFontBig.inc.
+// The Cyrillic letters
 // with the shape of a Latin one (А В Е К М Н О Р С Т Х, а е о р с у х) are
 // taken from the exe's font; Ё and Й are Е and И with their marks.
 above 7
 below 2
 space 4
 gap 1
+
+= ß
+.####.
+##..##
+##..##
+##.##.
+##..##
+##..##
+##.##.
 
 = Б
 ######

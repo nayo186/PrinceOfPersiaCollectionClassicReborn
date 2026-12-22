@@ -53,7 +53,7 @@ struct OptionsMenuScreen : Menus::Screen {
     using Screen::Screen;
 
     enum class Page { Main, Video, Sound, Controls, Keyboard, Pad };
-    enum class Item { VideoPage, SoundPage, ControlsPage, KeyboardPage, PadPage, Screen, Crt, Filter, Fps,
+    enum class Item { VideoPage, SoundPage, ControlsPage, KeyboardPage, PadPage, Screen, Crt, Filter, Outline, Fps,
                       Music, Effects, Key, PadKey, Restore, Back };
 
     Page page = Page::Main;
@@ -72,7 +72,7 @@ struct OptionsMenuScreen : Menus::Screen {
     const std::vector<Item>& items() const
     {
         static const std::vector<Item> main = {Item::VideoPage, Item::SoundPage, Item::ControlsPage};
-        static const std::vector<Item> video = {Item::Screen, Item::Crt, Item::Filter, Item::Fps, Item::Back};
+        static const std::vector<Item> video = {Item::Screen, Item::Crt, Item::Filter, Item::Outline, Item::Fps, Item::Back};
         static const std::vector<Item> sound = {Item::Music, Item::Effects, Item::Back};
         static const std::vector<Item> controls = {Item::KeyboardPage, Item::PadPage, Item::Back};
         static const std::vector<Item> keyboard = [] {
@@ -97,9 +97,13 @@ struct OptionsMenuScreen : Menus::Screen {
         }
     }
 
-    // The words: English, or Spanish with the Spanish translation (the
-    // ROM's letters have no accents)
-    const char* word(const char* english, const char* spanish) const { return m.spanish ? spanish : english; }
+    // The words: the translation's (`key`), in the font's codes, or English
+    std::string word(const char* english, const char* key) const
+    {
+        Console& console = m.console();
+        const std::vector<uint8_t> codes = console.translation.codes(console.ppu, key);
+        return codes.empty() ? std::string(english) : std::string(codes.begin(), codes.end());
+    }
 
     // A console's button: its name (in the keyboard's page), or short (in
     // the pad's: the directions as arrows); -1 none
@@ -107,10 +111,10 @@ struct OptionsMenuScreen : Menus::Screen {
     {
         using C = platform::ConsoleButton;
         switch (C(button)) {
-        case C::Up: return shortName ? std::string(1, kUpArrow) : word("UP", "ARRIBA");
-        case C::Down: return shortName ? std::string(1, kDownArrow) : word("DOWN", "ABAJO");
-        case C::Left: return shortName ? std::string(1, kLeftArrow) : word("LEFT", "IZQUIERDA");
-        case C::Right: return shortName ? std::string(1, kRightArrow) : word("RIGHT", "DERECHA");
+        case C::Up: return shortName ? std::string(1, kUpArrow) : word("UP", "options.up");
+        case C::Down: return shortName ? std::string(1, kDownArrow) : word("DOWN", "options.down");
+        case C::Left: return shortName ? std::string(1, kLeftArrow) : word("LEFT", "options.left");
+        case C::Right: return shortName ? std::string(1, kRightArrow) : word("RIGHT", "options.right");
         case C::A: return "A";
         case C::B: return "B";
         case C::X: return "X";
@@ -127,22 +131,23 @@ struct OptionsMenuScreen : Menus::Screen {
     // seconds left, blinking
     std::string waiting() const { return (waitLeft / 15) % 2 == 0 ? "??? " + std::to_string((waitLeft + 59) / 60) : ""; }
 
-    const char* label(Item item) const
+    std::string label(Item item) const
     {
         switch (item) {
-        case Item::VideoPage: return word("VIDEO", "VIDEO");
-        case Item::SoundPage: return word("SOUND", "SONIDO");
-        case Item::ControlsPage: return word("CONTROLS", "CONTROLES");
-        case Item::KeyboardPage: return word("KEYBOARD", "TECLADO");
-        case Item::PadPage: return word("PAD", "MANDO");
-        case Item::Restore: return word("RESTORE", "RESTAURAR");
-        case Item::Screen: return word("SCREEN", "PANTALLA");
-        case Item::Crt: return word("CRT FILTER", "FILTRO CRT");
-        case Item::Filter: return word("FILTER", "FILTRO");
+        case Item::VideoPage: return word("VIDEO", "options.video");
+        case Item::SoundPage: return word("SOUND", "options.sound");
+        case Item::ControlsPage: return word("CONTROLS", "options.controls");
+        case Item::KeyboardPage: return word("KEYBOARD", "options.keyboard");
+        case Item::PadPage: return word("PAD", "options.pad");
+        case Item::Restore: return word("RESTORE", "options.restore");
+        case Item::Screen: return word("SCREEN", "options.screen");
+        case Item::Crt: return word("CRT FILTER", "options.crt");
+        case Item::Outline: return word("OUTLINE", "options.outline");
+        case Item::Filter: return word("FILTER", "options.filter");
         case Item::Fps: return "FPS";
-        case Item::Music: return word("MUSIC", "MUSICA");
-        case Item::Effects: return word("EFFECTS", "EFECTOS");
-        case Item::Back: return word("BACK", "ATRAS");
+        case Item::Music: return word("MUSIC", "options.music");
+        case Item::Effects: return word("EFFECTS", "options.effects");
+        case Item::Back: return word("BACK", "options.back");
         default: return "";
         }
     }
@@ -151,14 +156,16 @@ struct OptionsMenuScreen : Menus::Screen {
     {
         const MenuSettings& s = m.ours;
         switch (item) {
-        case Item::Screen: return s.fullscreen ? word("FULL SCREEN", "COMPLETA") : word("WINDOW", "VENTANA");
-        case Item::Crt: return s.crtFilter ? word("ON", "SI") : word("OFF", "NO");
+        case Item::Screen: return s.fullscreen ? word("FULL SCREEN", "options.fullScreen") : word("WINDOW", "options.window");
+        case Item::Crt: return s.crtFilter ? word("ON", "options.on") : word("OFF", "options.off");
+        case Item::Outline: return s.outline ? word("ON", "options.on") : word("OFF", "options.off");
         case Item::Filter: {
             static const char* const kEnglish[util::kPictureFilters] = {"OFF", "SOFT", "SCALE4X", "XBRZ"};
-            static const char* const kSpanish[util::kPictureFilters] = {"NO", "SUAVE", "SCALE4X", "XBRZ"};
-            return word(kEnglish[s.pictureFilter], kSpanish[s.pictureFilter]);
+            static const char* const kKeys[util::kPictureFilters] = {"options.off", "options.soft", "options.scale4x",
+                                                                     "options.xbrz"};
+            return word(kEnglish[s.pictureFilter], kKeys[s.pictureFilter]);
         }
-        case Item::Fps: return s.fps == 0 ? "ORIGINAL" : std::to_string(s.fps);
+        case Item::Fps: return s.fps == 0 ? word("ORIGINAL", "options.original") : std::to_string(s.fps);
         case Item::Music: return std::to_string(s.music) + "%";
         case Item::Effects: return std::to_string(s.effects) + "%";
         case Item::Key: {
@@ -190,12 +197,12 @@ struct OptionsMenuScreen : Menus::Screen {
     std::string title() const
     {
         switch (page) {
-        case Page::Video: return "VIDEO";
-        case Page::Sound: return word("SOUND", "SONIDO");
-        case Page::Controls: return word("CONTROLS", "CONTROLES");
-        case Page::Keyboard: return word("KEYBOARD", "TECLADO");
-        case Page::Pad: return word("PAD", "MANDO");
-        default: return word("OPTION", "OPCIONES");
+        case Page::Video: return word("VIDEO", "options.video");
+        case Page::Sound: return word("SOUND", "options.sound");
+        case Page::Controls: return word("CONTROLS", "options.controls");
+        case Page::Keyboard: return word("KEYBOARD", "options.keyboard");
+        case Page::Pad: return word("PAD", "options.pad");
+        default: return word("OPTION", "options.title");
         }
     }
 
@@ -278,7 +285,7 @@ struct OptionsMenuScreen : Menus::Screen {
     std::string padLabel(int at) const
     {
         if (at < 0)
-            return word("MOVE", "MOVER");
+            return word("MOVE", "options.move");
         if (at >= kPadLines)
             return label(at == kPadLines ? Item::Restore : Item::Back);
         if (m.waitingControl && at == line)
@@ -301,7 +308,7 @@ struct OptionsMenuScreen : Menus::Screen {
                 m.mark(p.cursor, p.row, 0x7f);
         }
         if (m.waitingControl) {
-            const std::string hint = word("PRESS THE NEW BUTTON", "PULSA EL BOTON NUEVO");
+            const std::string hint = word("PRESS THE NEW BUTTON", "options.pressButton");
             text((kPadWidth - 2 - int(hint.size())) / 2, kHintRow, hint);
         }
         m.sendMap();
@@ -431,6 +438,7 @@ struct OptionsMenuScreen : Menus::Screen {
         switch (item) {
         case Item::Screen: s.fullscreen = !s.fullscreen; return true;
         case Item::Crt: s.crtFilter = !s.crtFilter; return true;
+        case Item::Outline: s.outline = !s.outline; return true;
         case Item::Filter: s.pictureFilter = next(s.pictureFilter, util::kPictureFilters, step); return true;
         case Item::Fps: {
             int at = 0;

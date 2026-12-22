@@ -141,10 +141,10 @@ que falte en una caja se toma de la otra caja. Las cirílicas (ruso) van al
 final de cada archivo; las que tienen la forma de una latina (А В Е К М Н
 О Р С Т Х, а е о р с у х) no se dibujan: se toma la latina.
 
-### La letra del exe en cirílico: `exeFontCyrillic.inc`
+### Las letras que le faltan a la del exe (ß, cirílico): `exeFontExtra.inc`
 
-La fuente de `PRINCE.EXE` solo tiene letras latinas. Para el ruso (barra de
-abajo y menú) hay letras nuestras en su estilo: 7 filas sobre la línea
+La fuente de `PRINCE.EXE` solo tiene letras latinas, sin la ß. Para el
+alemán y el ruso (barra de abajo y menú) hay letras nuestras en su estilo: 7 filas sobre la línea
 base, 2 debajo, trazos de 2 puntos. El mismo formato que las de arriba
 (lo lee `ownFont`); las de forma latina se toman de la fuente del exe.
 

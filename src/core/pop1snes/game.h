@@ -30,9 +30,9 @@ public:
 
     // Finds and reads the ROM in the folder (American or Japanese). False,
     // with the reason in `error`, if there is none or it is another game.
-    // With a translation file (Rom::translate), its patch applied to the
-    // copy in memory; if it cannot be, the game is in its own language and
-    // the reason is in `warning`
+    // With a translation file (core/pop1snes/translation), the texts in its
+    // language (only with the American ROM); if it cannot be, the game is in
+    // its own language and the reason is in `warning`
     bool start(const std::string& folder, const std::string& translation, std::string& error,
                std::string& warning);
 
@@ -87,14 +87,13 @@ public:
     const platform::RgbFrame& frameBetween(double fraction);
 
     // Ours: the values our options (OPTION in the menus) show, and whether
-    // their last line goes back to the launcher and their words are Spanish
-    void setMenuSettings(const MenuSettings& settings, bool fromLauncher, bool spanish)
+    // their last line goes back to the launcher
+    void setMenuSettings(const MenuSettings& settings, bool fromLauncher)
     {
         if (!menus_)
             return;
         menus_->ours = settings;
         menus_->fromLauncher = fromLauncher;
-        menus_->spanish = spanish;
     }
     // True, with the values, once the player changed one in our options
     bool takeMenuChange(MenuSettings& changed)
@@ -123,6 +122,13 @@ public:
         return menus_ && menus_->overlayShown ? &menus_->overlay : nullptr;
     }
     int menuOverlayVersion() const { return menus_ ? menus_->overlayVersion : 0; }
+    // Ours: a black edge around the letters over the scenes, or none (as the
+    // console)
+    void setOutline(bool on)
+    {
+        if (console_)
+            console_->ppu.setOutlineOn(on);
+    }
     // Ours: a click of the mouse at this pixel, for the menu open (a line
     // chosen, as in the DOS version)
     void click(int x, int y)

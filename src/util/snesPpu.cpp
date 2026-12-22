@@ -239,6 +239,12 @@ void SnesPpu::drawBackground(int index, int bitsPerPoint, std::vector<int16_t>& 
                     planes[pair * 2] = memory[row];
                     planes[pair * 2 + 1] = memory[(row + 1) & 0xffff];
                 }
+                // Ours: a mark over the tile under it (its rows 6-7)
+                uint8_t marked[16];
+                if (index == 2 && bitsPerPoint == 2 && py >= 6 && !marks_.empty() && markedTile(tx, ty, entry, marked)) {
+                    planes[0] = marked[py * 2];
+                    planes[1] = marked[py * 2 + 1];
+                }
             }
             const int px = (entry & 0x4000) ? 7 - (x & 7) : (x & 7);
             int c = 0;
@@ -251,6 +257,116 @@ void SnesPpu::drawBackground(int index, int bitsPerPoint, std::vector<int16_t>& 
             priorities[sy * kWidth + sx] = uint8_t((entry >> 13) & 1);
         }
     }
+}
+
+void SnesPpu::setMarkAbove(uint16_t tileWord, uint8_t points, uint8_t ink, uint8_t paper)
+{
+    marks_[tileWord] = MarkAbove{points, ink, paper};
+}
+
+int SnesPpu::entryOf(int tx, int ty) const
+{
+    const Background& b = bg_[2];
+    tx &= b.wide ? 63 : 31;
+    ty &= b.tall ? 63 : 31;
+    const int screen = (tx >> 5) + (ty >> 5) * (b.wide ? 2 : 1);
+    const size_t at = ((size_t(b.mapAddress) + size_t(screen) * 0x400 + size_t(ty & 31) * 32 + size_t(tx & 31)) * 2) & 0xffff;
+    return vram[at] | (vram[(at + 1) & 0xffff] << 8);
+}
+
+bool SnesPpu::markedTile(int tx, int ty, int entry, uint8_t bytes[16]) const
+{
+    if (marks_.empty() || (entry & 0xc000))
+        return false;
+    const Background& b = bg_[2];
+    const int below = entryOf(tx, ty + 1);
+    if (below & 0xc000)
+        return false;
+    const auto found = marks_.find(uint16_t(b.charAddress + (below & 0x3ff) * 8));
+    if (found == marks_.end())
+        return false;
+    const MarkAbove& mark = found->second;
+    const size_t base = (size_t(b.charAddress) * 2 + size_t(entry & 0x3ff) * 16) & 0xffff;
+    for (size_t k = 0; k < 16; ++k)
+        bytes[k] = vram[(base + k) & 0xffff];
+    auto point = [&](int y, int x) { return ((bytes[y * 2] >> (7 - x)) & 1) | (((bytes[y * 2 + 1] >> (7 - x)) & 1) << 1); };
+    // Row 6 if it and row 7 are paper under the mark (and a point to each side)
+    bool free = true;
+    for (int x = 0; x < 8; ++x)
+        if ((mark.points | (mark.points << 1) | (mark.points >> 1)) & (0x80 >> x))
+            free = free && point(6, x) == mark.paper && point(7, x) == mark.paper;
+    const int y = free ? 6 : 7;
+    for (int x = 0; x < 8; ++x) {
+        if (!(mark.points & (0x80 >> x)))
+            continue;
+        const uint8_t bit = uint8_t(0x80 >> x);
+        bytes[y * 2] = uint8_t((mark.ink & 1) ? bytes[y * 2] | bit : bytes[y * 2] & ~bit);
+        bytes[y * 2 + 1] = uint8_t((mark.ink & 2) ? bytes[y * 2 + 1] | bit : bytes[y * 2 + 1] & ~bit);
+    }
+    return true;
+}
+
+void SnesPpu::addOutlined(uint16_t wordAddress, int count)
+{
+    for (const auto& tiles : outlined_)
+        if (tiles.first == wordAddress && tiles.second == count)
+            return;
+    outlined_.emplace_back(wordAddress, count);
+}
+
+void SnesPpu::outline(std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const
+{
+    const Background& b = bg_[2];
+    if (!outlineOn_ || outlined_.empty() || (mosaic_ & 4) || !(((mainScreen_ | subScreen_) >> 2) & 1))
+        return;
+    // The points of those tiles' letters (1, or 2 with priority)
+    const size_t count = size_t(kWidth) * kHeight;
+    letterPoints_.assign(count, 0);
+    bool any = false;
+    for (int sy = 0; sy < kHeight; ++sy) {
+        // As drawBackground does (no mosaic)
+        const int y = (sy + b.vScroll + 1) & 0x3ff;
+        const int hScroll = b.lineScroll ? (*b.lineScroll)[size_t(sy)] : b.hScroll;
+        int lastColumn = -1;
+        bool letters = false;
+        for (int sx = 0; sx < kWidth; ++sx) {
+            const size_t p = size_t(sy) * kWidth + size_t(sx);
+            if (colour[p] < 0)
+                continue;
+            const int x = (sx + hScroll) & 0x3ff;
+            if ((x >> 3) != lastColumn) {
+                lastColumn = x >> 3;
+                const uint16_t tile = uint16_t(b.charAddress + (entryOf(x >> 3, y >> 3) & 0x3ff) * 8);
+                letters = false;
+                for (const auto& tiles : outlined_)
+                    letters = letters || (tile >= tiles.first && tile < tiles.first + tiles.second * 8);
+            }
+            if (letters) {
+                letterPoints_[p] = uint8_t(1 + priority[p]);
+                any = true;
+            }
+        }
+    }
+    if (!any)
+        return;
+    // The see-through points next to one (the 8 around it): black
+    for (int sy = 0; sy < kHeight; ++sy)
+        for (int sx = 0; sx < kWidth; ++sx) {
+            const size_t p = size_t(sy) * kWidth + size_t(sx);
+            if (colour[p] >= 0)
+                continue;
+            int next = 0;
+            for (int dy = -1; dy <= 1 && !next; ++dy)
+                for (int dx = -1; dx <= 1 && !next; ++dx) {
+                    const int ny = sy + dy, nx = sx + dx;
+                    if (ny >= 0 && ny < kHeight && nx >= 0 && nx < kWidth)
+                        next = letterPoints_[size_t(ny) * kWidth + size_t(nx)];
+                }
+            if (next) {
+                colour[p] = kOutline;
+                priority[p] = uint8_t(next - 1);
+            }
+        }
 }
 
 void SnesPpu::drawSprites(std::vector<int16_t>& colour, std::vector<uint8_t>& priority) const
@@ -360,6 +476,7 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
     drawBackground(0, 4, colour[0], priority[0]);
     drawBackground(1, 4, colour[1], priority[1]);
     drawBackground(2, 2, colour[2], priority[2]);
+    outline(colour[2], priority[2]);
     drawSprites(colour[4], priority[4]);
 
     // Mode 1, front to back: (layer, priority)
@@ -376,7 +493,9 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
                                        colour[4].data()};
     const uint8_t* const priorities[5] = {priority[0].data(), priority[1].data(), priority[2].data(),
                                           priority[3].data(), priority[4].data()};
-    const uint16_t* const palette = cgram.data();
+    // The palette and, after it, the letters' edge's black
+    std::array<uint16_t, 257> palette{};
+    std::copy(cgram.begin(), cgram.begin() + 256, palette.begin());
     auto pointOf = [&](size_t p, int x, uint8_t layers, uint8_t windows) {
         Point point;
         for (const auto& step : order) {
@@ -430,6 +549,10 @@ void SnesPpu::render(std::vector<uint32_t>& pixels) const
             // of palettes 4-7, 5 the backdrop)
             bool math = ((mathSelect_ >> main.layer) & 1) && !applies((mathControl_ >> 4) & 3);
             if (main.layer == 4 && main.colour < 192)
+                math = false;
+            // (ours: the letters' black edge always black, not added to
+            // what is under it)
+            if (main.colour == kOutline)
                 math = false;
             if (math) {
                 int other = fixedColour_;

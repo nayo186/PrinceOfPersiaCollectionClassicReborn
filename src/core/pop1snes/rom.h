@@ -31,13 +31,6 @@ public:
     // reason in `error`, if there is none or it cannot be read.
     bool load(const std::string& folder, std::string& error);
 
-    // A translation applied to the copy in memory (never to the file): the
-    // translation file (languages/pop1snes-<code>.txt: its IPS patch, the
-    // CRC-32 of the ROM it is for and of the result). True if applied, or
-    // if this copy is that translation already; false, with the reason in
-    // `error` and the ROM unchanged, if it is for another ROM or broken
-    bool translate(const std::string& file, std::string& error);
-
     RomEdition edition() const { return edition_; }
     bool japan() const { return edition_ == RomEdition::Japan; }
 
@@ -64,7 +57,6 @@ public:
 private:
     std::vector<uint8_t> data_;
     RomEdition edition_ = RomEdition::Other;
-    uint32_t crc_ = 0;   // of the bytes as read
 };
 
 // Reads a ROM's bytes in order, as the decompressors do ($40-$42)

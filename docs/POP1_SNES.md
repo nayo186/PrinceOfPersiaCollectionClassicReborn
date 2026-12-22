@@ -1044,28 +1044,39 @@ Solo en la japonesa, después de los jardines. Las dos usan el dibujo ancho
   calabozo, salón, princesa) cuadro a cuadro; la demostración, igual en sus
   554 cambios; el final (palacio con el texto japonés, viaje, nombres).
 
-## La traducción al español (Traducciones Wave, 2023)
+## Las traducciones
 
-Un parche IPS de aficionados para la ROM americana, de uso libre con
-crédito, incluido en `languages/pop1snes-es.ips` (con
-`pop1snes-es.txt`: nombre, crédito, CRC de la ROM `891BB2BB` y del
-resultado `4D2CEA94`). Son 56 trozos, todo datos: los textos de los menús
-(banco 00 y 02), los letreros (`01:ca27`-`01:cb35`), la historia y el final
-(banco 03), las letras con tildes, ñ, ¡ y ¿ (`04:86c4`-`04:8c0f`, dentro de
-la fuente) y la cabecera (`00:ffdc`, `1f:ffe0`). Las letras nuevas van en
-códigos que el texto usa en su lugar: `]` á, `^` é, `\` í, `|` ó, `{` ñ,
-`[` ¡.
+Nuestras, no del original: español, portugués, francés, alemán y ruso
+(`languages/pop1snes-<código>.txt`, elegidas en el launcher o con
+`--language`), solo para la ROM americana; la japonesa sigue con sus textos
+y el registro lo dice. Ya no se usa el parche de Traducciones Wave.
 
-- Se aplica a la copia en memoria (`Rom::translate`) con `--language es`;
-  solo si la ROM es la americana y el resultado da el CRC esperado. Si no,
-  el juego sale en su idioma y el registro dice por qué. Una ROM ya
-  parcheada (CRC `4D2CEA94`) se juega como la americana.
-- Los letreros los arma la ROM copiando su texto y poniendo las cifras en
-  sitios fijos (`01:cba0` copia; «LEVEL » y la cifra en `$085c`,
-  «TRAINING » y la cifra en `$085f`, los minutos en `$0856` y el texto en
-  `$0859`; luego quita los espacios del principio). Antes los escribíamos
-  nosotros en inglés; ahora se leen de la ROM, como «GAME OVER»
-  (`02:cb9a`). Están en el mismo sitio en la japonesa.
-- Comprobado con Mesen y la ROM parcheada: el menú, «NIVEL 1», «120
-  Minutos» y la historia, iguales; «ENTRENAR 1» sale bien.
-
+- Dónde: `core/pop1snes/translation` sustituye el texto donde la ROM
+  escribe el suyo: las páginas de la historia, la princesa, el texto del
+  final, los títulos de los nombres (en letras pequeñas, con el escape
+  `0x10` seguido del código), los letreros (NIVEL, minutos, GAME OVER), los
+  menús, la contraseña, los mejores tiempos y nuestras opciones. «THE END»
+  (el dibujo del código `0x84`) se escribe con las letras grandes del final
+  si el texto es solo A-Z; si no, en pequeñas.
+- Las letras: la fuente de 8×8 de la ROM (recurso 0, 2 bits; mayúsculas en
+  las filas 0-6, minúsculas de la 2 a la 6). `core/pop1snes/letters` hace
+  las que faltan en códigos libres de cada fuente, a partir de la letra de
+  la ROM leída de la memoria de vídeo: minúsculas con su tilde en la fila 0;
+  **mayúsculas a tamaño entero** y la tilde en la baldosa de arriba
+  (`SnesPpu::setMarkAbove`: fila 6 si está libre, si no la 7, pegada). ¿ y ¡
+  son ? y ! dados la vuelta; la cedilla, en la fila 7; el cirílico, ß y « »,
+  dibujos nuestros al estilo de la ROM. Nunca se copian letras de la ROM al
+  programa.
+- Códigos libres: en la fuente de las ventanas y de la historia, los que el
+  texto inglés no usa; en la de los créditos (recurso `0x4a`, BG3 en
+  `0x4000`), 46: `0x01`-`0x1f`, `0x90`, `0xf0`-`0xf5` y `0xf8`-`0xff`
+  (comprobados recorriendo el mapa de BG3 durante todos los nombres). Con
+  solo 15, el ruso salía mezclado.
+- El contorno (opción CONTORNO en Vídeo, encendida de serie): los puntos
+  transparentes de BG3 junto a una letra (8 vecinos) se pintan de negro
+  (`SnesPpu::outline`, índice 256 de la paleta del dibujo). Esos puntos no
+  pasan por la suma de colores: la consola suma la capa de texto a la
+  escena, y sumar negro no se veía.
+- Comprobado con capturas en los seis idiomas: menús, contraseña, opciones,
+  letreros, cielo, jardín, princesa, final y nombres; el cuadro tarda unos
+  1,3 ms.

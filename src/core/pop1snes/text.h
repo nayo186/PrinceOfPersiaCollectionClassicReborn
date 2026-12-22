@@ -4,7 +4,9 @@
 // tiles of BG3, a map of letters at 7e:e000, and the letters' colours (the
 // palette's first 16), faded from black to white and back.
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "core/pop1snes/console.h"
 
@@ -32,6 +34,12 @@ void clearPage(Console& console);
 // up in 03:c33c and drawn as 2x2 tiles of its font's map (7e:f800), its
 // lines two rows each
 void writePage(Console& console, uint32_t page);
+
+// Ours: the page in the translation (`key`: its text cut in lines of
+// kPageWidth letters, from the second column, two rows apart, centred as
+// the ROM's); without it, the ROM's page
+constexpr size_t kPageWidth = 30;
+void writePage(Console& console, uint32_t page, const std::string& key);
 
 // The Japanese ROM only: its font (picture 15) over the letters, after the
 // usual font. 03:c0b9: the picture's first two planes (2 bits a point) as

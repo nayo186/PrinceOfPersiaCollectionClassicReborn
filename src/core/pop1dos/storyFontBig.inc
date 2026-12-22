@@ -848,6 +848,19 @@ gap 1
 // Cyrillic (Russian). The letters with the shape of a Latin one are taken
 // from it (А В Е К М Н О Р С Т Х, а е о р с у х); Ё and Й are Е and И with
 // their marks.
+= ß
+..######..
+.###...###
+.###...###
+.###...###
+.###..###.
+.###.###..
+.###..###.
+.###...###
+.###...###
+.###...###
+####.####.
+
 = Б
 ###########
 .###.....##

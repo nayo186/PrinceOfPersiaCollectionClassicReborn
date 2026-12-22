@@ -225,6 +225,8 @@ void Console::clearVideo()
     ppu.writeRegister(0x2100, 0x8f);
     ppu.writeRegister(0x2106, 0);
     ppu.vram.fill(0);
+    ppu.clearMarks();
+    ppu.clearOutlined();
     for (size_t k = 0; k < 512; k += 4) {
         ppu.oam[k] = 1;
         ppu.oam[k + 1] = 0xe0;

@@ -49,16 +49,16 @@ TextRect exeRect(const PrinceExe& exe, uint16_t offset)
 }
 
 namespace {
-// Our letters in the font's style for those it lacks (Cyrillic)
-const char* const kCyrillicText =
-#include "core/pop1dos/exeFontCyrillic.inc"
+// Our letters in the font's style for those it lacks (ß, Cyrillic)
+const char* const kExtraText =
+#include "core/pop1dos/exeFontExtra.inc"
     ;
 
-const OwnFont& cyrillicFont()
+const OwnFont& extraFont()
 {
     static const OwnFont font = [] {
         OwnFont f;
-        parseOwnFont(kCyrillicText, f);
+        parseOwnFont(kExtraText, f);
         return f;
     }();
     return font;
@@ -88,12 +88,12 @@ struct Shape {
     int width = 0;
 };
 
-// The exe's letter, or (Cyrillic) its Latin twin or one of ours
+// The exe's letter, or (Cyrillic) its Latin twin, or one of ours (ß, Cyrillic)
 bool findShape(const Font& font, char32_t c, Shape& shape)
 {
     if (const char32_t twin = latinTwin(c))
         c = twin;
-    if (c < 0x100) {
+    if (c < 0x80) {
         const unsigned char ch = static_cast<unsigned char>(c);
         if (!font.has(ch) || font.width(ch) == 0)
             return false;
@@ -101,7 +101,7 @@ bool findShape(const Font& font, char32_t c, Shape& shape)
         shape.width = font.width(ch) - font.betweenChars();
         return true;
     }
-    const OwnGlyph* glyph = cyrillicFont().find(c);
+    const OwnGlyph* glyph = extraFont().find(c);
     if (!glyph)
         return false;
     shape.rows.assign(size_t(glyph->first) + glyph->rows.size(), 0);

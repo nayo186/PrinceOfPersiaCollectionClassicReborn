@@ -30,7 +30,7 @@ and about the executable's functions in `docs/PRINCE_EXE.md` (both in Spanish).
 | `translation.h/.cpp` | The game's texts in another language: our file `Languages/pop1dos-<code>.txt` (read by `util/translation`), read once at the start; English (the exe's) where it has none. |
 | `storyText.h/.cpp` | The pictures of text of `TITLE.DAT` (story pages, victory, credits, the signs "presents" and "a game by") written again in the translation's language with our own letters, laid out as the original pages. |
 | `storyFontBig.inc`, `storyFontSmall.inc` | Our own letters in the style of the story's pages, drawn as text (`#` ink, `.` none) and compiled into the program; Latin and Cyrillic. |
-| `exeFontCyrillic.inc` | Our Cyrillic letters (Russian) in the style of the exe's font, which has none, for the bottom line and the menu. |
+| `exeFontExtra.inc` | Our letters the exe's font lacks (the German ß, the Cyrillic ones), in its style, for the bottom line and the menu. |
 | `ownFont.h/.cpp` | Reads those fonts of ours drawn as text. |
 | `sound.h/.cpp` | The sounds and the music, by the original's priorities, on the devices chosen apart for each: songs on the FM chip (`MIDISND*.DAT`), the system's MIDI synthesizer or the PC speaker (`IBM_SND*.DAT`); effects digitized (`DIGISND*.DAT`), on the speaker or none. Volumes, pause, and a change of device that goes on from where the song was. |
 | `pcSpeaker.h/.cpp` | The PC's speaker emulated as the exe plays it (1cc8:6a6c, 6add): notes on the timer's interrupts, vibrato, sounds that start again. |

@@ -1,0 +1,100 @@
+# Prince of Persia (Super Nintendo): Texte auf Deutsch
+#
+# Jede Zeile: Schlüssel = Text. Nur für das amerikanische ROM; was fehlt,
+# bleibt wie im ROM.
+#
+# Seiten (Geschichte, Prinzessin, Ende): der Text wird von selbst in Zeilen
+# zu 30 Buchstaben umbrochen; '|' beginnt eine neue Zeile.
+# Fenster der Menüs: eine Zeile je Reihe des Fensters, getrennt durch '|';
+# "[n]" springt zur Spalte n; eine leere Zeile lässt die Reihe wie im ROM.
+# Das Fenster wird bei Bedarf breiter.
+# Schilder: '%' ist die Zahl.
+name = Deutsch
+
+# Die Geschichte: der Himmel über der Stadt, der Palastgarten
+story.1 = In Abwesenheit des Sultans herrscht der Großwesir Jaffar mit eiserner Hand.
+story.2 = Nur ein Hindernis steht noch zwischen Jaffar und dem Thron: die schöne junge Tochter des Sultans...
+story.3 = Ein Abenteurer aus einem fernen Land hat das Herz der Prinzessin erobert.
+story.4 = Auf Jaffars Befehl wird er verhaftet und in die Kerker des Sultans geworfen.
+
+# Die Prinzessin in ihrem Gemach
+princess.1 = Jaffar stellt die Prinzessin vor die Wahl und gibt ihr zwei Stunden: ihn heiraten... oder sterben.
+princess.2 = Eingesperrt oben im Turm des Palastes, setzt die Prinzessin ihre Hoffnung auf den tapferen jungen Mann, den sie liebt.
+princess.3 = Sie ahnt nicht, dass er schon in Jaffars Kerker gefangen ist...
+
+# Das Ende: der Text, der über dem Palast nach oben läuft
+ending.text = Der Tyrann Jaffar ist besiegt, seine Macht zerschlagen. Im ganzen Land jubelt das Volk von Persien seiner Prinzessin zu... und dem tapferen jungen Mann, der sie vor den Mächten der Finsternis gerettet hat.|Er ist kein Fremder mehr: Von diesem Tag an kennt man ihn als... den Prinzen von Persien!
+
+# Die Überschriften der Namen am Ende
+ending.producer = Produzent
+ending.director = Regie
+ending.programming = Programmierung
+ending.art = Grafik und Animation
+ending.music = Musik
+ending.thanks = Dank an
+ending.staff = und das ganze Team von
+ending.marketing = Marketing
+ending.executive = Ausführender Produzent
+ending.original = Originalspiel
+# Das „THE END“ am Ende (in großen Buchstaben, wenn es die von A bis Z sind)
+ending.theEnd = ENDE
+
+# Die Schilder der Level
+sign.level = LEVEL %
+sign.trainingLevel = TRAINING %
+sign.training = TRAINING!
+sign.minutes = NOCH % MINUTEN
+sign.seconds = NOCH % SEKUNDEN
+sign.timeUp = ZEIT ABGELAUFEN
+sign.continue = Weiter mit einem Knopf
+sign.gameOver = SPIEL VORBEI
+
+# Die Menüs: das des Titels und das von Select (ihre letzte Zeile:
+# menu.launcher, wenn der Launcher es öffnete; sonst menu.quit)
+menu.title = [6]MENÜ|[1]STARTEN|[1]FORTSETZEN|[1]TRAINING|[1]BESTZEITEN|[1]OPTIONEN
+menu.select = [6]MENÜ|[1]BESTZEITEN|[1]PASSWORT|[1]SPIEL BEENDEN|[1]OPTIONEN
+menu.launcher = [1]ZURÜCK ZUM LAUNCHER
+menu.quit = [1]BEENDEN
+# Der Stand des Levels (das Level in den Spalten 0-1, die Zeit ab der 3)
+menu.status = [2]STATUS|LV[4]ZEIT
+# Die Bestzeiten (Spalten: Level 0, Zeit 3, Level 10, Zeit 13)
+menu.bestTimes = [3]BESTZEITEN|LV[3]ZEIT[10]LV[13]ZEIT
+# Passwort eingeben (die Eingabe beginnt in Spalte 11; ABBRUCH und OK in
+# den Spalten 6 und 14, wo der Cursor steht)
+menu.passwordEntry = PASSWORT EINGEBEN||PASSWORT:||||||[6]ABBRUCH[14]OK
+# Das Passwort des Levels, der Trainingsmodus und das Levelende (Zeit und
+# Passwort stehen hinter den Wörtern)
+menu.password = PASSWORT
+menu.trainingMode = TRAININGSMODUS
+menu.clear = ZEIT|PASSWORT
+
+# Unsere Optionen (OPTION): die Wörter links passen in 10 Buchstaben, die
+# Werte in 11
+options.title = OPTIONEN
+options.video = VIDEO
+options.sound = TON
+options.controls = STEUERUNG
+options.keyboard = TASTATUR
+options.pad = CONTROLLER
+options.restore = STANDARD
+options.back = ZURÜCK
+options.screen = BILDSCHIRM
+options.fullScreen = VOLLBILD
+options.window = FENSTER
+options.crt = CRT-FILTER
+options.outline = KONTUR
+options.filter = FILTER
+options.soft = WEICH
+options.scale4x = SCALE4X
+options.xbrz = XBRZ
+options.original = ORIGINAL
+options.on = AN
+options.off = AUS
+options.music = MUSIK
+options.effects = EFFEKTE
+options.up = OBEN
+options.down = UNTEN
+options.left = LINKS
+options.right = RECHTS
+options.move = BEWEGEN
+options.pressButton = NEUE TASTE DRÜCKEN

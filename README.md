@@ -20,11 +20,14 @@ and
 
 | Game | Version | State |
 |---|---|---|
-| *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving |
-| *Prince of Persia* (1992) | Super Nintendo (USA and Japan) | **Playable from start to end**: the whole game, its story, bosses, passwords, best times and ending, with the console's own sound chip; in Spanish with the Traducciones Wave translation |
+| *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving; translated into Spanish, Portuguese, French, German and Russian |
+| *Prince of Persia* (1992) | Super Nintendo (USA and Japan) | **Playable from start to end**: the whole game, its story, bosses, passwords, best times and ending, with the console's own sound chip; in Spanish, Portuguese, French, German and Russian (American ROM) |
 | *Prince of Persia* (1992) | FM Towns (Japanese CD) | **Playable from start to end**: the whole game, its scenes, CD music and FM songs, menus, saved games and replays on a user disk; translated into English, Spanish, Portuguese, French, German and Russian |
-| *Prince of Persia*, other versions | Other computers and consoles, other languages | Planned |
 | *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS | Planned |
+
+These are the versions the collection will have: no other version of
+*Prince of Persia* is planned for now, and *Prince of Persia 2* will come in
+its DOS version.
 
 Each game and each version has its own engine code; what they share (window,
 sound, controllers, launcher, languages, updates) is written once.
@@ -32,7 +35,8 @@ sound, controllers, launcher, languages, updates) is written once.
 ## What it has
 
 - **A launcher**: choose the game, its version and the folder of your copy,
-  which is checked file by file (it tells which version you have).
+  which is checked file by file (it tells which version you have); in
+  English, Spanish, French, Portuguese, German and Russian.
 - **Controllers** and a **controls page** in every version: change each key
   and each controller button, with a picture of the controller; the mouse
   pointer hides while you play with one.
@@ -46,10 +50,11 @@ sound, controllers, launcher, languages, updates) is written once.
   chosen in the game's menu (Esc).
 - **Every sound card** of the original: AdLib and Sound Blaster (with an
   emulated FM chip), MT-32, Tandy, Game Blaster and the PC speaker.
-- **Translations** of the DOS version into Spanish, French, Portuguese and
-  Russian, and of the FM Towns version into English, Spanish, Portuguese,
-  French, German and Russian, the story's pages included, written with
-  letters drawn in the style of each game.
+- **Translations** of the DOS version into Spanish, French, Portuguese,
+  German and Russian, of the Super Nintendo version into the same five, and
+  of the FM Towns version into English, Spanish, Portuguese, French, German
+  and Russian, the story's pages included, written with letters drawn in
+  the style of each game.
 
 ## Download
 
@@ -74,7 +79,8 @@ Your copy of the Super Nintendo ROM (`.sfc` or `.smc`) goes into
 (a `.cue` or `.ccd` with its `.img`) into `Game/Prince of Persia/FM Towns`.
 
 The launcher offers each new version when it opens; your settings and saves
-are kept.
+are kept. If a translation of its version is missing (an update made by a
+launcher older than 0.0.5 left them out), it puts them back by itself.
 
 ## Building
 
@@ -107,18 +113,19 @@ The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia`,
 **Translations.** The original exists only in English. Each language is a
 text file of ours in `languages/` (`pop1dos-<code>.txt`; the FM Towns
 version's, `pop1towns-<code>.txt`, translate its Japanese texts): the texts of the
-bottom line and the menu are written with the game's font (accents drawn
-over its letters), and the story's pages and the title's signs with the
+bottom line and the menu are written with the game's font (accents and the
+ß drawn in its style), and the story's pages and the title's signs with the
 letters of our own drawn in the style of the original pages. There are
-Spanish, French, Portuguese and Russian (its letters drawn in the style of
+Spanish, French, Portuguese, German and Russian (its letters drawn in the style of
 the game's font and of the pages).
 
-The Super Nintendo version's American ROM can be played in Spanish with the
-fan translation by Traducciones Wave (2023), free to use with credit: its
-IPS patch (`languages/pop1snes-es.ips`, described by `pop1snes-es.txt`) is
-applied to a copy of the ROM in memory when the game starts, and only if
-the ROM and the result are exactly the expected ones (CRC-32); the ROM file
-is never changed. A ROM patched already with it is recognised too.
+The Super Nintendo version's American ROM can be played in Spanish,
+Portuguese, French, German and Russian (`languages/pop1snes-*.txt`): the
+story, the menus, the signs and the ending are written with the ROM's own
+font, the letters it lacks (accents, ñ, ç, ß, Cyrillic) made from its
+letters and drawn in its style, capitals at full size. An option (on by
+default) puts a black outline around the letters over the scenes. The ROM
+file is never changed.
 
 To start it from Visual Studio (F5) with your copy of the game, give its
 folder once when generating the project:
@@ -244,8 +251,6 @@ Rules the code follows:
   Kurale Project Authors (SIL Open Font License), from which the FM Towns
   version's own letters of the signs and of the end's headings are made
   for the translations.
-- Traducciones Wave, for the Spanish translation of the Super Nintendo
-  version (2023).
 - [SDLPoP](https://github.com/NagyD/SDLPoP), used as a reference to check
   names, formats and behaviours.
 - Jordan Mechner, for publishing the source code of the Apple II version.

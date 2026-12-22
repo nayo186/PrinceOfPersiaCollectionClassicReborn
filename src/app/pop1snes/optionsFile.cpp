@@ -37,6 +37,8 @@ SnesOptions loadSnesOptions()
             options.fullscreen = on;
         else if (name == "crt")
             options.crtFilter = on;
+        else if (name == "outline")
+            options.outline = on;
         else if (name == "exactPixels")
             options.exactPixels = on;
         else if (name == "filter") {
@@ -82,6 +84,7 @@ bool saveSnesOptions(const SnesOptions& options)
         return false;
     std::fprintf(file, "fullscreen=%d\n", options.fullscreen ? 1 : 0);
     std::fprintf(file, "crt=%d\n", options.crtFilter ? 1 : 0);
+    std::fprintf(file, "outline=%d\n", options.outline ? 1 : 0);
     std::fprintf(file, "exactPixels=%d\n", options.exactPixels ? 1 : 0);
     std::fprintf(file, "filter=%d\n", options.pictureFilter);
     std::fprintf(file, "fps=%d\n", options.fps);

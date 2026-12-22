@@ -1,12 +1,100 @@
-# Prince of Persia for the Super Nintendo (the American ROM) in Spanish:
-# the fan translation by Traducciones Wave (2023), free to use, with credit.
-# Its IPS patch (pop1snes-es.ips) is applied to a copy of the player's ROM
-# in memory when the game starts; the ROM itself is never changed.
-#   rom     the CRC-32 of the ROM it is made for
-#   patched the CRC-32 of that ROM once patched (a copy patched already
-#           is recognised as this translation too)
-name = Español (Traducciones Wave)
-credit = Traducciones Wave (2023)
-patch = pop1snes-es.ips
-rom = 891BB2BB
-patched = 4D2CEA94
+# Prince of Persia (Super Nintendo): textos en español
+#
+# Cada línea: clave = texto. Solo para la ROM americana; lo que falte sale
+# como en la ROM.
+#
+# Páginas (historia, princesa, final): el texto se corta solo en líneas de
+# 30 letras; '|' empieza una línea nueva.
+# Ventanas de los menús: una línea por fila de la ventana, separadas por
+# '|'; "[n]" lleva a la columna n; una línea vacía deja esa fila como en la
+# ROM. La ventana se ensancha si hace falta.
+# Letreros: '%' es el número.
+name = Español
+
+# La historia: el cielo de la ciudad, el jardín del palacio
+story.1 = En ausencia del sultán, el gran visir Jaffar gobierna con mano de hierro y tiranía.
+story.2 = Solo un obstáculo se interpone entre Jaffar y el trono: la bella y joven hija del sultán...
+story.3 = Un aventurero de una tierra lejana ha conquistado el corazón de la princesa.
+story.4 = Por orden de Jaffar, lo detienen y lo arrojan a las mazmorras del sultán.
+
+# La princesa en su cuarto
+princess.1 = Jaffar le da a elegir y dos horas para decidirse: casarse con él... o morir.
+princess.2 = Encerrada en lo alto de la torre del palacio, la princesa pone sus esperanzas en el valiente joven al que ama.
+princess.3 = Poco sabe ella que él ya es prisionero en las mazmorras de Jaffar...
+
+# El final: el texto que sube sobre el palacio
+ending.text = El tirano Jaffar yace derrotado, su poder hecho añicos. En todo el país, el pueblo de Persia aclama a su princesa... y al valiente joven que la salvó de las fuerzas de la oscuridad.|Ya no es un extraño: desde este día se le conocerá como... ¡el Príncipe de Persia!
+
+# Los títulos de los nombres del final
+ending.producer = Productor
+ending.director = Director
+ending.programming = Programación
+ending.art = Gráficos y animación
+ending.music = Música
+ending.thanks = Agradecimientos
+ending.staff = y a todo el equipo de
+ending.marketing = Mercadotecnia
+ending.executive = Productor ejecutivo
+ending.original = Juego original
+# El «THE END» del final (con letras grandes si son las de A a Z)
+ending.theEnd = FIN
+
+# Los letreros de los niveles
+sign.level = NIVEL %
+sign.trainingLevel = ENTRENAMIENTO %
+sign.training = ¡ENTRENAMIENTO!
+sign.minutes = QUEDAN % MINUTOS
+sign.seconds = QUEDAN % SEGUNDOS
+sign.timeUp = SE ACABÓ EL TIEMPO
+sign.continue = Pulsa un botón para seguir
+sign.gameOver = FIN DE LA PARTIDA
+
+# Los menús: el del título y el de Select (su última línea: menu.launcher
+# si lo abrió el launcher; si no, menu.quit)
+menu.title = [6]MENÚ|[1]EMPEZAR|[1]CONTINUAR|[1]ENTRENAR|[1]MEJORES TIEMPOS|[1]OPCIONES
+menu.select = [6]MENÚ|[1]MEJORES TIEMPOS|[1]CONTRASEÑA|[1]TERMINAR PARTIDA|[1]OPCIONES
+menu.launcher = [1]VOLVER AL LAUNCHER
+menu.quit = [1]SALIR
+# El estado del nivel (el nivel en las columnas 0-1, el tiempo desde la 3)
+menu.status = [2]ESTADO|NV[4]TIEMPO
+# Los mejores tiempos (columnas: nivel 0, tiempo 3, nivel 10, tiempo 13)
+menu.bestTimes = [3]MEJORES TIEMPOS|NV[3]TIEMPO[10]NV[13]TIEMPO
+# Escribir la contraseña (lo escrito empieza en la columna 11; ANULAR y OK
+# en las columnas 6 y 14, donde se pone el cursor)
+menu.passwordEntry = ESCRIBE LA CONTRASEÑA||CONTRASEÑA:||||||[6]ANULAR[14]OK
+# La contraseña del nivel, el modo de entrenamiento y el fin de nivel (el
+# tiempo y la contraseña van detrás de las palabras)
+menu.password = CONTRASEÑA
+menu.trainingMode = MODO ENTRENAMIENTO
+menu.clear = TIEMPO|CONTRASEÑA
+
+# Nuestras opciones (OPTION): las palabras de la izquierda caben en 10
+# letras; los valores, en 11
+options.title = OPCIONES
+options.video = VIDEO
+options.sound = SONIDO
+options.controls = CONTROLES
+options.keyboard = TECLADO
+options.pad = MANDO
+options.restore = RESTAURAR
+options.back = ATRÁS
+options.screen = PANTALLA
+options.fullScreen = COMPLETA
+options.window = VENTANA
+options.crt = FILTRO CRT
+options.outline = CONTORNO
+options.filter = FILTRO
+options.soft = SUAVE
+options.scale4x = SCALE4X
+options.xbrz = XBRZ
+options.original = ORIGINAL
+options.on = SÍ
+options.off = NO
+options.music = MÚSICA
+options.effects = EFECTOS
+options.up = ARRIBA
+options.down = ABAJO
+options.left = IZQUIERDA
+options.right = DERECHA
+options.move = MOVER
+options.pressButton = PULSA EL BOTÓN NUEVO

@@ -3,7 +3,7 @@
 // The launcher's texts in its languages (UTF-8). The games' own languages are
 // another thing: the launcher only keeps which one each game uses.
 
-enum class LauncherLanguage { English, Spanish, French, Portuguese, Russian, Count };
+enum class LauncherLanguage { English, Spanish, French, Portuguese, German, Russian, Count };
 
 enum class LauncherText {
     Games, Pop1Sub, Pop2Sub, VersionLabel,

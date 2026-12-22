@@ -340,6 +340,15 @@ private:
     void countPlayTime();               // 01:f968
     void drawBox(const std::string& text, int line);   // 01:cb36
     std::string romText(uint32_t address) const;       // 01:cba0: a text of the ROM, to its 0
+    // Ours: a sign's text in the translation (`key`, '%' the number), in
+    // the font's codes; empty if there is none
+    std::string translatedSign(const char* key, const std::string& number = {});
+    // The translation's sign, or the ROM's text
+    std::string signOr(const char* key, const std::string& rom)
+    {
+        const std::string translated = translatedSign(key);
+        return translated.empty() ? rom : translated;
+    }
     void bannerTime();                  // 01:c949
     void bannerLevel();                 // 01:ca3b
     void bannerTurn();                  // 01:f61a

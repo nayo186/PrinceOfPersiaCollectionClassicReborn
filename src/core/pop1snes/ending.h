@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "core/pop1snes/console.h"
@@ -44,6 +45,18 @@ private:
     void textTurn();          // 03:acaa: a frame, while lines are left
     void textScroll();        // 03:accf: the text a point up every 8 frames
     void writeLine(int row, uint32_t from);   // 03:c045 as 03:ad38 calls it
+    void writeLine(int row, const std::vector<uint8_t>& letters);
+    // Ours: the text's lines in the translation (each with a blank one
+    // after it, as the ROM's, and as many blank ones at the end); empty
+    // without it
+    void translateText();
+    std::vector<std::u32string> lines_;
+    // Ours: the names' text (03:b862) with the translation's headings, in
+    // the small letters (0x10 and a code: a letter of ours, core/pop1snes/
+    // letters); empty without it
+    void translateNames();
+    std::vector<uint8_t> names_;
+    uint8_t nameByte(uint32_t at) const;
     void japaneseLine(int queued);   // 03:ae87: the Japanese ROM's line (2 rows)
     void pictureFade();       // 03:ad6d: the pictures melted into each other
     void pictureLevels(int level);   // 03:aec5

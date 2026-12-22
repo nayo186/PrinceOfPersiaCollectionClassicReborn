@@ -817,3 +817,44 @@ acabar su espera (*Prince of Persia* de FM Towns: 4 cuadros o más por paso):
   parte que dibuje en la página oculta y luego la muestre (las escenas de
   entre niveles): guardar la lista de dibujos de cada página y el fondo
   que taparon, y rehacer la que se ve con los personajes desplazados.
+
+## Traducir una consola con su propia fuente, sin parches (2026-12-22)
+
+Traducir los textos de una ROM de Super Nintendo a varios idiomas sin tocar
+la ROM ni copiar sus letras (*Prince of Persia* de Super Nintendo):
+
+- **Qué funcionó**: escribir nuestro texto donde el programa de la ROM
+  escribe el suyo, con su fuente de 8×8 ya cargada en la memoria de vídeo.
+  Las letras que faltan se hacen en códigos que el texto original no usa,
+  partiendo de la letra de la fuente (así salen con su estilo y colores).
+- **Mayúsculas con tilde a tamaño entero**: en vez de achicar la letra para
+  que quepa la tilde (lo que hacían los parches de aficionados, y lo que no
+  se quiere), dibujar la tilde en la baldosa de arriba, sobre su última
+  fila, en el chip de imagen.
+- **Buscar los códigos libres midiendo**: recorrer el mapa de la capa de
+  texto durante toda la escena y apuntar los códigos que nunca salen; los
+  de la tabla no bastan (el ruso necesita muchas letras distintas a la vez).
+- **Contorno negro con suma de colores**: la consola suma la capa de texto
+  a la escena; un borde negro sumado no se ve. Los puntos del contorno se
+  sacan de la suma.
+- **Qué no funcionó**: unas "letras finas" dibujadas a la resolución de la
+  pantalla encima de la imagen: con el filtro CRT se veían mal y, rehechas
+  cada cuadro, cortaban la música (18 ms por cuadro). Se quitaron.
+
+## Un actualizador con un fallo no se arregla con la versión siguiente (2026-12-22)
+
+- **Qué pasó**: el actualizador de un launcher solo cambiaba los archivos
+  de arriba del paquete, no sus carpetas de traducciones y licencias. Se
+  arregló, pero la actualización la hace siempre el launcher **ya
+  instalado**: quien actualizaba desde una versión vieja seguía recibiendo
+  los programas nuevos con las traducciones viejas.
+- **Qué funcionó**: el launcher nuevo sí llega (es un archivo de arriba).
+  Al abrirse compara su carpeta de traducciones con la lista que se le
+  pone al compilar; si falta algo, descarga el paquete de su propia versión
+  y repone esas carpetas, una sola vez por versión. Así cualquiera queda
+  completo en una actualización, venga de la versión que venga.
+- **Probarlo sin publicar**: compilar el launcher marcado con una versión
+  ya publicada y ponerlo sobre su paquete al que se le quitaron archivos.
+- **Para otros proyectos**: el actualizador debe saber reponer todo lo que
+  trae el paquete desde la primera versión; lo que no sepa, lo arrastrará
+  hasta que haya otra forma de llegar (como el propio launcher nuevo).

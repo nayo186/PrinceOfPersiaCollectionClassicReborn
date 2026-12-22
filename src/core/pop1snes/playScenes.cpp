@@ -546,8 +546,16 @@ void Play::sceneDraw()
 void Play::gameOverBox()
 {
     constexpr uint32_t kMap = 0x7ee000;
-    const std::string text = romText(0x02cb9a);   // 02:cb8e: "GAME OVER"
-    const int x = 0x0b, y = 0x0c, width = 0x0b;
+    std::string text = romText(0x02cb9a);   // 02:cb8e: "GAME OVER"
+    int x = 0x0b, width = 0x0b;
+    const int y = 0x0c;
+    // Ours: the translation's, the box as wide as it, in the middle
+    const std::string translated = translatedSign("sign.gameOver");
+    if (!translated.empty()) {
+        text = translated;
+        width = int(text.size()) + 2;
+        x = (0x20 - width) >> 1;
+    }
     auto put = [&](int column, int row, uint16_t word) {
         console_.setRamWord(kMap + uint32_t(row * 0x40 + column * 2), word);
     };

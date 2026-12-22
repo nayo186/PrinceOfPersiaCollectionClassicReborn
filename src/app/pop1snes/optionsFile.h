@@ -15,6 +15,7 @@ struct SnesOptions {
     bool exactPixels = false;   // every pixel of the game the same size (black bands around)
     int pictureFilter = 0;      // util::PictureFilter (none, soft, Scale4x, xBRZ)
     int fps = 0;                // 0 the original's; 30, 60 or 120: the people moved smooth
+    bool outline = true;        // ours: a black edge around the letters over the scenes
     int musicVolume = 100;      // 0-100 %, set in our options (OPTION in the game's menus)
     int effectsVolume = 100;
     // The key (scancode) of each of the console's buttons, and the console's

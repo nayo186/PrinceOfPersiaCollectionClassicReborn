@@ -1,0 +1,86 @@
+# Prince of Persia (DOS): German translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# The pages of the story, the credits and the title's signs are written with
+# our own letters in the style of the original pictures. The first letter of
+# story1, story2 and victory is the big one of the page: the original's if it
+# is that one (I, m, t), else our capital made bigger.
+name = Deutsch
+
+# The bottom of the screen
+level = LEVEL %d
+minutesLeft = NOCH %d MINUTEN
+secondsLeft = NOCH %d SEKUNDEN
+oneSecondLeft = NOCH 1 SEKUNDE
+timeExpired = DIE ZEIT IST UM!
+pressButton = Weiter mit einer beliebigen Taste
+gamePaused = SPIEL PAUSIERT
+soundOn = TON AN
+soundOff = TON AUS
+joystickNotFound = KEIN JOYSTICK GEFUNDEN
+keyboardMode = TASTATURMODUS
+gameSaved = SPIEL GESPEICHERT
+unableToSave = SPEICHERN FEHLGESCHLAGEN
+
+# The menu of the game (Esc)
+menu.options = OPTIONEN
+menu.continue = WEITER
+menu.video = VIDEO
+menu.sound = TON
+menu.quit = SPIEL BEENDEN
+menu.launcher = ZURÜCK ZUM LAUNCHER
+menu.screen = BILDSCHIRM
+menu.fullScreen = VOLLBILD
+menu.window = FENSTER
+menu.graphics = GRAFIK
+menu.exactPixels = EXAKTE PIXEL
+menu.crtFilter = CRT-FILTER
+menu.filter = FILTER
+menu.soft = WEICH
+menu.fps = FPS
+menu.original = ORIGINAL
+menu.on = AN
+menu.off = AUS
+menu.device = SOUNDKARTE
+menu.musicVolume = MUSIKLAUTSTÄRKE
+menu.effectsVolume = EFFEKTLAUTSTÄRKE
+menu.back = ZURÜCK
+menu.controls = STEUERUNG
+menu.keyboard = TASTATUR
+menu.pad = GAMEPAD
+menu.restorePad = TASTEN ZURÜCKSETZEN
+menu.pressButton = NEUE TASTE DRÜCKEN
+pad.action = AKTION
+pad.jump = SPRINGEN
+pad.crouch = DUCKEN
+pad.time = ZEIT
+pad.menu = MENÜ
+pad.move = BEWEGEN
+keys.arrows = PFEILE
+keys.shift = UMSCHALT
+keys.shiftArrow = UMSCHALT+PFEIL
+keys.space = LEERTASTE
+keys.move = LAUFEN, SPRINGEN, DUCKEN
+keys.action = FESTHALTEN, NEHMEN, SCHLAGEN
+keys.step = VORSICHTIGER SCHRITT
+keys.time = VERBLEIBENDE ZEIT
+keys.menu = DIESES MENÜ
+keys.pause = PAUSE
+keys.restart = LEVEL NEU STARTEN
+keys.save = SPIEL SPEICHERN
+keys.load = LADEN (IM TITEL)
+keys.title = ZURÜCK ZUM TITEL
+keys.sound = TON AN / AUS
+keys.quit = BEENDEN
+keys.fullScreen = VOLLBILD
+
+# The title's signs
+presents = präsentiert
+gameBy = ein Spiel von
+
+# The story
+story1 = In Abwesenheit des Sultans herrscht der Großwesir Jaffar mit eiserner Faust. Nur eines trennt ihn noch vom Thron: die schöne Tochter des Sultans...
+story2 = muss Jaffar heiraten... oder binnen einer Stunde sterben. Sie hofft nur auf den tapferen Jüngling, den sie liebt. Doch er ist schon in Jaffars Kerker...
+victory = Tot ist der Tyrann Jaffar, seine Macht zerschlagen. Im ganzen Land jubelt das Volk Persiens seiner Prinzessin zu... und dem tapferen Jüngling, ihrem Retter. Nie mehr ist er ein Fremder: von heute an nennt man ihn... PRINZ VON PERSIEN.
+credits = Programmiert von / Lance Groody|Grafik von / Leila Joslyn|/ Avril Harrison|/ James St. Louis|Sounddesign von / Tom Rettig|/ Michael Barrett|Musik komponiert von / Francis Mechner|Produziert von / Brian Eheler|Regie / Jordan Mechner
+# The credits of version 1.0 (other people than the 1.3)
+credits10 = Programmiert von / Lance Groody|Grafik von / Leila Bronstein|/ Avril Harrison|/ James St. Louis|Sounddesign von / Tom Rettig|Musik komponiert von / Francis Mechner|Produziert von / Brian Eheler|Regie / Jordan Mechner

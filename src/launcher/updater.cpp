@@ -27,6 +27,9 @@ namespace fs = std::filesystem;
 #ifndef POP_VERSION
 #define POP_VERSION "dev"
 #endif
+#ifndef POP_LANGUAGE_FILES
+#define POP_LANGUAGE_FILES ""
+#endif
 
 namespace {
 
@@ -55,6 +58,7 @@ const char* const kUpdateFolder = "Update";
 const char* const kUserDataName = "UserData";
 
 std::atomic<int> s_state{ int(UpdateState::Idle) };
+std::atomic<int> s_repair{ int(RepairState::Idle) };
 std::atomic<bool> s_replacing{ false };
 std::mutex s_mutex;
 std::string s_latestVersion;  // under s_mutex
@@ -244,16 +248,18 @@ fs::path findPackageRoot(const fs::path& unpacked)
 // Game (the player's copy) nor UserData.
 const char* const kOurFolders[] = { "Languages", "licenses" };
 
-// The package's files to put in place: those at its top and those in our
-// folders, as paths from the package's top
-std::vector<fs::path> packageFiles(const fs::path& root)
+// The package's files to put in place: those at its top (unless only our
+// folders) and those in our folders, as paths from the package's top
+std::vector<fs::path> packageFiles(const fs::path& root, bool onlyOurFolders)
 {
     std::vector<fs::path> files;
     std::error_code ec;
-    for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
-        const fs::path name = entry.path().filename();
-        if (entry.is_regular_file(ec) && name != kUserDataName)
-            files.push_back(name);
+    if (!onlyOurFolders) {
+        for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
+            const fs::path name = entry.path().filename();
+            if (entry.is_regular_file(ec) && name != kUserDataName)
+                files.push_back(name);
+        }
     }
     for (const char* folder : kOurFolders)
         for (const fs::directory_entry& entry : fs::directory_iterator(root / folder, ec))
@@ -264,7 +270,7 @@ std::vector<fs::path> packageFiles(const fs::path& root)
 
 // The package's files take the place of the old ones, which go to
 // Update\old; all or nothing
-bool replaceFiles(const fs::path& root, const fs::path& oldFolder)
+bool replaceFiles(const fs::path& root, const fs::path& oldFolder, bool onlyOurFolders)
 {
     const fs::path target = fs::u8path(programFolder());
     std::error_code ec;
@@ -273,7 +279,7 @@ bool replaceFiles(const fs::path& root, const fs::path& oldFolder)
         fs::create_directories(oldFolder / folder, ec);
     std::vector<std::pair<fs::path, bool>> done;  // file, an old one was moved
     bool ok = true;
-    for (const fs::path& name : packageFiles(root)) {
+    for (const fs::path& name : packageFiles(root, onlyOurFolders)) {
         if (name.has_parent_path())
             fs::create_directories(target / name.parent_path(), ec);
         const bool hadOld = fs::exists(target / name, ec);
@@ -322,7 +328,7 @@ void installThread(std::string version)
     }
     if (ok) {
         s_replacing = true;
-        ok = replaceFiles(root, folder / "old");
+        ok = replaceFiles(root, folder / "old", false);
         s_replacing = false;
     }
     // The old files stay in Update\old until the next start (the running
@@ -330,6 +336,38 @@ void installThread(std::string version)
     fs::remove(package, ec);
     fs::remove_all(unpacked, ec);
     s_state = int(ok ? UpdateState::Installed : UpdateState::InstallFailed);
+}
+
+// --- Repair ---
+
+// This version's own package again, for its Languages and licenses (in
+// Update\repair, apart from an update's files)
+void repairThread()
+{
+    const std::string version = POP_VERSION;
+    const fs::path folder = updateFolder() / "repair";
+    const fs::path package = folder / packageName(version);
+    const fs::path unpacked = folder / "new";
+    std::error_code ec;
+    fs::remove_all(folder, ec);
+    fs::create_directories(unpacked, ec);
+    bool ok = download(kDownloadUrl + std::string("v") + version + "/" + packageName(version), package, 600);
+    if (ok)
+        ok = runTool("tar", { "-xf", package.u8string(), "-C", unpacked.u8string() }) == 0;
+    fs::path root;
+    if (ok) {
+        root = findPackageRoot(unpacked);
+        ok = !root.empty();
+    }
+    if (ok) {
+        s_replacing = true;
+        ok = replaceFiles(root, folder / "old", true);
+        s_replacing = false;
+    }
+    // The old files stay in Update\repair\old until the next start
+    fs::remove(package, ec);
+    fs::remove_all(unpacked, ec);
+    s_repair = int(ok ? RepairState::Repaired : RepairState::Failed);
 }
 
 }  // namespace
@@ -376,8 +414,39 @@ void updaterStartInstall()
 {
     if (updaterState() != UpdateState::Available && updaterState() != UpdateState::InstallFailed)
         return;
+    if (updaterRepairState() == RepairState::Repairing)
+        return;  // one at a time
     s_state = int(UpdateState::Installing);
     std::thread(installThread, updaterLatestVersion()).detach();
+}
+
+bool updaterFilesMissing()
+{
+    if (!updatesEnabled())
+        return false;
+    const fs::path folder = fs::u8path(programFolder()) / kOurFolders[0];
+    std::stringstream names(POP_LANGUAGE_FILES);
+    std::string name;
+    std::error_code ec;
+    while (std::getline(names, name, ','))
+        if (!name.empty() && !fs::exists(folder / fs::u8path(name), ec))
+            return true;
+    return false;
+}
+
+void updaterStartRepair()
+{
+    const UpdateState update = updaterState();
+    if (!updatesEnabled() || updaterRepairState() == RepairState::Repairing || update == UpdateState::Installing
+        || update == UpdateState::Installed)
+        return;
+    s_repair = int(RepairState::Repairing);
+    std::thread(repairThread).detach();
+}
+
+RepairState updaterRepairState()
+{
+    return RepairState(s_repair.load());
 }
 
 void updaterShutdown()

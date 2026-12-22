@@ -5,10 +5,6 @@
 
 #include "util/crc32.h"
 #include "util/fileData.h"
-#include "util/ipsPatch.h"
-
-#include <cstdlib>
-#include <fstream>
 
 namespace pop1snes {
 
@@ -17,9 +13,6 @@ constexpr size_t kRomSize = 0x100000;
 constexpr size_t kCopierHeader = 512;
 constexpr uint32_t kCrcUsa = 0x891BB2BBu;
 constexpr uint32_t kCrcJapan = 0xCFC71E89u;
-// The American ROM patched already with a translation of languages/ (its
-// "patched" line): played as the American one, its texts translated
-constexpr uint32_t kCrcUsaSpanish = 0x4D2CEA94u;   // Traducciones Wave (2023)
 } // namespace
 
 bool Rom::load(const std::string& folder, std::string& error)
@@ -46,70 +39,18 @@ bool Rom::load(const std::string& folder, std::string& error)
             if (bytes.size() == kRomSize + kCopierHeader)
                 bytes.erase(bytes.begin(), bytes.begin() + kCopierHeader);
             const uint32_t crc = util::crc32(bytes.data(), bytes.size());
-            const RomEdition edition = crc == kCrcUsa || crc == kCrcUsaSpanish ? RomEdition::Usa
+            const RomEdition edition = crc == kCrcUsa ? RomEdition::Usa
                                        : crc == kCrcJapan ? RomEdition::Japan
                                                           : RomEdition::Other;
             if (pass == 0 && edition == RomEdition::Other)
                 continue;
             data_ = std::move(bytes);
             edition_ = edition;
-            crc_ = crc;
             return true;
         }
     }
     error = "no Super Nintendo ROM (.sfc or .smc of 1 MB) in " + folder;
     return false;
-}
-
-bool Rom::translate(const std::string& file, std::string& error)
-{
-    // The file's "key = value" lines
-    std::ifstream in(std::filesystem::u8path(file));
-    if (!in) {
-        error = "no translation file " + file;
-        return false;
-    }
-    std::string line, patchName;
-    uint32_t forCrc = 0, patchedCrc = 0;
-    while (std::getline(in, line)) {
-        const size_t equals = line.find('=');
-        if (line.empty() || line[0] == '#' || equals == std::string::npos)
-            continue;
-        auto trim = [](std::string t) {
-            t.erase(0, t.find_first_not_of(" \t\r"));
-            t.erase(t.find_last_not_of(" \t\r") + 1);
-            return t;
-        };
-        const std::string key = trim(line.substr(0, equals)), value = trim(line.substr(equals + 1));
-        if (key == "patch")
-            patchName = value;
-        else if (key == "rom")
-            forCrc = uint32_t(std::strtoul(value.c_str(), nullptr, 16));
-        else if (key == "patched")
-            patchedCrc = uint32_t(std::strtoul(value.c_str(), nullptr, 16));
-    }
-    if (crc_ == patchedCrc)
-        return true;   // translated already
-    if (patchName.empty() || crc_ != forCrc) {
-        error = "the translation " + file + " is not for this ROM";
-        return false;
-    }
-    std::vector<uint8_t> patch;
-    const std::string patchPath =
-        (std::filesystem::u8path(file).parent_path() / std::filesystem::u8path(patchName)).u8string();
-    if (!util::readWholeFile(patchPath, patch)) {
-        error = "no patch " + patchPath;
-        return false;
-    }
-    std::vector<uint8_t> patched = data_;
-    if (!util::applyIps(patched, patch) ||
-        util::crc32(patched.data(), patched.size()) != patchedCrc) {
-        error = "the patch " + patchPath + " does not give the translation (broken or another one)";
-        return false;
-    }
-    data_ = std::move(patched);
-    crc_ = patchedCrc;
-    return true;
 }
 
 uint8_t Rom::byte(uint32_t address) const

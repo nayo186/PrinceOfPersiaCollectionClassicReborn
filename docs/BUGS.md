@@ -399,6 +399,16 @@ nada mientras suena.
 - **Ojo**: la actualización la hace el launcher que ya está instalado, así
   que el arreglo sirve desde la actualización que haga un launcher que ya
   lo tenga (desde 0.0.5 hacia la siguiente).
+- **Reparación** (2026-12-22): quien actualizó a la 0.0.5 desde la 0.0.4 o
+  antes se quedó con los programas nuevos y las traducciones viejas (le
+  pasó al usuario en su carpeta de prueba). El launcher nuevo, que sí llega
+  porque es un archivo de arriba, compara `Languages` con la lista de la
+  suya (la pone CMake al compilar, de `languages/`); si falta alguno,
+  descarga el paquete de su misma versión y repone `Languages` y
+  `licenses` (`updaterStartRepair`), una sola vez por versión (`repaired=`
+  en `launcher.ini`). Comprobado con un launcher marcado 0.0.5 sobre el
+  paquete 0.0.5 sin sus traducciones de FM Towns y Super Nintendo ni una
+  licencia (`--test-repair`): las repuso en 1,4 s desde GitHub.
 
 ## Super Nintendo: los sonidos llegaban tarde (2026-12-21)
 

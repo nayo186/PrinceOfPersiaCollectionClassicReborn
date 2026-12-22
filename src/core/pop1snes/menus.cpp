@@ -3,7 +3,10 @@
 #include "core/pop1snes/optionsMenu.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
+
+#include "util/utf8.h"
 
 namespace pop1snes {
 
@@ -148,6 +151,89 @@ void Menus::printRom(uint32_t address)
         }
     }
     print(text);
+}
+
+namespace {
+// A translation's window text in lines, each in pieces: the column it
+// starts at and its letters (UTF-8)
+struct Piece {
+    int column;
+    std::string letters;
+};
+std::vector<std::vector<Piece>> windowLines(const std::string& text)
+{
+    std::vector<std::vector<Piece>> lines(1);
+    Piece piece{0, {}};
+    auto endPiece = [&] {
+        if (!piece.letters.empty())
+            lines.back().push_back(piece);
+        piece.letters.clear();
+    };
+    for (size_t k = 0; k < text.size(); ++k) {
+        const char c = text[k];
+        if (c == '|') {
+            endPiece();
+            lines.emplace_back();
+            piece.column = 0;
+        } else if (c == '[' && text.find(']', k) != std::string::npos) {
+            endPiece();
+            const size_t end = text.find(']', k);
+            piece.column = std::atoi(text.substr(k + 1, end - k - 1).c_str());
+            k = end;
+        } else {
+            piece.letters += c;
+        }
+    }
+    endPiece();
+    return lines;
+}
+} // namespace
+
+int Menus::translationWidth(const std::string& key)
+{
+    const std::string* text = console_.translation.find(key);
+    if (!text)
+        return 0;
+    int width = 0;
+    for (const std::vector<Piece>& line : windowLines(*text))
+        for (const Piece& piece : line)
+            width = std::max(width, piece.column + int(util::decodeUtf8(piece.letters).size()));
+    return width;
+}
+
+bool Menus::printOver(const std::string& key)
+{
+    const std::string* text = console_.translation.find(key);
+    if (!text)
+        return false;
+    printLines(*text);
+    return true;
+}
+
+void Menus::printLines(const std::string& text)
+{
+    const std::vector<std::vector<Piece>> lines = windowLines(text);
+    for (size_t row = 0; row < lines.size(); ++row) {
+        if (lines[row].empty())
+            continue;
+        std::vector<uint8_t> bytes = {1, 0, uint8_t(row)};
+        bytes.insert(bytes.end(), size_t(std::max(right_ - left_, 0)), uint8_t(' '));
+        for (const Piece& piece : lines[row]) {
+            bytes.insert(bytes.end(), {1, uint8_t(piece.column), uint8_t(row)});
+            const std::vector<uint8_t> codes = console_.translation.encode(console_.ppu, piece.letters);
+            bytes.insert(bytes.end(), codes.begin(), codes.end());
+        }
+        bytes.push_back(0);
+        print(bytes);
+    }
+}
+
+int Menus::openWide(int x, int y, int width, int height, bool keep, int textWidth)
+{
+    width = std::max(width, textWidth + 2);
+    x = std::max(0, std::min(x, 0x20 - width));
+    openWindow(x, y, width, height, keep);
+    return x;
 }
 
 void Menus::mark(int column, int row, int letter)
@@ -502,12 +588,31 @@ void Menus::recordBestTime()
 
 namespace {
 
-// Ours: the menus' last line, back to the launcher (LAUNCHER) when it
-// started the game, else QUIT (SALIR in Spanish): the windows have room for
-// 10 letters
+// Ours: the menus' last line, back to the launcher (BACK TO LAUNCHER)
+// when it started the game, else QUIT; in the translation, menu.launcher
+// or menu.quit (one line, "[n]" its column)
+const char* exitKey(const Menus& m)
+{
+    return m.fromLauncher ? "menu.launcher" : "menu.quit";
+}
+const char* exitLabel(const Menus& m)
+{
+    return m.fromLauncher ? "BACK TO LAUNCHER" : "QUIT";
+}
+// The columns it needs (with the space before it)
+int exitWidth(Menus& m)
+{
+    return m.console().translation.find(exitKey(m)) ? m.translationWidth(exitKey(m))
+                                                     : 1 + int(std::strlen(exitLabel(m)));
+}
 void exitLine(Menus& m, int row)
 {
-    const char* label = m.fromLauncher ? "LAUNCHER" : m.spanish ? "SALIR" : "QUIT";
+    const std::string* translated = m.console().translation.find(exitKey(m));
+    if (translated) {
+        m.printLines(std::string(size_t(row), '|') + *translated);
+        return;
+    }
+    const char* label = exitLabel(m);
     std::vector<uint8_t> text = {1, 0, uint8_t(row), ' '};
     text.insert(text.end(), label, label + std::strlen(label));
     text.push_back(0);
@@ -525,8 +630,9 @@ struct BestTimesScreen : Menus::Screen {
     void open() override
     {
         m.soundOpen();
-        m.openWindow(5, 7, 0x15, 0x0e, true);
+        m.openWide(5, 7, 0x15, 0x0e, true, m.translationWidth("menu.bestTimes"));
         m.printRom(0x02d6dc);
+        m.printOver("menu.bestTimes");
         // 02:d630: the levels with a time kept
         for (int i = 0; i < 0x14; ++i) {
             const uint32_t slot = BestTimes + uint32_t(i) * 2;
@@ -565,13 +671,14 @@ struct PasswordEntryScreen : Menus::Screen {
         }
         m.at(Place) = m.at(Length);
         m.soundOpen();
-        m.openWindow(5, 8, 0x17, 0x0b, true);
+        m.openWide(5, 8, 0x17, 0x0b, true, m.translationWidth("menu.passwordEntry"));
         draw();
     }
     // 02:d39f: the window's text, the letters typed, the mark under the next
     void draw()
     {
         m.printRom(0x02d4d7);
+        m.printOver("menu.passwordEntry");
         m.print({1, 0x0b, 2, 0});
         m.at(Entered + m.at(Length)) = 0;
         std::vector<uint8_t> typed;
@@ -695,12 +802,16 @@ struct PasswordWindowScreen : Menus::Screen {
     void open() override
     {
         if (trainingLevel(m.at(Level))) {
-            m.openWindow(7, 0x0b, 0x12, 3, true);
+            m.openWide(7, 0x0b, 0x12, 3, true, m.translationWidth("menu.trainingMode"));
             m.printRom(0x0090f2);
+            m.printOver("menu.trainingMode");
         } else {
-            m.openWindow(6, 0x0c, 0x13, 3, true);
+            // (ours: the password after the translation's word)
+            const int column = std::max(0x0a, m.translationWidth("menu.password") + 1);
+            m.openWide(6, 0x0c, 0x13, 3, true, column + 7);
             m.printRom(0x02dd7c);
-            std::vector<uint8_t> text = {1, 0x0a, 0};
+            m.printOver("menu.password");
+            std::vector<uint8_t> text = {1, uint8_t(column), 0};
             for (char c : m.password())
                 text.push_back(uint8_t(c));
             text.push_back(0);
@@ -728,18 +839,23 @@ struct TitleMenuScreen : Menus::Screen {
     void show()   // 00:9163
     {
         m.soundOpen();
-        m.openWindow(3, 3, 0x0d, 9, true);   // (ours: a row more, for the exit)
+        // (ours: a row more, for the exit; as wide as the translation needs)
+        const int width = std::max(m.translationWidth("menu.title"), exitWidth(m));
+        left = m.openWide(3, 3, 0x0d, 9, true, width) + 1;
+        right = left + std::max(0x0b, width) - 1;
         m.printRom(0x00925c);
+        m.printOver("menu.title");
         exitLine(m, 6);
         cursor(0x7f);
         m.sendMap();
     }
     void cursor(int letter) { m.mark(0, m.cursor + 1, letter); }
-    // Ours: a click on a line (the window's letters from column 4, its
+    int left = 4, right = 14;   // ours: the window's first and last columns inside
+    // Ours: a click on a line (the window's letters from column `left`, its
     // lines from row 5), as A on it
     void click(int column, int row) override
     {
-        if (column < 4 || column > 14 || row < 5 || row > 10)
+        if (column < left || column > right || row < 5 || row > 10)
             return;
         cursor(0x20);
         m.cursor = row - 5;
@@ -809,8 +925,9 @@ struct SelectMenuScreen : Menus::Screen {
     void show()   // 00:8f1d
     {
         m.soundOpen();
-        m.openWindow(0x0a, 0x13, 0x0b, 5, true);
+        m.openWide(0x0a, 0x13, 0x0b, 5, true, m.translationWidth("menu.status"));
         m.printRom(0x0090a2);
+        m.printOver("menu.status");
         levelText();
         if (!trainingLevel(m.at(Level))) {   // 00:9079
             std::vector<uint8_t> text = {1, 3, 2};
@@ -818,17 +935,22 @@ struct SelectMenuScreen : Menus::Screen {
             text.insert(text.end(), time.begin(), time.end());
             m.print(text);
         }
-        m.openWindow(4, 4, 0x0c, 8, false);   // (ours: a row more, for the exit)
+        // (ours: a row more, for the exit; as wide as the translation needs)
+        const int width = std::max(m.translationWidth("menu.select"), exitWidth(m));
+        left = m.openWide(4, 4, 0x0c, 8, false, width) + 1;
+        right = left + std::max(0x0a, width) - 1;
         m.printRom(0x009106);
+        m.printOver("menu.select");
         exitLine(m, 5);
         cursor(0x7f);
         m.sendMap();
     }
-    // Ours: a click on a line (the window's letters from column 5, its
+    int left = 5, right = 14;   // ours: the window's first and last columns inside
+    // Ours: a click on a line (the window's letters from column `left`, its
     // lines from row 6), as A on it
     void click(int column, int row) override
     {
-        if (column < 5 || column > 14 || row < 6 || row > 10)
+        if (column < left || column > right || row < 6 || row > 10)
             return;
         cursor(0x20);
         m.cursor = row - 6;
@@ -915,14 +1037,20 @@ struct ClearWindowScreen : Menus::Screen {
         const std::string next = m.password();
         for (uint32_t k = 0; k < 11; ++k)
             m.at(LastPassword + k) = k < next.size() ? uint8_t(next[k]) : 0;
-        m.openWindow(6, 0x0c, 0x14, 4, true);
+        // (ours: the time and the password after the translation's words)
+        const int labels = m.translationWidth("menu.clear");
+        const int timeColumn = labels ? std::max(12, labels + 1) : 12;
+        const int passwordColumn = labels ? std::max(0x0b, labels + 1) : 0x0b;
+        m.openWide(6, 0x0c, 0x14, 4, true, std::max(timeColumn + 6, passwordColumn + 7));
         m.printRom(0x02dd0b);
+        if (m.printOver("menu.clear"))
+            m.print({1, uint8_t(timeColumn), 0, '-', '-', '-', ':', '-', '-', 1, uint8_t(timeColumn), 0, 0});
         // 02:dc9e: the time, if it was counted
         const int t = m.at(PlayTime) | m.at(PlayTime + 1) << 8;
         if (m.at(PlayTime + 2) < 2 && t < kTimeOver)
             m.print(Menus::clockText(t));
         // 02:dc80
-        std::vector<uint8_t> text = {1, 0x0b, 1};
+        std::vector<uint8_t> text = {1, uint8_t(passwordColumn), 1};
         for (char c : next)
             text.push_back(uint8_t(c));
         text.push_back(0);

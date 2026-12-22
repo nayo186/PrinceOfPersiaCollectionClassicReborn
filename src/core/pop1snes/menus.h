@@ -32,6 +32,7 @@ struct MenuSettings {
     bool crtFilter = false;
     int pictureFilter = 0;      // util::PictureFilter
     int fps = 0;                // 0 the original's; 30, 60 or 120: the people moved smooth
+    bool outline = true;        // a black edge around the letters over the scenes
     int music = 100;            // 0-100 %
     int effects = 100;
     // The key of each of the console's buttons (platform::setConsoleKeys)
@@ -122,6 +123,18 @@ public:
     // the letters plain or other, 0x0d the next line)
     void print(const std::vector<uint8_t>& text);
     void printRom(uint32_t address);
+    // Ours: a window's text in the translation (`key`): its lines one a
+    // row from the window's first ('|' between them), "[n]" going to
+    // column n; an empty line leaves that row as it is. Its widest line's
+    // end (0: the file has none); and each of its lines written over its
+    // row (blanked first), true if there was one
+    int translationWidth(const std::string& key);
+    bool printOver(const std::string& key);
+    void printLines(const std::string& text);   // the same with a text of that kind
+    // A window as openWindow, widened to `textWidth` letters inside if it
+    // needs (then moved left if it would go past the screen's right side);
+    // its x
+    int openWide(int x, int y, int width, int height, bool keep, int textWidth);
     // [01 col row letter 00]: a letter at a place (the cursor 0x7f, or blank)
     void mark(int column, int row, int letter);
     // 00:8c23: the map to video memory; 00:8c1f: put back, then sent
@@ -149,7 +162,6 @@ public:
     bool oursChanged = false;
     bool exitChosen = false;
     bool fromLauncher = false;   // LAUNCHER, not QUIT
-    bool spanish = false;        // the words in Spanish (the Spanish translation)
     // Ours: a screen waits for a key (1) or a pad's button (2), which the
     // program gives it (giveControl) instead of the console's buttons
     int waitingControl = 0;

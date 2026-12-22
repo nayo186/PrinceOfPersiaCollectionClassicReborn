@@ -1,5 +1,7 @@
 #include "core/pop1snes/story.h"
 
+#include <string>
+
 #include "core/pop1snes/picture.h"
 #include "core/pop1snes/text.h"
 
@@ -155,7 +157,7 @@ void Story::page(int n, bool fadeOut)
         textColours(console_, 0x20);
     }, 1);
     add([this, n] {
-        writePage(console_, console_.rom().place(kPages[n]));
+        writePage(console_, console_.rom().place(kPages[n]), "story." + std::to_string(n + 1));
         sendText(console_, kSkyPreset);
     });
     // 03:811c: from black to white, two frames a step
@@ -330,7 +332,7 @@ void Story::gardenTurn()
         textColours(console_, 0x20);
         addFirst([this] { gardenTurn(); });
         addFirst([this] {
-            writePage(console_, console_.rom().place(kParts[part_].page));
+            writePage(console_, console_.rom().place(kParts[part_].page), "story." + std::to_string(part_ + 3));
             sendText(console_, kGardenPreset);
             sprites_.endFrame();
         }, kTurnFrames);
@@ -949,7 +951,7 @@ void Story::princessPage(int n, bool fadeOut)
         textColours(console_, 0x20);
     }, 1);
     add([this, n] {
-        writePage(console_, console_.rom().place(kPrincessPages[n]));
+        writePage(console_, console_.rom().place(kPrincessPages[n]), "princess." + std::to_string(n + 1));
         sendText(console_, kRoomPreset);
     });
     // 03:9c83: from black to white, two frames a step; then 32 and 210 frames

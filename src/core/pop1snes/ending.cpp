@@ -36,6 +36,7 @@ constexpr Clip kClips[] = {
 };
 
 // 03:b3d5: the names
+constexpr uint16_t kNamesFont = 0x4000;       // BG3's tiles in the names (resource 0x4a: big letters, logos, small letters from 0x100)
 constexpr RomPlace kNames{0x03b862, 0x03b9d7};      // 03:b55f: the names' text (codes 1-3 the letters' size, 0x0d a line's end, 0 the end)
 constexpr RomPlace kBigTiles{0x03bc25, 0x03be7a};   // a big letter's first tile
 constexpr RomPlace kBigWidths{0x03bcaa, 0x03beff};  // and its width in tiles
@@ -83,7 +84,10 @@ void Ending::palaceScene()
     static constexpr int kUsa[] = {3, 17, 17, 10};
     static constexpr int kJapan[] = {22, 16, 18, 9};
     const int* frames = console_.rom().japan() ? kJapan : kUsa;
-    add([this] { palaceSetUp(); }, frames[0]);
+    add([this] {
+        palaceSetUp();
+        translateText();
+    }, frames[0]);
     add([this] {
         loadPicture(console_, 0x0a);   // 00:b519
         sendPicture(true);
@@ -174,7 +178,8 @@ void Ending::scrollIn(int value)
 void Ending::textTurn()
 {
     // (a word: the Japanese lines end in a 0 word)
-    if (console_.rom().word(console_.rom().place(kLines) + word(0x0b8f)) == 0)
+    if (lines_.empty() ? console_.rom().word(console_.rom().place(kLines) + word(0x0b8f)) == 0
+                       : word(0x0b8f) >= lines_.size())
         return;
     textScroll();
     pictureFade();
@@ -208,12 +213,19 @@ void Ending::textScroll()
     for (uint32_t k = 0; k < 0x40; k += 2)
         console_.setRamWord(kTextMap + row * 0x40 + k, 0x0200);
     uint32_t line = word(0x0b8f);
-    if (console_.rom().byte(lines + line) != 0) {
-        const uint32_t from = lines + line;
-        while (console_.rom().byte(lines + line) != 0)
-            ++line;
-        setWord(0x0b8f, uint16_t(line + 1));
-        writeLine(int(row), from);
+    const bool translated = !lines_.empty();
+    if (translated ? line < lines_.size() : console_.rom().byte(lines + line) != 0) {
+        if (translated) {
+            // Ours: the translation's line, from the third column as the ROM's
+            setWord(0x0b8f, uint16_t(line + 1));
+            writeLine(int(row), console_.translation.encode(console_.ppu, U"  " + lines_[line]));
+        } else {
+            const uint32_t from = lines + line;
+            while (console_.rom().byte(lines + line) != 0)
+                ++line;
+            setWord(0x0b8f, uint16_t(line + 1));
+            writeLine(int(row), from);
+        }
         for (uint32_t k = 0; k < 0x40; k += 2)
             console_.setRamWord(kTextMap + row * 0x40 + k,
                                 uint16_t(console_.ramWord(kTextMap + row * 0x40 + k) & 0x03ff));
@@ -264,6 +276,35 @@ void Ending::writeLine(int row, uint32_t from)
         console_.setRamWord(kTextMap + place, uint16_t(0x2200 | c));
         place = (place & ~0x3fu) + ((place + 2) & 0x3f);
     }
+}
+
+void Ending::writeLine(int row, const std::vector<uint8_t>& letters)
+{
+    uint32_t place = uint32_t(row) * 0x40;
+    for (const uint8_t c : letters) {
+        console_.setRamWord(kTextMap + place, uint16_t(0x2200 | c));
+        place = (place & ~0x3fu) + ((place + 2) & 0x3f);
+    }
+}
+
+void Ending::translateText()
+{
+    lines_.clear();
+    const std::vector<std::u32string> text = console_.translation.lines("ending.text", kPageWidth);
+    if (text.empty() || console_.rom().japan())
+        return;
+    // The ROM's lines: how many in all (the text's and the blank ones
+    // that take it off the screen)
+    const uint32_t from = console_.rom().place(kLines);
+    size_t romLines = 0;
+    for (uint32_t at = from; console_.rom().byte(at) != 0; ++romLines)
+        while (console_.rom().byte(at++) != 0) {}
+    for (const std::u32string& line : text) {
+        lines_.push_back(line);
+        lines_.push_back(U"");
+    }
+    while (lines_.size() < romLines)
+        lines_.push_back(U"");
 }
 
 // 03:ad6d: the steps ($0c5f; bit 7, a wait of 0xc0 frames, $0c60 the
@@ -583,7 +624,23 @@ void Ending::credits()
         console_.copyListed(0x02d1e4);
         console_.copyListed(0x02d1ed);
     }, kNamesSetUpFrames[2]);
-    add([this] { loadBackGraphics(console_, 0x4a); }, kNamesSetUpFrames[3]);   // 00:aa35: the big letters
+    add([this] {
+        loadBackGraphics(console_, 0x4a);   // 00:aa35: the big letters
+        // Ours: a black edge around the letters (not the logos, tiles
+        // 0x180-0x1ff); our letters in the small ones' codes no name uses
+        // (tiles 0x101-0x11f, and blank tiles among the logos' that none
+        // of them shows: 0x190, 0x1f0-0x1f5, 0x1f8-0x1ff)
+        console_.ppu.addOutlined(kNamesFont, 0x180);
+        std::vector<uint8_t> free;
+        for (int c = 0x01; c < 0x20; ++c)
+            free.push_back(uint8_t(c));
+        free.push_back(0x90);
+        for (int c = 0xf0; c <= 0xff; ++c)
+            if (c != 0xf6 && c != 0xf7)
+                free.push_back(uint8_t(c));
+        console_.translation.fontLoaded(console_.ppu, uint16_t(kNamesFont + 0x100 * 8), free);
+        translateNames();
+    }, kNamesSetUpFrames[3]);
     add([this] {
         // 03:a8fa: the pictures' rows and the elephant's
         console_.paletteRow(4, 0x11);
@@ -672,7 +729,7 @@ void Ending::creditsLine()
     uint32_t place = word(0x0b91);
     uint32_t from = word(0x0b8f);
     for (;;) {
-        const int c = console_.rom().byte(console_.rom().place(kNames) + from++);
+        int c = nameByte(from++);
         if (c == 0) {
             // The names' end: the scroll stops ($0b8e ff), the text stays there
             at(0x0b8e) = 0xff;
@@ -680,6 +737,13 @@ void Ending::creditsLine()
             break;
         }
         if (c == 0x20) {
+            place += 2;
+            continue;
+        }
+        if (c == 0x10) {
+            // Ours: a letter of ours, in the code after it
+            c = nameByte(from++);
+            console_.setRamWord(kTextMap + place, uint16_t(0x2100 + c));
             place += 2;
             continue;
         }
@@ -702,6 +766,114 @@ void Ending::creditsLine()
         }
     }
     setWord(0x0b8f, uint16_t(from));
+}
+
+uint8_t Ending::nameByte(uint32_t at) const
+{
+    if (!names_.empty())
+        return at < names_.size() ? names_[at] : 0;
+    return console_.rom().byte(console_.rom().place(kNames) + at);
+}
+
+void Ending::translateNames()
+{
+    names_.clear();
+    if (!console_.translation.active() || console_.rom().japan())
+        return;
+    // The ROM's text, line by line
+    std::vector<std::vector<uint8_t>> lines(1);
+    for (uint32_t at = console_.rom().place(kNames);; ++at) {
+        const uint8_t c = console_.rom().byte(at);
+        if (c == 0)
+            break;
+        lines.back().push_back(c);
+        if (c == 0x0d)
+            lines.emplace_back();
+    }
+    // The headings (small letters) and the line before the company's
+    // name (big letters), by their English
+    static const struct {
+        const char* english;
+        const char* key;
+    } kHeadings[] = {
+        {"Producer", "ending.producer"},       {"Director", "ending.director"},
+        {"Programming", "ending.programming"}, {"Art and Animations", "ending.art"},
+        {"Music", "ending.music"},             {"Thanks to ....", "ending.thanks"},
+        {"and all staffs of", "ending.staff"}, {"Marketing", "ending.marketing"},
+        {"Exective Producer", "ending.executive"}, {"Original Game", "ending.original"},
+    };
+    bool changed = false;
+    const std::string* theEnd = console_.translation.find("ending.theEnd");
+    for (std::vector<uint8_t>& line : lines) {
+        // "THE END" (its drawing, codes 0x84, 0x1e and 0x1f): the
+        // translation's word in the big letters if they have it (ASCII), else
+        // in the small ones; in the middle
+        if (theEnd && std::find(line.begin(), line.end(), uint8_t(0x84)) != line.end()) {
+            const bool big = std::all_of(theEnd->begin(), theEnd->end(), [](char c) {
+                return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == ' ';
+            });
+            std::vector<uint8_t> letters;
+            int width = 0;
+            if (big) {
+                for (const char c : *theEnd) {
+                    letters.push_back(uint8_t(c));
+                    width += c == ' ' ? 1 : console_.rom().byte(console_.rom().place(kBigWidths) + uint8_t(c));
+                }
+            } else {
+                for (const uint8_t c : console_.translation.encode(console_.ppu, *theEnd)) {
+                    if (c < 0x20)
+                        letters.push_back(0x10);
+                    letters.push_back(c);
+                    ++width;
+                }
+            }
+            std::vector<uint8_t> made = {uint8_t(big ? 0x02 : 0x01)};
+            made.insert(made.end(), size_t(std::max(0, (32 - width) / 2)), uint8_t(' '));
+            made.insert(made.end(), letters.begin(), letters.end());
+            made.push_back(0x0d);
+            line = made;
+            changed = true;
+            continue;
+        }
+        std::string letters;
+        std::vector<uint8_t> after;   // the big letters' logo after the words (and the line's end)
+        for (size_t k = 1; k < line.size(); ++k) {
+            if (line[k] >= 0x80 || line[k] == 0x0d) {
+                after.assign(line.begin() + long(k), line.end());
+                break;
+            }
+            letters += char(line[k]);
+        }
+        letters.erase(0, letters.find_first_not_of(' '));
+        letters.erase(letters.find_last_not_of(' ') + 1);
+        for (const auto& heading : kHeadings) {
+            const std::string* translated = console_.translation.find(heading.key);
+            if (letters != heading.english || !translated)
+                continue;
+            // In the small letters, in the middle of the 32 columns; a logo
+            // after the words keeps its own line, in its big letters
+            const std::vector<uint8_t> codes = console_.translation.encode(console_.ppu, *translated);
+            std::vector<uint8_t> made = {0x01};
+            made.insert(made.end(), size_t(std::max(0, (32 - int(codes.size())) / 2)), uint8_t(' '));
+            for (const uint8_t c : codes) {
+                if (c < 0x20)
+                    made.push_back(0x10);
+                made.push_back(c);
+            }
+            made.push_back(0x0d);
+            if (after.size() > 1) {
+                made.push_back(line[0]);
+                made.insert(made.end(), size_t(std::max(0, (32 - int(after.size()) * 4) / 2)), uint8_t(' '));
+                made.insert(made.end(), after.begin(), after.end());
+            }
+            line = made;
+            changed = true;
+        }
+    }
+    if (!changed)
+        return;
+    for (const std::vector<uint8_t>& line : lines)
+        names_.insert(names_.end(), line.begin(), line.end());
 }
 
 void Ending::bigLetter(int c, int rows, uint32_t& place)

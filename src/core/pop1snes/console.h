@@ -11,6 +11,7 @@
 
 #include "core/pop1snes/rom.h"
 #include "core/pop1snes/sound.h"
+#include "core/pop1snes/translation.h"
 #include "util/snesPpu.h"
 
 namespace pop1snes {
@@ -22,6 +23,8 @@ public:
     util::SnesPpu ppu;
     // The sound unit and the ROM's sound library
     Sound sound;
+    // Ours: the texts in another language, if one was chosen
+    Translation translation;
 
     // Work RAM, video memory, palette and sprites cleared, as when switched on
     void clearMemories();

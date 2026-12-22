@@ -1,0 +1,101 @@
+# Prince of Persia (Super Nintendo) : textes en français
+#
+# Chaque ligne : clé = texte. Seulement pour la ROM américaine ; ce qui
+# manque reste comme dans la ROM.
+#
+# Pages (histoire, princesse, fin) : le texte est coupé tout seul en lignes
+# de 30 lettres ; '|' commence une nouvelle ligne. L'espace insécable
+# (avant « : » et « ! ») ne coupe pas la ligne.
+# Fenêtres des menus : une ligne par rangée de la fenêtre, séparées par
+# '|' ; "[n]" va à la colonne n ; une ligne vide laisse cette rangée comme
+# dans la ROM. La fenêtre s'élargit si besoin.
+# Panneaux : '%' est le nombre.
+name = Français
+
+# L'histoire : le ciel de la ville, le jardin du palais
+story.1 = En l'absence du sultan, le grand vizir Jaffar gouverne d'une main de fer et en tyran.
+story.2 = Un seul obstacle se dresse entre Jaffar et le trône : la belle et jeune fille du sultan...
+story.3 = Un aventurier venu d'une terre lointaine a gagné l'amour de la princesse.
+story.4 = Sur ordre de Jaffar, il est arrêté et jeté dans les cachots du sultan.
+
+# La princesse dans sa chambre
+princess.1 = Jaffar laisse à la princesse le choix et deux heures pour se décider : l'épouser... ou mourir.
+princess.2 = Enfermée en haut de la tour du palais, la princesse place ses espoirs dans le jeune homme courageux qu'elle aime.
+princess.3 = Elle ignore qu'il est déjà prisonnier dans les cachots de Jaffar...
+
+# La fin : le texte qui monte sur le palais
+ending.text = Le tyran Jaffar gît vaincu, son pouvoir réduit en miettes. Dans tout le pays, le peuple de Perse acclame sa princesse... et le jeune homme courageux qui l'a sauvée des forces des ténèbres.|Il n'est plus un étranger : désormais, on l'appellera... le Prince de Perse !
+
+# Les titres des noms de la fin
+ending.producer = Producteur
+ending.director = Réalisateur
+ending.programming = Programmation
+ending.art = Graphismes et animation
+ending.music = Musique
+ending.thanks = Remerciements
+ending.staff = et à toute l'équipe de
+ending.marketing = Marketing
+ending.executive = Producteur exécutif
+ending.original = Jeu original
+# Le « THE END » de la fin (en grandes lettres si ce sont celles de A à Z)
+ending.theEnd = FIN
+
+# Les panneaux des niveaux
+sign.level = NIVEAU %
+sign.trainingLevel = ENTRAÎNEMENT %
+sign.training = ENTRAÎNEMENT !
+sign.minutes = IL RESTE % MINUTES
+sign.seconds = IL RESTE % SECONDES
+sign.timeUp = TEMPS ÉCOULÉ
+sign.continue = Appuyez sur un bouton
+sign.gameOver = PARTIE TERMINÉE
+
+# Les menus : celui du titre et celui de Select (leur dernière ligne :
+# menu.launcher si le launcher l'a ouvert ; sinon, menu.quit)
+menu.title = [6]MENU|[1]COMMENCER|[1]CONTINUER|[1]ENTRAÎNEMENT|[1]MEILLEURS TEMPS|[1]OPTIONS
+menu.select = [6]MENU|[1]MEILLEURS TEMPS|[1]CODE|[1]ABANDONNER|[1]OPTIONS
+menu.launcher = [1]RETOUR AU LAUNCHER
+menu.quit = [1]QUITTER
+# L'état du niveau (le niveau dans les colonnes 0-1, le temps dès la 3)
+menu.status = [2]ÉTAT|NV[4]TEMPS
+# Les meilleurs temps (colonnes : niveau 0, temps 3, niveau 10, temps 13)
+menu.bestTimes = [3]MEILLEURS TEMPS|NV[3]TEMPS[10]NV[13]TEMPS
+# Saisir le code (la saisie commence à la colonne 11 ; ANNULER et OK aux
+# colonnes 6 et 14, où se met le curseur)
+menu.passwordEntry = ENTREZ LE CODE||CODE :||||||[6]ANNULER[14]OK
+# Le code du niveau, le mode entraînement et la fin du niveau (le temps et
+# le code vont après les mots)
+menu.password = CODE
+menu.trainingMode = MODE ENTRAÎNEMENT
+menu.clear = TEMPS|CODE
+
+# Nos options (OPTION) : les mots de gauche tiennent en 10 lettres ; les
+# valeurs, en 11
+options.title = OPTIONS
+options.video = VIDÉO
+options.sound = SON
+options.controls = COMMANDES
+options.keyboard = CLAVIER
+options.pad = MANETTE
+options.restore = RÉTABLIR
+options.back = RETOUR
+options.screen = ÉCRAN
+options.fullScreen = PLEIN ÉCRAN
+options.window = FENÊTRE
+options.crt = FILTRE CRT
+options.outline = CONTOUR
+options.filter = FILTRE
+options.soft = DOUX
+options.scale4x = SCALE4X
+options.xbrz = XBRZ
+options.original = ORIGINAL
+options.on = OUI
+options.off = NON
+options.music = MUSIQUE
+options.effects = EFFETS
+options.up = HAUT
+options.down = BAS
+options.left = GAUCHE
+options.right = DROITE
+options.move = DÉPLACER
+options.pressButton = APPUYEZ SUR UN BOUTON

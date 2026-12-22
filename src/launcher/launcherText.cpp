@@ -100,16 +100,14 @@ const Texts kTexts[] = {
     {LauncherText::AboutText,
      "A new engine, made from scratch, to play the classic Prince of Persia games well on modern computers. It includes no "
      "file of the games: everyone plays with their own copy.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. Made with SDL, "
-     "Dear ImGui and Nuked OPL3, and the Inter and Cinzel fonts (SIL Open Font License). Super Nintendo version in Spanish: "
-     "translation by Traducciones Wave (2023).",
+     "Dear ImGui and Nuked OPL3, and the Inter and Cinzel fonts (SIL Open Font License).",
      "Un motor nuevo, hecho desde cero, para jugar bien los Prince of Persia cl\xC3\xA1sicos en equipos modernos. No incluye "
      "ning\xC3\xBAn archivo de los juegos: cada uno juega con su propia copia.\n\nPrince of Persia \xC2\xA9 Jordan Mechner. "
-     "Hecho con SDL, Dear ImGui y Nuked OPL3, y las letras Inter y Cinzel (SIL Open Font License). Versi\xC3\xB3n de Super "
-     "Nintendo en espa\xC3\xB1ol: traducci\xC3\xB3n de Traducciones Wave (2023).",
+     "Hecho con SDL, Dear ImGui y Nuked OPL3, y las letras Inter y Cinzel (SIL Open Font License).",
      "Un nouveau moteur, \xC3\xA9" "crit de z\xC3\xA9ro, pour bien jouer aux Prince of Persia classiques sur les ordinateurs "
      "modernes. Il ne contient aucun fichier des jeux : chacun joue avec sa propre copie.\n\nPrince of Persia \xC2\xA9 "
      "Jordan Mechner. R\xC3\xA9" "alis\xC3\xA9 avec SDL, Dear ImGui et Nuked OPL3, et les polices Inter et Cinzel (SIL Open "
-     "Font License). Version Super Nintendo en espagnol : traduction de Traducciones Wave (2023)."},
+     "Font License)."},
     {LauncherText::WarningTitle, "Some files are not right", "Hay archivos que no est\xC3\xA1n bien",
      "Certains fichiers ne sont pas corrects"},
     {LauncherText::WarningText, "Files are missing or are not this version's. The game may fail.",
@@ -230,11 +228,11 @@ const MoreTexts kMoreTexts[] = {
      "Um motor novo, feito do zero, para jogar bem os Prince of Persia clássicos nos computadores modernos. "
      "Não inclui nenhum arquivo dos jogos: cada um joga com a sua própria cópia.\n\n"
      "Prince of Persia © Jordan Mechner. Feito com SDL, Dear ImGui e Nuked OPL3, e as fontes Inter e Cinzel "
-     "(SIL Open Font License). Versão de Super Nintendo em espanhol: tradução de Traducciones Wave (2023).",
+     "(SIL Open Font License).",
      "Новый движок, написанный с нуля, чтобы хорошо играть в классические Prince of Persia на современных "
      "компьютерах. В нём нет файлов игр: каждый играет со своей копией.\n\n"
      "Prince of Persia © Jordan Mechner. Сделано с SDL, Dear ImGui и Nuked OPL3, шрифты Inter и Cinzel "
-     "(SIL Open Font License). Версия для Super Nintendo на испанском: перевод Traducciones Wave (2023)."},
+     "(SIL Open Font License)."},
     {LauncherText::WarningTitle, "Alguns arquivos não estão certos", "Некоторые файлы не в порядке"},
     {LauncherText::WarningText, "Faltam arquivos ou não são desta versão. O jogo pode falhar.",
      "Не хватает файлов или они не этой версии. Игра может не работать."},
@@ -265,6 +263,93 @@ const MoreTexts kMoreTexts[] = {
 
 static_assert(sizeof(kMoreTexts) / sizeof(kMoreTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
 
+// German, in the same order (written as UTF-8)
+struct GermanText {
+    LauncherText id;
+    const char* german;
+};
+
+const GermanText kGermanTexts[] = {
+    {LauncherText::Games, "SPIELE"},
+    {LauncherText::Pop1Sub, "1989 · MS-DOS, Super Nintendo, FM Towns"},
+    {LauncherText::Pop2Sub, "The Shadow and the Flame · 1993 · später"},
+    {LauncherText::VersionLabel, "VERSION"},
+    {LauncherText::StateReady, "Bereit"},
+    {LauncherText::StateNoFolder, "Ordner fehlt"},
+    {LauncherText::StateLater, "Später"},
+    {LauncherText::StateCheck, "Dateien prüfen"},
+    {LauncherText::FolderLabel, "ORDNER DES ORIGINALSPIELS"},
+    {LauncherText::FolderNone, "Wähle den Ordner, in dem deine Kopie des Spiels liegt"},
+    {LauncherText::Browse, "Durchsuchen…"},
+    {LauncherText::ChooseFolderTitle, "Ordner von Prince of Persia"},
+    {LauncherText::CheckOk, "Dateien geprüft: alles in Ordnung"},
+    {LauncherText::CheckNone, "Noch kein Ordner: klicke auf Durchsuchen… und wähle den deiner Kopie"},
+    {LauncherText::CheckNotGame, "Dieser Ordner enthält das Spiel nicht (PRINCE.EXE fehlt)"},
+    {LauncherText::CheckMissing, "%d Dateien fehlen"},
+    {LauncherText::CheckDifferent, "%d Dateien gehören nicht zu dieser Version"},
+    {LauncherText::CheckUnknown, "Unbekannte Version: sie läuft vielleicht nicht gut"},
+    {LauncherText::DetectedLabel, "ERKANNTE VERSION"},
+    {LauncherText::DetectedNote, "Der Launcher erkennt sie an den Dateien deines Ordners."},
+    {LauncherText::Detected13, "MS-DOS 1.3 · Englisch"},
+    {LauncherText::Detected10, "MS-DOS 1.0 · Englisch"},
+    {LauncherText::Detected10Es, "MS-DOS 1.0 · Spanisch"},
+    {LauncherText::CheckNoRom, "Dieser Ordner enthält die ROM des Spiels nicht (eine .sfc- oder .smc-Datei)"},
+    {LauncherText::CheckNoCd, "Dieser Ordner enthält das CD-Abbild des Spiels nicht (eine .cue- oder .ccd-Datei mit ihrer .img)"},
+    {LauncherText::DetectedSnesUsa, "Super Nintendo · USA"},
+    {LauncherText::DetectedSnesJapan, "Super Nintendo · Japan"},
+    {LauncherText::DetectedTownsJapan, "FM Towns · Japan"},
+    {LauncherText::DetectedUnknown, "Unbekannt"},
+    {LauncherText::DetectedNone, "—"},
+    {LauncherText::GameLanguageLabel, "SPRACHE DES SPIELS"},
+    {LauncherText::GameLanguageEnglish, "English (Original)"},
+    {LauncherText::GameLanguageSpanish, "Español (Original)"},
+    {LauncherText::GameLanguageJapanese, "Japanisch (Original)"},
+    {LauncherText::GameLanguageNote, "\"Original\" ist die Sprache deiner Kopie; die anderen sind Übersetzungen (ihrer genannten Autoren oder des Projekts)."},
+    {LauncherText::Play, "SPIELEN"},
+    {LauncherText::ChooseFolder, "ORDNER WÄHLEN"},
+    {LauncherText::Updates, "Updates"},
+    {LauncherText::About, "Über"},
+    {LauncherText::Exit, "Beenden"},
+    {LauncherText::InterfaceLanguage, "Sprache des Launchers"},
+    {LauncherText::UpdateNew, "Neue Version: %s"},
+    {LauncherText::UpdateNewText, "Du hast die %s. Die neue lädt und installiert sich selbst."},
+    {LauncherText::Update, "Aktualisieren"},
+    {LauncherText::NotNow, "Nicht jetzt"},
+    {LauncherText::UpdateInstalling, "%s wird installiert…"},
+    {LauncherText::UpdateDone, "Auf %s aktualisiert. Der Launcher wird jetzt geschlossen: öffne ihn erneut, um die neue Version zu nutzen."},
+    {LauncherText::UpdateFailed, "Die Installation war nicht möglich; nichts wurde geändert."},
+    {LauncherText::UpdateChecking, "Suche nach einer neuen Version…"},
+    {LauncherText::UpdateLatest, "Du hast die neueste Version (%s)."},
+    {LauncherText::UpdateCheckFailed, "Die Suche war nicht möglich (kein Internet?)."},
+    {LauncherText::UpdatesDev, "Dies ist eine Entwicklerversion: sie sucht nicht nach Updates."},
+    {LauncherText::UpdateTitle, "Updates"},
+    {LauncherText::Close, "Schließen"},
+    {LauncherText::CloseLauncher, "Launcher schließen"},
+    {LauncherText::AboutText,
+     "Eine neue Engine, von Grund auf neu geschrieben, um die klassischen Prince-of-Persia-Spiele gut auf modernen "
+     "Computern zu spielen. Sie enthält keine Datei der Spiele: Jeder spielt mit seiner eigenen Kopie.\n\n"
+     "Prince of Persia © Jordan Mechner. Erstellt mit SDL, Dear ImGui und Nuked OPL3 sowie den Schriften Inter und Cinzel "
+     "(SIL Open Font License)."},
+    {LauncherText::WarningTitle, "Einige Dateien stimmen nicht"},
+    {LauncherText::WarningText, "Dateien fehlen oder gehören nicht zu dieser Version. Das Spiel kann fehlschlagen."},
+    {LauncherText::PlayAnyway, "Trotzdem spielen"},
+    {LauncherText::Cancel, "Abbrechen"},
+    {LauncherText::NotStarted, "Das Spiel konnte nicht gestartet werden (PrinceOfPersia.exe, neben dem Launcher)."},
+    {LauncherText::HeroDosYear, "1990 · Brøderbund · PC"},
+    {LauncherText::HeroDosText, "Die Originalversion für den PC. Im Spiel wählst du die Grafik (VGA, EGA, CGA, Tandy oder Hercules) und den Ton (AdLib, Sound Blaster, MT-32, Tandy, Game Blaster oder den PC-Lautsprecher)."},
+    {LauncherText::HeroSnesYear, "1992 · Konsole"},
+    {LauncherText::HeroSnesText, "Eine neu gemachte Version mit mehr Levels, anderen Kulissen und eigener Musik. Gespielt wird mit deiner eigenen Kopie."},
+    {LauncherText::HeroFmtYear, "Fujitsus japanischer Computer"},
+    {LauncherText::HeroFmtText, "Eine eigene Version mit ihrer Grafik und ihrer Musik. Gespielt wird mit deiner eigenen Kopie."},
+    {LauncherText::HeroPop2Year, "1993 · Brøderbund · PC"},
+    {LauncherText::HeroPop2Text, "The Shadow and the Flame. Kommt später zur Sammlung."},
+    {LauncherText::PictureLater, "Hier erscheint der Titelbildschirm, sobald du den Ordner wählst"},
+    {LauncherText::PictureSoon, "Diese Version kommt später"},
+    {LauncherText::PictureLoading, "Titelbildschirm wird geladen…"},
+};
+
+static_assert(sizeof(kGermanTexts) / sizeof(kGermanTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
+
 } // namespace
 
 const char* launcherText(LauncherLanguage language, LauncherText text)
@@ -274,6 +359,12 @@ const char* launcherText(LauncherLanguage language, LauncherText text)
         if (t.id == text)
             found = &t;
     const Texts& t = *found;
+    if (language == LauncherLanguage::German) {
+        for (const GermanText& g : kGermanTexts) {
+            if (g.id == text)
+                return g.german;
+        }
+    }
     if (language == LauncherLanguage::Portuguese || language == LauncherLanguage::Russian) {
         for (const MoreTexts& m : kMoreTexts) {
             if (m.id == text)
@@ -293,6 +384,7 @@ const char* languageName(LauncherLanguage language)
     case LauncherLanguage::Spanish: return "Espa\xC3\xB1ol";
     case LauncherLanguage::French: return "Fran\xC3\xA7" "ais";
     case LauncherLanguage::Portuguese: return "Português";
+    case LauncherLanguage::German: return "Deutsch";
     case LauncherLanguage::Russian: return "Русский";
     default: return "English";
     }
@@ -304,6 +396,7 @@ const char* languageCode(LauncherLanguage language)
     case LauncherLanguage::Spanish: return "es";
     case LauncherLanguage::French: return "fr";
     case LauncherLanguage::Portuguese: return "pt";
+    case LauncherLanguage::German: return "de";
     case LauncherLanguage::Russian: return "ru";
     default: return "en";
     }
@@ -326,6 +419,10 @@ LauncherLanguage systemLanguage()
         }
         if (std::strcmp(code, "pt") == 0) {
             language = LauncherLanguage::Portuguese;
+            break;
+        }
+        if (std::strcmp(code, "de") == 0) {
+            language = LauncherLanguage::German;
             break;
         }
         if (std::strcmp(code, "ru") == 0) {

@@ -17,9 +17,13 @@ bool Game::start(const std::string& folder, const std::string& translation, std:
         error = "this ROM is not Prince of Persia for the Super Nintendo (USA or Japan)";
         return false;
     }
-    if (!translation.empty())
-        rom_.translate(translation, warning);
     console_ = std::make_unique<Console>(rom_);
+    if (!translation.empty()) {
+        if (rom_.japan())
+            warning = "the translations are for the American ROM";
+        else
+            console_->translation.load(translation, warning);
+    }
     // 00:8028: the sound program and instruments sent at the start; the
     // samples it makes go to the sound's output
     console_->sound.start();

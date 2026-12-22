@@ -1,0 +1,100 @@
+# Prince of Persia (Super Nintendo): textos em português
+#
+# Cada linha: chave = texto. Só para a ROM americana; o que faltar sai
+# como na ROM.
+#
+# Páginas (história, princesa, final): o texto é cortado sozinho em linhas
+# de 30 letras; '|' começa uma linha nova.
+# Janelas dos menus: uma linha por fila da janela, separadas por '|';
+# "[n]" leva à coluna n; uma linha vazia deixa essa fila como na ROM. A
+# janela se alarga se for preciso.
+# Letreiros: '%' é o número.
+name = Português
+
+# A história: o céu da cidade, o jardim do palácio
+story.1 = Na ausência do sultão, o grão-vizir Jaffar governa com mão de ferro e tirania.
+story.2 = Só um obstáculo se interpõe entre Jaffar e o trono: a bela e jovem filha do sultão...
+story.3 = Um aventureiro de uma terra distante conquistou o coração da princesa.
+story.4 = Por ordem de Jaffar, ele é preso e jogado nas masmorras do sultão.
+
+# A princesa em seu quarto
+princess.1 = Jaffar dá à princesa uma escolha e duas horas para decidir: casar com ele... ou morrer.
+princess.2 = Trancada no alto da torre do palácio, a princesa deposita suas esperanças no jovem valente que ama.
+princess.3 = Mal sabe ela que ele já é prisioneiro nas masmorras de Jaffar...
+
+# O final: o texto que sobe sobre o palácio
+ending.text = O tirano Jaffar jaz derrotado, seu poder em pedaços. Por todo o país, o povo da Pérsia aclama sua princesa... e o jovem valente que a salvou das forças das trevas.|Ele já não é um estranho: deste dia em diante será conhecido como... o Príncipe da Pérsia!
+
+# Os títulos dos nomes do final
+ending.producer = Produtor
+ending.director = Diretor
+ending.programming = Programação
+ending.art = Gráficos e animação
+ending.music = Música
+ending.thanks = Agradecimentos
+ending.staff = e a toda a equipe da
+ending.marketing = Marketing
+ending.executive = Produtor executivo
+ending.original = Jogo original
+# O «THE END» do final (com letras grandes se forem as de A a Z)
+ending.theEnd = FIM
+
+# Os letreiros dos níveis
+sign.level = NÍVEL %
+sign.trainingLevel = TREINO %
+sign.training = TREINO!
+sign.minutes = RESTAM % MINUTOS
+sign.seconds = RESTAM % SEGUNDOS
+sign.timeUp = O TEMPO ACABOU
+sign.continue = Aperte um botão para seguir
+sign.gameOver = FIM DE JOGO
+
+# Os menus: o do título e o do Select (sua última linha: menu.launcher se
+# o launcher o abriu; se não, menu.quit)
+menu.title = [6]MENU|[1]INICIAR|[1]CONTINUAR|[1]TREINAR|[1]MELHORES TEMPOS|[1]OPÇÕES
+menu.select = [6]MENU|[1]MELHORES TEMPOS|[1]SENHA|[1]ENCERRAR JOGO|[1]OPÇÕES
+menu.launcher = [1]VOLTAR AO LAUNCHER
+menu.quit = [1]SAIR
+# O estado do nível (o nível nas colunas 0-1, o tempo desde a 3)
+menu.status = [2]ESTADO|NV[4]TEMPO
+# Os melhores tempos (colunas: nível 0, tempo 3, nível 10, tempo 13)
+menu.bestTimes = [3]MELHORES TEMPOS|NV[3]TEMPO[10]NV[13]TEMPO
+# Digitar a senha (o digitado começa na coluna 11; VOLTAR e OK nas
+# colunas 6 e 14, onde fica o cursor)
+menu.passwordEntry = DIGITE A SENHA||SENHA:||||||[6]VOLTAR[14]OK
+# A senha do nível, o modo de treino e o fim do nível (o tempo e a senha
+# vão depois das palavras)
+menu.password = SENHA
+menu.trainingMode = MODO TREINO
+menu.clear = TEMPO|SENHA
+
+# Nossas opções (OPTION): as palavras da esquerda cabem em 10 letras; os
+# valores, em 11
+options.title = OPÇÕES
+options.video = VÍDEO
+options.sound = SOM
+options.controls = CONTROLES
+options.keyboard = TECLADO
+options.pad = CONTROLE
+options.restore = RESTAURAR
+options.back = VOLTAR
+options.screen = TELA
+options.fullScreen = CHEIA
+options.window = JANELA
+options.crt = FILTRO CRT
+options.outline = CONTORNO
+options.filter = FILTRO
+options.soft = SUAVE
+options.scale4x = SCALE4X
+options.xbrz = XBRZ
+options.original = ORIGINAL
+options.on = SIM
+options.off = NÃO
+options.music = MÚSICA
+options.effects = EFEITOS
+options.up = CIMA
+options.down = BAIXO
+options.left = ESQUERDA
+options.right = DIREITA
+options.move = MOVER
+options.pressButton = APERTE O BOTÃO NOVO

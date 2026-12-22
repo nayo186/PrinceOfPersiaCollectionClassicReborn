@@ -10,9 +10,10 @@
 //
 // Tests that do not disturb the user (the window stays hidden; nothing is
 // saved, no update is looked for): --test-shot <name> saves the screen to
-// UserData/shots/<name>.bmp and ends; before it --test-language <en|es|fr>,
+// UserData/shots/<name>.bmp and ends; before it --test-language <en|es|fr|pt|de|ru>,
 // --test-game <pop1|pop2>, --test-version <dos|snes|fmtowns>, --test-game-language <code> and
-// --test-panel <about|updates|warning>.
+// --test-panel <about|updates|warning>; --test-repair also puts back the
+// missing translations first (in a build with a version: see updater.h).
 
 #include "folderDialog.h"
 #include "knownFilesDos.h"
@@ -137,7 +138,7 @@ struct Launcher {
     std::string pop1Language = "en";  // the game's language: "en" (the original) or a translation's code
     std::vector<GameLanguage> pop1Languages;    // the translations next to the programs
     std::string snesLanguage = "en";  // the Super Nintendo version's (its own: not the DOS texts)
-    std::vector<GameLanguage> snesLanguages;    // its translations (patches of the American ROM)
+    std::vector<GameLanguage> snesLanguages;    // its translations (Languages/pop1snes-<code>.txt, for the American ROM)
     std::string townsLanguage = "ja"; // the FM Towns version's: "ja" its own Japanese, or a translation's code
     std::vector<GameLanguage> townsLanguages;   // its translations (Languages/pop1towns-<code>.txt)
     FolderCheck check;                // of the chosen version's folder
@@ -151,6 +152,7 @@ struct Launcher {
     int titlePending = -1;                    // the one to make after this frame (shown "loading")
     Panel panel = Panel::None;
     bool updateDismissed = false;     // Not now pressed
+    std::string repairedVersion;      // the version whose Languages and licenses were put back (once)
     bool quit = false;
     SDL_Process* playing = nullptr;   // the game started by PLAY, while it runs (the window hidden)
 };
@@ -269,6 +271,25 @@ std::vector<GameLanguage> findLanguages(const std::string& game)
     return found;
 }
 
+// Each version's translations; with forget, a language no longer there is
+// the original's again
+void findAllLanguages(Launcher& l, bool forget)
+{
+    auto known = [](const std::vector<GameLanguage>& languages, const std::string& code) {
+        return std::any_of(languages.begin(), languages.end(),
+                           [&](const GameLanguage& language) { return language.code == code; });
+    };
+    l.pop1Languages = findLanguages("pop1dos");
+    if (forget && !known(l.pop1Languages, l.pop1Language))
+        l.pop1Language = "en";
+    l.snesLanguages = findLanguages("pop1snes");
+    if (forget && !known(l.snesLanguages, l.snesLanguage))
+        l.snesLanguage = "en";
+    l.townsLanguages = findLanguages("pop1towns");
+    if (forget && !known(l.townsLanguages, l.townsLanguage))
+        l.townsLanguage = "ja";
+}
+
 // --- launcher.ini -------------------------------------------------------------
 
 std::string settingsPath()
@@ -343,6 +364,8 @@ void loadSettings(Launcher& l)
             l.snesLanguage = value;
         else if (key == "pop1.fmtowns.language")
             l.townsLanguage = value;
+        else if (key == "repaired")
+            l.repairedVersion = value;
     }
     if (versionOf(l.version).game != l.game)
         l.version = l.game == GameId::Pop1 ? VersionId::Dos : VersionId::Pop2Dos;
@@ -360,6 +383,8 @@ void saveSettings(const Launcher& l)
         << "pop1.language=" << l.pop1Language << "\n"
         << "pop1.snes.language=" << l.snesLanguage << "\n"
         << "pop1.fmtowns.language=" << l.townsLanguage << "\n";
+    if (!l.repairedVersion.empty())
+        out << "repaired=" << l.repairedVersion << "\n";
 }
 
 // --- The game ------------------------------------------------------------------
@@ -507,7 +532,7 @@ void play(Launcher& l)
     std::vector<std::string> args = {"--game-folder", folderOf(l), platform::kFromLauncherArgument};
     if (l.version == VersionId::Dos)
         args.insert(args.end(), {"--language", l.pop1Language});
-    else if (l.version == VersionId::Snes && l.check.edition == Edition::SnesUsa && l.check.language.empty() && l.snesLanguage != "en")
+    else if (l.version == VersionId::Snes && l.check.edition == Edition::SnesUsa && l.snesLanguage != "en")
         args.insert(args.end(), {"--language", l.snesLanguage});
     else if (l.version == VersionId::FmTowns && l.townsLanguage != "ja")
         args.insert(args.end(), {"--language", l.townsLanguage});
@@ -990,10 +1015,8 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     ImGui::SetCursorScreenPos(U(lx, 472));
     ImGui::SetNextItemWidth(260 * s_scale);
     // Each version its own translations: the DOS texts' files, the Super
-    // Nintendo's patches (of the American ROM only; a copy translated
-    // already shows that language, with nothing to choose), the FM Towns
-    // texts' files
-    const bool snesChoice = snes && l.check.edition == Edition::SnesUsa && l.check.language.empty();
+    // Nintendo's (for the American ROM only), the FM Towns ones
+    const bool snesChoice = snes && l.check.edition == Edition::SnesUsa;
     ImGui::BeginDisabled(!free || (snes && !snesChoice));
     ImGui::PushFont(f.normal);
     std::string& chosen = snes ? l.snesLanguage : towns ? l.townsLanguage : l.pop1Language;
@@ -1004,9 +1027,7 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
                                   : l.check.edition == Edition::SnesJapan || towns ? LauncherText::GameLanguageJapanese
                                                                                    : LauncherText::GameLanguageEnglish;
     std::string shown = text(l, original);
-    const std::string& current = snes && !l.check.language.empty() ? l.check.language
-                                 : snes && !snesChoice              ? std::string("en")
-                                                                    : chosen;
+    const std::string& current = snes && !snesChoice ? std::string("en") : chosen;
     for (const GameLanguage& language : languages) {
         if (language.code == current)
             shown = language.name;
@@ -1223,27 +1244,22 @@ int main(int argc, char* argv[])
         return 1;
     Launcher l;
     std::string testShot, testPanel, givenFolder;
+    bool testRepair = false;
 #if POP1_DEV_TOOLS
     // The tests' captures, for development only
-    for (int k = 1; k + 1 < argc; ++k)
-        if (std::strcmp(argv[k], "--test-shot") == 0)
+    for (int k = 1; k < argc; ++k) {
+        if (k + 1 < argc && std::strcmp(argv[k], "--test-shot") == 0)
             testShot = argv[k + 1];
+        if (std::strcmp(argv[k], "--test-repair") == 0)
+            testRepair = true;
+    }
 #endif
     const bool testing = !testShot.empty();
     loadSettings(l);
-    // The game's translations; a language no longer there is English again
-    l.pop1Languages = findLanguages("pop1dos");
-    if (std::none_of(l.pop1Languages.begin(), l.pop1Languages.end(),
-                     [&](const GameLanguage& language) { return language.code == l.pop1Language; }))
-        l.pop1Language = "en";
-    l.snesLanguages = findLanguages("pop1snes");
-    if (std::none_of(l.snesLanguages.begin(), l.snesLanguages.end(),
-                     [&](const GameLanguage& language) { return language.code == l.snesLanguage; }))
-        l.snesLanguage = "en";
-    l.townsLanguages = findLanguages("pop1towns");
-    if (std::none_of(l.townsLanguages.begin(), l.townsLanguages.end(),
-                     [&](const GameLanguage& language) { return language.code == l.townsLanguage; }))
-        l.townsLanguage = "ja";
+    // A translation of this version missing (an update by an older launcher):
+    // the Languages folder is put back (below), the choices kept meanwhile
+    const bool repairing = (!testing || testRepair) && l.repairedVersion != launcherVersion() && updaterFilesMissing();
+    findAllLanguages(l, !repairing);
     for (int k = 1; k + 1 < argc; ++k) {
         const std::string option = argv[k], value = argv[k + 1];
         // A folder given (from Visual Studio, or a test) when none was chosen yet
@@ -1317,15 +1333,31 @@ int main(int argc, char* argv[])
     checkAllFolders(l, renderer);
     if (!testing) {
         saveSettings(l);
-        // What the last update left, then a look for a newer version
+        // What the last update left, the missing translations, then a look
+        // for a newer version
         updaterCleanup();
+        if (repairing)
+            updaterStartRepair();
         updaterStartCheck();
+    } else if (repairing) {
+        updaterCleanup();
+        updaterStartRepair();
     }
 
     int frames = 0;
+    bool repairSeen = !repairing;
     while (!l.quit) {
         if (waitForGame(l, window))
             continue;
+        // The repair done (or failed): the translations as they are now
+        if (!repairSeen && updaterRepairState() != RepairState::Repairing) {
+            repairSeen = true;
+            if (updaterRepairState() == RepairState::Repaired)
+                l.repairedVersion = launcherVersion();
+            findAllLanguages(l, true);
+            if (!testing)
+                saveSettings(l);
+        }
         if (l.quit)
             break;
         SDL_Event event;
@@ -1382,7 +1414,7 @@ int main(int argc, char* argv[])
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
         // A test: the third frame (ImGui lays some things out in the first ones)
-        if (testing && ++frames == 3) {
+        if (testing && repairSeen && ++frames == 3) {
             saveShot(renderer, testShot);
             l.quit = true;
         }

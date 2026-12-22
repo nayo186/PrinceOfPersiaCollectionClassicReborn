@@ -226,14 +226,18 @@ void addMark(Cell& cell, Mark mark, int thick)
             plot(cell.inkRight - 2 - k, bottom - 1);
         }
         break;
-    case Mark::Diaeresis:
-        for (int r = 0; r < thick - 1; ++r) {
-            for (int k = 0; k < thick - 1; ++k) {
+    case Mark::Diaeresis: {
+        // Two dots as wide as the strokes, at least 2x2 so that they show
+        // in the small letters
+        const int wide = std::max(2, thick), high = std::max(2, thick - 1);
+        for (int r = 0; r < high; ++r) {
+            for (int k = 0; k < wide; ++k) {
                 plot(cell.inkLeft + k, bottom - r);
                 plot(cell.inkRight - 1 - k, bottom - r);
             }
         }
         break;
+    }
     default:
         break;
     }

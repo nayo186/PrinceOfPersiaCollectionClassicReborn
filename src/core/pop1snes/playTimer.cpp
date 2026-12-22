@@ -167,8 +167,20 @@ void Play::drawBox(const std::string& text, int line)
     at(BannerSend) = 2;
 }
 
-// 01:cba0: the ROM's text at `address` (in bank 01), to its 0 (a
-// translation patch changes these, so they are never written here)
+std::string Play::translatedSign(const char* key, const std::string& number)
+{
+    const std::string* text = console_.translation.find(key);
+    if (!text)
+        return {};
+    std::string line = *text;
+    const size_t at = line.find('%');
+    if (at != std::string::npos)
+        line.replace(at, 1, number);
+    const std::vector<uint8_t> codes = console_.translation.encode(console_.ppu, line);
+    return std::string(codes.begin(), codes.end());
+}
+
+// 01:cba0: the ROM's text at `address` (in bank 01), to its 0
 std::string Play::romText(uint32_t address) const
 {
     std::string text;
@@ -206,13 +218,13 @@ void Play::bannerTime()
     timeLeft();
     int line = 1;
     if (at(Level) >= 0x16 && at(Level) < 0x1b) {
-        drawBox(romText(0x01ca2f), 1);   // "TRAINING !!"
+        drawBox(signOr("sign.training", romText(0x01ca2f)), 1);   // "TRAINING !!"
         return;
     }
     if (at(0x7e046d) != 3 && at(0x7e046d) != 4 && at(KidBlockY) == 1)
         line = 2;
     if ((at(MinutesLeft) | at(SecondsLeft)) == 0) {
-        drawBox(romText(0x01ca27), line);   // "TIME UP"
+        drawBox(signOr("sign.timeUp", romText(0x01ca27)), line);   // "TIME UP"
         return;
     }
     const bool minutes = at(MinutesLeft) >= 2;
@@ -226,6 +238,10 @@ void Play::bannerTime()
         text += char('0' + tens);
     }
     text += char('0' + (n & 0x0f));
+    // Ours: the translation's, '%' the number
+    const std::string translated = translatedSign(minutes ? "sign.minutes" : "sign.seconds", text);
+    if (!translated.empty())
+        return drawBox(translated, line);
     // 01:ca0e / 01:ca1a: "MINUTES LEFT" and "SECONDS LEFT" in tiles of their own
     text += romText(minutes ? 0x01ca0e : 0x01ca1a);
     drawBox(text, line);
@@ -238,13 +254,19 @@ void Play::bannerLevel()
         std::string d(1, n >= 10 ? char('0' + n / 10) : ' ');
         return d + char('0' + n % 10);
     };
-    if (at(Level) >= 0x16 && at(Level) < 0x1b) {
+    const bool training = at(Level) >= 0x16 && at(Level) < 0x1b;
+    const int number = training ? at(Level) - 0x15 : at(Level) + 1;
+    // Ours: the translation's, '%' the number
+    const std::string translated = translatedSign(training ? "sign.trainingLevel" : "sign.level", std::to_string(number));
+    if (!translated.empty())
+        return drawBox(translated, 1);
+    if (training) {
         // 01:ca96: "TRAINING " and the number at $085f
-        drawBox(withDigits(romText(0x01caef), 9, digits(at(Level) - 0x15)), 1);
+        drawBox(withDigits(romText(0x01caef), 9, digits(number)), 1);
         return;
     }
     // 01:ca4a: "LEVEL " and the number at $085c
-    drawBox(withDigits(romText(0x01cae8), 6, digits(at(Level) + 1)), 1);
+    drawBox(withDigits(romText(0x01cae8), 6, digits(number)), 1);
 }
 
 // 01:f61a: the banner each turn while it lasts
@@ -273,7 +295,7 @@ void Play::bannerTurn()
         if ((left & 7) == 2)
             sound(0x26);
     }
-    drawBox(romText(0x01cb1d), at(KidBlockY) & 1 ? 2 : 1);   // "Press button to continue"
+    drawBox(signOr("sign.continue", romText(0x01cb1d)), at(KidBlockY) & 1 ? 2 : 1);   // "Press button to continue"
 }
 
 // 01:c5f5: the box's map sent this turn, the plain one the next

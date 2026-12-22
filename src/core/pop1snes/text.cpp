@@ -3,6 +3,7 @@
 #include "core/pop1snes/picture.h"
 
 #include <algorithm>
+#include <vector>
 
 namespace pop1snes {
 
@@ -14,6 +15,19 @@ constexpr uint32_t kPaletteCopy = 0x7e0e6d;
 constexpr uint32_t kJapaneseLetters = 0x03c33c;   // the Japanese ROM's letters (2 bytes each, 0 ends)
 constexpr uint32_t kJapaneseMap = 0x7ef800;       // its font's map, kept for the letters
 constexpr int kJapaneseFontPicture = 15;
+
+// Ours: the codes of the ROM's font (resource 0) our letters take: c0-ff
+// are blank, 80-af the words drawn as tiles ("MINUTES LEFT"...) that a
+// translation writes with letters instead
+std::vector<uint8_t> freeCodes()
+{
+    std::vector<uint8_t> codes;
+    for (int c = 0xc0; c < 0x100; ++c)
+        codes.push_back(uint8_t(c));
+    for (int c = 0x80; c < 0xb0; ++c)
+        codes.push_back(uint8_t(c));
+    return codes;
+}
 } // namespace
 
 void loadFont(Console& console, int preset)
@@ -26,6 +40,8 @@ void loadFont(Console& console, int preset)
         console.ppu.vram[(at * 2 + 2 * k) & 0xffff] = bits;
         console.ppu.vram[(at * 2 + 2 * k + 1) & 0xffff] = bits;
     }
+    console.translation.fontLoaded(console.ppu, uint16_t(at), freeCodes());
+    console.ppu.addOutlined(uint16_t(at), 0x100);   // ours: a black edge over the scenes
 }
 
 void loadBoxFont(Console& console)
@@ -35,6 +51,7 @@ void loadBoxFont(Console& console)
     const uint32_t font = console.rom().resource(0);
     for (uint32_t k = 0; k < 0x1000; ++k)
         console.ppu.vram[(0x5000 * 2 + k) & 0xffff] = console.rom().byte(font + k);
+    console.translation.fontLoaded(console.ppu, 0x5000, freeCodes());
 }
 
 void clearText(Console& console)
@@ -97,17 +114,17 @@ uint32_t writeJapaneseText(Console& console, uint32_t from, int row, int column)
     }
 }
 
-void writePage(Console& console, uint32_t page)
+namespace {
+// 03:c045: a page's bytes (its rows first, then its letters) centred in
+// the 28 rows
+void writePageBytes(Console& console, const std::vector<uint8_t>& page)
 {
-    const Rom& rom = console.rom();
-    if (rom.japan()) {
-        writeJapanesePage(console, page);
+    if (page.empty())
         return;
-    }
-    const int row = uint8_t(uint8_t(~rom.byte(page)) + 0x1c) >> 1;
+    const int row = uint8_t(uint8_t(~page[0]) + 0x1c) >> 1;
     uint32_t at = uint32_t(row) * 0x40;
-    for (uint32_t p = page + 1;; ++p) {
-        const uint8_t c = rom.byte(p);
+    for (size_t p = 1; p < page.size(); ++p) {
+        const uint8_t c = page[p];
         if (c == 0)
             break;
         if (c == '\r') {
@@ -119,6 +136,44 @@ void writePage(Console& console, uint32_t page)
             at = (at & ~0x3fu) + ((at + 2) & 0x3f);
         }
     }
+}
+} // namespace
+
+void writePage(Console& console, uint32_t page)
+{
+    const Rom& rom = console.rom();
+    if (rom.japan()) {
+        writeJapanesePage(console, page);
+        return;
+    }
+    std::vector<uint8_t> bytes{rom.byte(page)};
+    for (uint32_t p = page + 1;; ++p) {
+        bytes.push_back(rom.byte(p));
+        if (bytes.back() == 0)
+            break;
+    }
+    writePageBytes(console, bytes);
+}
+
+void writePage(Console& console, uint32_t page, const std::string& key)
+{
+    // Ours: the translation's lines, as wide as the ROM's (30 letters from
+    // the second column), two rows apart
+    const std::vector<std::u32string> lines = console.translation.lines(key, kPageWidth);
+    if (lines.empty() || console.rom().japan()) {
+        writePage(console, page);
+        return;
+    }
+    std::vector<uint8_t> bytes{uint8_t(lines.size() * 2 - 1)};
+    for (const std::u32string& line : lines) {
+        bytes.push_back(' ');
+        for (const uint8_t c : console.translation.encode(console.ppu, line))
+            bytes.push_back(c);
+        bytes.push_back('\r');
+        bytes.push_back('\r');
+    }
+    bytes.push_back(0);
+    writePageBytes(console, bytes);
 }
 
 void loadJapaneseFont(Console& console, int preset)
@@ -140,6 +195,7 @@ void loadJapaneseFont(Console& console, int preset)
     const bool garden = preset == 4;
     console.copyToVram(kTextMap, garden ? 0x5800 : 0x7c00, 0x800);
     console.copyToVram(0x7e2800, garden ? 0x2000 : 0x4000, 0x3000);
+    console.ppu.addOutlined(garden ? 0x2000 : 0x4000, 0x300);   // ours: a black edge
 }
 
 void sendText(Console& console, int preset)
