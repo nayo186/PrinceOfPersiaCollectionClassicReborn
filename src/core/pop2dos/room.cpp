@@ -50,6 +50,13 @@ void RoomDrawer::draw(int room, Canvas& canvas)
         hasCust_ = (level_.modifier(room, i).low & 0xc000) != 0;
     if (hasCust_)
         hasCust_ = pictures_.area && loadCustRoom(*pictures_.area, room, cust_);
+    // 2bda:0380: the desert's room 1 (CUST 6), the carving of its door and
+    // its mark as the game chose them
+    if (hasCust_ && cust_.id == 6 && level_.area() == Area::Desert && sand_.variant != 2 &&
+        cust_.pictures.size() > 16) {
+        cust_.pictures[15].picture = 0xf + sand_.variant;
+        cust_.pictures[16].picture = 0x12 + sand_.variant;
+    }
     // 14b3:0398: each picture's part shown, moved to its corner and inside
     // it (all of it if none); nothing if outside
     for (CustPicture& picture : cust_.pictures) {
@@ -93,7 +100,12 @@ void RoomDrawer::draw(int room, Canvas& canvas)
     neighbours();
 
     // 1790:13c2: the list behind, then the list in front (the people's,
-    // between them, has none when the whole room is drawn)
+    // between them, has none when the whole room is drawn); in the ruins,
+    // the temple and on the rooftops those behind of order 0 first
+    // (1790:1ece)
+    const Area area = level_.area();
+    if (area == Area::Ruins || area == Area::Temple || area == Area::Rooftops)
+        std::stable_partition(back_.begin(), back_.end(), [](const Item& item) { return item.order == 0; });
     paint(back_, canvas);
     paint(front_, canvas);
 }
@@ -112,6 +124,24 @@ void RoomDrawer::drawFrontAgain(int row, int col, const Rect& rect, Canvas& canv
     rowBelow();
     col_ = int8_t(col);
     cells();
+    if (level_.area() == Area::Caverns && kidHoldsGate_.bottom > kidHoldsGate_.top) {
+        // 3c9e:0774 (OVL4 03d154): the bars of the gate of his tile, or of
+        // the one on its left, inside his rectangle below the row's top
+        // less 16, 50 higher than when it is drawn
+        const int gateCol = typeAt(room_, rowStart(row) + col) == 4 ? col
+                            : col > 0 && typeAt(room_, rowStart(row) + col - 1) == 4 ? col - 1
+                                                                                     : -1;
+        if (gateCol < 0)
+            return;
+        const Rect below = {row * 63 - 0x10, roomRect_.left, roomRect_.bottom, roomRect_.right};
+        if (!intersect(below, kidHoldsGate_, clip_))
+            return;
+        const int byte4 = level_.modifier(room_, rowStart(row) + gateCol).low & 0xff;
+        setPieceWord(0x37, 11, -(std::min(byte4 >> 2, 0x32) + 0x35));
+        addFront(0, 10, int8_t(row), int8_t(gateCol), -2, 0x37);
+        paint(front_, canvas);
+        return;
+    }
     if (!intersect(rect, roomRect_, clip_))
         return;
     whole_ = false;
@@ -124,7 +154,7 @@ void RoomDrawer::paint(const std::vector<Item>& list, Canvas& canvas)
 {
     const Rect canvasClip = canvas.clip;
     for (const Item& item : list) {
-        const Shape* shape = item.resource != 0 ? pictures_.sets[4].resource(item.resource, false)
+        const Shape* shape = item.resource != 0 ? pictures_.sets[4].resource(item.resource, false, item.rows)
                                                 : pictures_.sets[item.set].picture(item.image, item.mirrored);
         if (!shape)
             continue;
@@ -424,22 +454,51 @@ void RoomDrawer::addCust(int layer)
 
 void RoomDrawer::addCustPicture(const CustPicture& picture, int layer)
 {
-    // 1790:0712 (the rooftops put some in front behind while the prince is
-    // near: not here)
+    // 1790:0712; on the rooftops (but in the harbour, where only the
+    // splash would) pictures 0x16, 0x17, 0x23 and 0x48 in front go behind
+    // the prince in the air near them (3bda:0000)
     if (picture.picture < 0 || picture.layer != layer)
         return;
-    std::vector<Item>& items = layer == 0 || layer == 5 || layer == 11 ? back_ : front_;
+    bool behind = layer == 0 || layer == 5 || layer == 11;
+    if (!behind && level_.area() == Area::Rooftops && room_ != 0x13 && room_ != 0x10 && room_ != 0xf &&
+        (picture.picture == 0x23 || picture.picture == 0x16 || picture.picture == 0x48 || picture.picture == 0x17)) {
+        Rect common;
+        behind = intersect(picture.rect, kidInAir_, common);
+    }
+    std::vector<Item>& items = behind ? back_ : front_;
     if (items.size() >= (&items == &back_ ? 130u : 100u))
         return;
     Item item;
     item.set = 4;
     item.resource = cust_.first + picture.picture;
+    item.rows = custRows(picture.picture);
     item.y = picture.y;
     item.x = picture.x;
     item.op = picture.op;
+    item.order = picture.kind;
     if (!intersect(clip_, picture.rect, item.rect))
         return;
     items.push_back(item);
+}
+
+const Shape* RoomDrawer::custShape(int index) const
+{
+    if (!hasCust_ || index < 0 || index >= int(cust_.pictures.size()) || cust_.pictures[size_t(index)].picture < 0)
+        return nullptr;
+    return pictures_.sets[4].resource(cust_.first + cust_.pictures[size_t(index)].picture, false,
+                                      custRows(cust_.pictures[size_t(index)].picture));
+}
+
+uint16_t RoomDrawer::custRows(int picture) const
+{
+    // 2fcd:0510: level 13's flame room (CUST 0x20) loads the pictures of
+    // its entries 0xb-0x26 in palette row 14 (the room's own colours there)
+    if (!hasCust_ || cust_.id != 0x20)
+        return 0;
+    for (size_t i = 0; i < cust_.pictures.size(); ++i)
+        if (cust_.pictures[i].picture == picture)
+            return i >= 0xb && i <= 0x26 ? 0x4000 : 0;
+    return 0;
 }
 
 CustPicture* RoomDrawer::custPicture(int index)
@@ -657,6 +716,28 @@ bool RoomDrawer::add(List list, uint8_t set, int part, uint8_t mirrored, uint8_t
     item.set = set;
     item.op = op;
     item.mirrored = mirrored != 0;
+    if (size_t(piece) * 19 < pieces_.size())
+        item.order = pieces_[size_t(piece) * 19];
+    items.push_back(item);
+    return true;
+}
+
+bool RoomDrawer::addPlaced(List list, uint8_t op, int row, int col, int image, int dx, int dy)
+{
+    std::vector<Item>& items = list == List::Back ? back_ : front_;
+    if (items.size() >= (list == List::Back ? 130u : 100u))
+        return false;
+    const Shape* shape = pictures_.sets[4].picture(image, false);
+    if (!shape)
+        return false;
+    Item item;
+    item.image = image;
+    item.x = dx + columnX(int8_t(col));
+    item.y = dy + rowFloor(int8_t(row)) - shape->height;
+    if (!intersect({item.y, item.x, item.y + shape->height, item.x + shape->width}, clip_, item.rect))
+        return false;
+    item.set = 4;
+    item.op = op;
     items.push_back(item);
     return true;
 }

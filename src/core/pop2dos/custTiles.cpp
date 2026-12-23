@@ -34,13 +34,18 @@ void RoomDrawer::desertKind(const Tile& tile)
         }
         break;
     case 30:
-        // 2bda:0872: picture 4 + (bits 0-3) at the tile (and 16 two columns
-        // right of DS:2b6a, which the people set: not here)
+        // 2bda:0872: picture 4 + (bits 0-3) at the tile; up past 7, the
+        // spot with the mark (two columns right of DS:2b6a) shows picture
+        // 16 too
         if (tile.layer == 11 || tile.layer == 2) {
             const int which = tile.mod.low & 0xf;
-            if (which != 0)
+            if (which != 0) {
                 if (const CustPicture* picture = custPicture(which + 4))
                     addCustAtTile(tile, *picture);
+                if (which > 7 && tile.col - sand_.target == 2)
+                    if (const CustPicture* picture = custPicture(0x10))
+                        addCustAtTile(tile, *picture);
+            }
         }
         break;
     default: break;
@@ -149,11 +154,12 @@ void RoomDrawer::finalKind(const Tile& tile)
         break;
     case 31: finalKind31(tile); break;
     case 40:
-        // 2bda:16d8: the picture of the modifier, 6 more columns to the left
+        // 2bda:16d8: the spider's eye, the picture 6 + bits 0-2 of the
+        // modifier, 6 more columns to the left
         if (tile.layer == 11) {
             const Rect clip = clip_;
             clip_.left -= 6;
-            if (CustPicture* picture = custPicture(tile.byte4()))
+            if (CustPicture* picture = custPicture((tile.byte4() & 7) + 6))
                 addCustPicture(*picture, 11);
             clip_ = clip;
         }
@@ -196,11 +202,36 @@ void RoomDrawer::finalPiece(const Tile& tile, int pictures, int add, int places,
     addCustPicture(picture, picture.layer);
 }
 
+void RoomDrawer::cavernKind18(const Tile& tile)
+{
+    // 2fcd:012a (level 5's room 3): the flying carpet lying on the floor,
+    // behind (SHAP 25303 of the area, in palette row 2, at 176, 85), until
+    // the prince sits on it (the tile goes then)
+    if (tile.layer != 0 || level_.number() != 5 || room_ != 3)
+        return;
+    // (2fcd:002a: loaded with the prince's set's rows (DS:60ea) and row 2:
+    // his colours and its own)
+    const uint16_t rows = uint16_t(pictures_.sets[2].rows() | 0x0004);
+    const Shape* shape = pictures_.sets[4].resource(25303, false, rows);
+    if (!shape || back_.size() >= 130)
+        return;
+    Item item;
+    item.set = 4;
+    item.resource = 25303;
+    item.rows = rows;
+    item.y = 176;
+    item.x = 85;
+    item.op = 0xa;
+    if (intersect(clip_, Rect{item.y, item.x, item.y + shape->height, item.x + shape->width}, item.rect))
+        back_.push_back(item);
+}
+
 void RoomDrawer::cavernKind27(const Tile& tile)
 {
-    // 2fcd:06ee: the picture of the modifier, from the tile of this column
+    // 2fcd:06ee (level 5's room 3): the hatch in the ceiling, its picture
+    // 2 + its state (bits 0-2 of the modifier: 0 shut, 3 open)
     if (tile.layer == 11 && tile.col == col_)
-        if (CustPicture* picture = custPicture(tile.byte4()))
+        if (CustPicture* picture = custPicture((tile.byte4() & 7) + 2))
             addCustPicture(*picture, 11);
 }
 
@@ -221,7 +252,7 @@ void RoomDrawer::cavernKind44(const Tile& tile)
 void RoomDrawer::templeKind43(const Tile& tile)
 {
     // 2fcd:0486: with bit 7, the picture of the table in front; without,
-    // the picture of the modifier behind; over the whole room
+    // picture 0xb + the modifier behind; over the whole room
     if (tile.layer != 11)
         return;
     const Rect clip = clip_;
@@ -233,7 +264,7 @@ void RoomDrawer::templeKind43(const Tile& tile)
             addCustPicture(*picture, 1);
             picture->layer = 11;
         }
-    } else if (CustPicture* picture = custPicture(value & 0xff)) {
+    } else if (CustPicture* picture = custPicture((value + 0xb) & 0xff)) {
         addCustPicture(*picture, 11);
     }
     clip_ = clip;

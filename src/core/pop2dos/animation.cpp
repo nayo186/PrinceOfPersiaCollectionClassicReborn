@@ -4,6 +4,8 @@
 
 #include "core/pop2dos/nisPlayer.h"
 
+#include <algorithm>
+
 namespace pop2dos {
 
 namespace {
@@ -267,6 +269,50 @@ void Animation::draw(const Object& object, Canvas& on, int top, int left)
         return;
     drawShape(on, nis_.shape(set_, object.current), top + int16_t(object.y >> 16), left + int16_t(object.x >> 16),
               (object.flags & 0x0F) != kOpaque);
+}
+
+void Animation::keepScreen()
+{
+    background_.pixels = nis_.screen().pixels;
+}
+
+std::vector<int> Animation::pictures() const
+{
+    std::vector<int> used;
+    size_t at = kHeaderSize;
+    while (at < script_.size()) {
+        const uint8_t command = script_[at];
+        size_t size = 0;
+        switch (command) {
+        case 0:
+            return used;
+        case 1: size = 4; break;
+        case 2: case 3: case 4: case 5: size = 2; break;
+        case 6: size = 1; break;
+        case 7: size = 0; break;
+        default:
+            if ((command & 0xFC) == 0x10)
+                size = 2;
+            else if ((command & 0xFC) == 0x14)
+                size = 4;
+            else if ((command & 0xE0) == 0x20 || (command & 0xE0) == 0x40 || (command & 0xE0) == 0x60)
+                size = 4;
+            else if ((command & 0xE0) == 0x80) {
+                const int first = word(at + 1), last = word(at + 3);
+                for (int i = first; first != 0 && i <= last && i < first + 512; ++i)
+                    if (std::find(used.begin(), used.end(), i) == used.end())
+                        used.push_back(i);
+                size = 4;
+            } else if ((command & 0xE0) == 0xA0 || (command & 0xE0) == 0xC0)
+                size = 8;
+            else if ((command & 0xE0) == 0xE0)
+                size = 1;
+            else
+                return used;
+        }
+        at += 1 + size;
+    }
+    return used;
 }
 
 void Animation::redraw()

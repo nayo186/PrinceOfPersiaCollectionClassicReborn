@@ -34,6 +34,7 @@ bool LevelView::open(const GameFiles& files, const DatFile& prince, const Progra
     program_ = &program;
     peopleKind_ = -1;
     peopleFrames_.clear();
+    facePoints_.clear();
     if (!loadLevel(prince, number, level_)) {
         error = "PRINCE.DAT lacks level " + std::to_string(number);
         return false;
@@ -53,9 +54,11 @@ bool LevelView::open(const GameFiles& files, const DatFile& prince, const Progra
         error = std::string(file.name) + " or PRINCE.DAT lacks a set of pictures";
         return false;
     }
-    // 1a63:066a: the prince's (KID.DAT, palette row 1)
+    // 1a63:066a: the prince's (KID.DAT, palette row 1); in the last level
+    // FINAL.DAT opened again first (2f74:01d4 with DS:05a8), whose set has
+    // more pictures (the fire, 0x130-0x139) and some of its own
     if (!files.read("KID.DAT", bytes) || !kid_.load("KID.DAT", std::move(bytes), error) ||
-        !pictures_.sets[2].load(kid_, 25001, 0x0002)) {
+        !pictures_.sets[2].load(kid_, 25001, 0x0002, level_.area() == Area::Final ? &area_ : nullptr)) {
         if (error.empty())
             error = "KID.DAT is missing or lacks the prince's pictures in " + files.place();
         return false;
@@ -65,6 +68,13 @@ bool LevelView::open(const GameFiles& files, const DatFile& prince, const Progra
     for (int group = 0; group < 8; ++group)
         if (level_.usesPictures(group))
             pictures_.sets[4].replace(program.word(0x06ec + group * 2), program.word(0x06fc + group * 2), 3700);
+    // 1a63:06f0: the prince's pictures the level uses (KID.DAT leaves them
+    // empty: DS:070c the first of each group, 0722 the last, from 0), from
+    // SHAP 24601 + i
+    for (int group = 0; group < 11; ++group)
+        if (princeUsesPictures(group))
+            pictures_.sets[2].replace(program.word(0x070c + group * 2) + 1, program.word(0x0722 + group * 2) + 1,
+                                      24601);
     swordFrames_ = prince.resource("FRAM", 1000);
     pictures_.pieces = area_.resource("PIEC", 3500);
     pictures_.area = &area_;
@@ -115,6 +125,26 @@ void LevelView::drawFrontAgain(int row, int col, const Rect& rect)
         drawer_->drawFrontAgain(row, col, rect, screen_);
 }
 
+bool LevelView::princeUsesPictures(int group) const
+{
+    // 1a63:0746: by the level's groups of pictures, its area, its kind of
+    // people or its number
+    const Area area = level_.area();
+    const int kind = level_.at(0x441e);
+    const int number = level_.number();
+    switch (group) {
+    case 0: return level_.usesPictures(0);
+    case 1: return area == Area::Ruins || area == Area::Temple;
+    case 2: return area == Area::Caverns || kind == 5 || kind == 6;
+    case 3: return level_.usesPictures(3);
+    case 5: return kind == 5 || kind == 6;
+    case 6: return number == 5;                         // the flying carpet
+    case 8: return number == 13;
+    case 9: return number == 13 || area == Area::Final;
+    default: return area == Area::Final;                // 4, 7, 10
+    }
+}
+
 void LevelView::putPalette(const DatFile& dat, int id, int index, int count, int first)
 {
     // PALC: how many palettes (a word); PALS: one after the other
@@ -126,6 +156,16 @@ void LevelView::putPalette(const DatFile& dat, int id, int index, int count, int
     const size_t to = size_t(first) * 3;
     for (size_t i = 0; i < size_t(count) * 3 && from + i < colours.size() && to + i < palette_.size(); ++i)
         palette_[to + i] = colours[from + i];
+}
+
+void LevelView::putColours(int id, int index, int count, int first)
+{
+    if (area_.has("PALS", id))
+        putPalette(area_, id, index, count, first);
+    else if (prince_ && prince_->has("PALS", id))
+        putPalette(*prince_, id, index, count, first);
+    else
+        putPalette(kid_, id, index, count, first);
 }
 
 void LevelView::leaveCust(int id)
@@ -149,6 +189,7 @@ void LevelView::enterCust(int id)
     // The first function of each (the others do not change colours)
     const int number = level_.number();
     switch (id) {
+    case 0x00: putPalette(area_, 25303, 0, 0x10, 0x20); break;        // 2fcd:0436 (11): the carpet's
     case 0x16: putPalette(area_, 3500, 1, 0xa0, 0x40); break;         // 2c80:01ee (overlay 6)
     case 0x17: putPalette(area_, 3500, 0, 0xc0, 0x40); break;         // 2bda:145e (8)
     case 0x19: case 0x1a: case 0x1b:                                  // 2bda:1494 (8)
@@ -160,7 +201,7 @@ void LevelView::enterCust(int id)
     case 0x1c: case 0x1d: case 0x1e:                                  // 2bda:1708 (8)
         putPalette(area_, 3500, 2, 0xc0, 0x40);
         putPalette(*prince_, 1000, 0, 0x10, 0xf0);
-        putPalette(*prince_, 25001, 7, 0x10, 0x20);
+        putPalette(kid_, 25001, 7, 0x10, 0x20);
         if (room_ == 7 || room_ == 8)
             putPalette(*prince_, 3000, 0, 0x10, 0xe0);
         break;
@@ -178,6 +219,13 @@ void LevelView::enterCust(int id)
     case 0x22: putPalette(area_, 3500, 2, 0xa0, 0x40); break;         // 2fcd:001c (14)
     default: break;
     }
+}
+
+void LevelView::putCustColours(int first)
+{
+    CustRoom cust;
+    if (loadCustRoom(area_, room_, cust))
+        putPalette(area_, cust.first, 0, 0x10, first);
 }
 
 void LevelView::drawRoom()
@@ -232,6 +280,9 @@ bool LevelView::loadPeople(int kind)
         !pictures_.sets[3].load(people_, 750, 0x0004))
         return false;
     peopleFrames_ = people_.resource("FRAM", 750);
+    facePoints_.clear();
+    if (kind == 5 || kind == 6)
+        facePoints_ = people_.resource("\0\0\0\0", 755);
     // 1a63:09e4: the groups of other pictures of its kind (DS:06bc the
     // first of each, 06d2 the last; -1 ends), from SHAP 850 + i, if the
     // level uses them (its words DS:4410-4414; the fourth only for kind 7

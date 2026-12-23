@@ -109,7 +109,12 @@ bool Play::messageFrame()
         return false;
     }
     if (messageTimer_ != 0) {
-        --messageTimer_;
+        // (it waits while the shadow of level 13's blue flame walks; it
+        // starts it when the prince dies there: 2fcd:0236)
+        if (flameShadow_ != -1)
+            --messageTimer_;
+        if (messageKind_ == kPressButtonKind && inFlameRoom(drawnRoom_) && flameShadow_ == 0)
+            flameShadow_ = 1;
         if (messageKind_ == kPressButtonKind && messageTimer_ < 0x78) {
             if (messageTimer_ % 12 > 3)
                 messageShown_ = false;

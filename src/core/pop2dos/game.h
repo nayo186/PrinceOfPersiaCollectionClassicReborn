@@ -6,17 +6,24 @@
 // game from level 1, as 1000:00b2 does (play.h); the rest of the game comes
 // step by step (docs/ROADMAP.md).
 
+#include <array>
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/pop2dos/datFile.h"
+#include "core/pop2dos/font.h"
 #include "core/pop2dos/gameFiles.h"
+#include "core/pop2dos/gameMenu.h"
+#include "core/pop2dos/levelScenes.h"
 #include "core/pop2dos/levelView.h"
 #include "core/pop2dos/nisPlayer.h"
 #include "core/pop2dos/play.h"
 #include "core/pop2dos/programData.h"
+#include "core/pop2dos/settings.h"
 #include "platform/indexedFrame.h"
+#include "platform/window.h"
 #include "util/blockingTask.h"
 
 namespace pop2dos {
@@ -43,10 +50,13 @@ public:
     // For the developers and the tests, after start(): instead of the
     // presentation, level `level` played from its start, or from room
     // `room` (with `tile`, 0-29). False, with a reason, if it cannot
-    bool playLevel(int level, int room, int tile, std::string& error);
+    // (with `minutes` 0 or more: that many minutes left)
+    // (with `hitPoints` above 0: the prince with that many)
+    bool playLevel(int level, int room, int tile, std::string& error, int minutes = -1, int hitPoints = 0);
     // For the developers: level `level` over at once, its scene shown (the
-    // ship after level 1), then the next level
-    bool sceneAfterLevel(int level, std::string& error);
+    // ship after level 1), then the next level; with `minutes` (above 0)
+    // that many minutes left and the Princess's first scene seen
+    bool sceneAfterLevel(int level, int minutes, std::string& error);
 
     // The keys that move the prince, held down now
     void setHeld(const HeldControls& held) { held_ = held; }
@@ -61,12 +71,38 @@ public:
     // the time left
     void keyPressed(bool space = false);
 
-    // The picture shown
+    // The player's options: the sound's device (the song playing goes on by
+    // it) and the volumes
+    void setSettings(const Settings& settings);
+    const Settings& settings() const { return settings_; }
+    // Started by the launcher: the menu's last line goes back to it
+    void setFromLauncher(bool on) { menu_.setFromLauncher(on); }
+
+    // Our menu (gameMenu.h): opens it, everything stopped and silent until
+    // it closes
+    void openMenu();
+    bool menuOpen() const { return menu_.isOpen(); }
+    // A key, a pad's button or a click while it is open
+    void menuKey(const platform::KeyPress& press);
+    // True once, after the menu changed an option (to keep them)
+    bool takeSettingsChanged();
+    // The menu's last line was chosen: the program ends (or goes back to
+    // the launcher)
+    bool wantsQuit() const { return wantsQuit_; }
+    // What the menu draws finer than the game's pixels (the pad's
+    // picture), or nullptr; and its version
+    const platform::RgbFrame* frameOverlay() const { return menu_.overlay(); }
+    int frameOverlayVersion() const { return menu_.overlayVersion(); }
+
+    // The picture shown (with the menu over it while it is open)
     const platform::IndexedFrame& frame();
     // For the tests: the song `id` (SND) of the scenes' music, or else of the game's (MIDISND.DAT), played through
     // by the Sound Blaster Pro's chip, as stereo samples at FmMusic::kRate
     // (empty without its files or that song)
     std::vector<int16_t> renderSong(int id) const;
+    // For the tests: the speaker's sound `id` (of NISIBM.DAT, or else of
+    // IBMSND.DAT) played through, as stereo samples at SpeakerSound::kRate
+    std::vector<int16_t> renderSpeaker(int id) const;
     // The copy that was opened
     const GameFiles& files() const { return files_; }
     // What happened since the last call, for the program's log
@@ -74,9 +110,23 @@ public:
 
 private:
     void run();
-    // The scene shown when level `finished` is over, before the next one
-    // (1289:000e; in the scenes' task)
-    void playLevelScene(int finished);
+    // The picture of the game, without the menu
+    const platform::IndexedFrame& gameFrame();
+    // The sound's devices that can play (their files read)
+    std::array<bool, kSoundDevices> usableDevices() const;
+    // The game's sounds, by the device playing
+    SoundSources soundSources();
+    // The music by the device chosen (or the one that can), and the volumes
+    void applySound();
+    void applyVolumes();
+    void menuAction(GameMenu::Action action);
+    // The scene to show when level `finished` is over and `next` begins
+    // (1289:0120; 0: none). It counts the Princess's scenes shown
+    int levelScene(int finished, int next);
+    // That scene, before the next level (1289:0274; in the scenes' task)
+    void playLevelScene(int scene);
+    // The scene 6 in level 8 (OVL14 2fcd:007c; in the scenes' task)
+    void playVisionScene(const VisionPrince& prince);
     // After it (or with none): the next level begins
     void beginNextLevel();
     bool beginPlay(int level, std::string& error);
@@ -87,9 +137,26 @@ private:
     GameFiles files_;
     DatFile nis_;
     DatFile trans_;
-    DatFile music_;    // the scenes' music: NISMIDI.DAT (Sound Blaster) or NIS3VC.DAT (General MIDI)
+    DatFile nisMidi_;  // the scenes' music for the Sound Blaster Pro: NISMIDI.DAT
+    DatFile nis3vc_;   // for General MIDI: NIS3VC.DAT
+    const DatFile* music_ = nullptr;   // the one played
     FmMusic fm_;       // the Sound Blaster Pro's FM chip
-    bool fmOn_ = false;
+    bool fmReady_ = false;    // its driver, instruments and songs read
+    bool midiReady_ = false;  // NIS3VC.DAT read, and a synthesizer
+    bool fmOn_ = false;       // the music played by it
+    DatFile nisIbm_;          // the PC speaker's: NISIBM.DAT, the scenes' songs
+    DatFile ibmSnd_;          // IBMSND.DAT, the game's sounds and songs
+    SpeakerSound speaker_;
+    bool speakerReady_ = false;
+    bool speakerOn_ = false;  // the sounds played by it
+    bool soundApplied_ = false;
+    Settings settings_;
+    std::atomic<int> musicVolume_{100};   // read by the sound's thread
+    GameMenu menu_;
+    Font menuFont_;           // FONT 100 of PRINCE.DAT
+    platform::IndexedFrame menuFrame_;
+    bool settingsChanged_ = false;
+    bool wantsQuit_ = false;
     DatFile voices_;   // NISDIGI.DAT: their voices and sounds
     DatFile sounds_;   // DIGISND.DAT: the game's sounds
     DatFile songs_;    // MIDISND.DAT: the game's songs
@@ -106,6 +173,14 @@ private:
     bool startPlay_ = false;   // a key ended the presentation: the game begins
     bool keepSong_ = false;    // the scene before the level ended by itself: its song goes on
     bool inScene_ = false;     // a scene between two levels is shown
+    int8_t princessSeen_ = -1; // DS:016a the last scene of the Princess shown (-1: none yet)
+    bool gameOver_ = false;    // after the scene, the presentation again (the end, or no time left)
+    bool inVision_ = false;    // the scene 6 is shown (level 8), the level goes on after it
+    bool inFlight_ = false;    // the scene 5 is shown (level 14), the level goes on after it
+    // The files whose pictures the scenes between levels also use, and
+    // those of them read
+    DatFile kidFile_, caverns_, ruins_, final_;
+    std::vector<const DatFile*> sceneFiles_;
     bool demoNext_ = false;    // the presentation ended by itself: a demonstration
     bool demoKey_ = false;     // a key in the demonstration: the game begins
     int demoNumber_ = 0;       // DS:2ad8 the last recording played (25-27)

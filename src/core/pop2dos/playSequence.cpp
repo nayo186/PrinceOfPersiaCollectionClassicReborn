@@ -7,8 +7,10 @@ namespace pop2dos {
 void Play::seqtblOffsetChar(int seq)
 {
     // OVL1 037bce: the sequence from its start, if SEQUENCE.DAT has it.
-    // (The shadow first does 037772; the hanging ones 7 and 8 turn round
+    // (The shadow first does 3763:0142; the hanging ones 7 and 8 turn round
     // for some sequences: they come with the guards.)
+    if (char_.charid == 1)
+        flameSeq();
     if (sequences_.resource("SEQS", seq).empty())
         return;
     char_.seqId = uint16_t(seq);
@@ -64,6 +66,11 @@ void Play::playSeq()
             char_.seqStarted = 0;
             break;
         case -17:     // 12dc:04b4: it goes (12dc:1ba2)
+            // (level 14's last image of Jaffar flying up from room 6: to
+            // rooms 7-8, 3c9e:07d6)
+            if (char_.room == 6 && view_.level().area() == Area::Final && char_.seqStarted == 0xf0 &&
+                kid_.alive < 0)
+                jaffarFlees();
             char_.room = 0;
             return;
         case -16:     // 12dc:04bc: the next level

@@ -25,11 +25,25 @@
 #include "core/pop2dos/gameFiles.h"
 #include "core/pop2dos/levelView.h"
 #include "core/pop2dos/programData.h"
+#include "core/pop2dos/speakerSound.h"
 
 namespace pop2dos {
 
 // The keys that move the prince, held down now (the original reads the
 // keyboard's state: arrows or keypad, and Shift).
+// Where the game's sounds come from and what plays them (as the device
+// chosen): the digital ones (DIGISND.DAT; none with the speaker), the songs
+// (MIDISND.DAT, or IBMSND.DAT for the speaker), the FM chip (none: the
+// system's synthesizer) or the speaker; their volumes (0 to 1)
+struct SoundSources {
+    const DatFile* digital = nullptr;
+    const DatFile* songs = nullptr;
+    FmMusic* fm = nullptr;
+    SpeakerSound* speaker = nullptr;
+    float musicVolume = 1;
+    float effectsVolume = 1;
+};
+
 struct HeldControls {
     bool up = false;
     bool down = false;
@@ -72,6 +86,7 @@ struct Character {
     int16_t picturePalette = 0;// +34 (610b)
     int8_t byte38 = 0;         // +38 from its record (+0d)
     int8_t opponent = -1;      // +39 the slot of its opponent (-1: none)
+    int8_t flicker = 0;        // +3a a flame's flicker (3e49:150a), counting down
 };
 
 class Play {
@@ -118,17 +133,39 @@ public:
     int nextLevel() const { return levelOver_ ? nextLevel_ : 0; }
     // The level just finished
     int number() const { return number_; }
+    // Level 8's room 9, the sword taken: the scene 6 is due (12dc:12ca);
+    // the frames go on after afterVision()
+    bool visionDue() const { return visionDue_; }
+    void afterVision();
+    // Level 14's room 2, the prince at the tower's edge: the scene 5 is due
+    // (2bda:045c); the frames go on after afterFlight()
+    bool flightDue() const { return flightDue_; }
+    void afterFlight();
+    // Where the prince is (Char DS:5b36: x, y, looking right)
+    int kidX() const { return kid_.x; }
+    int kidY() const { return kid_.y; }
+    bool kidFacingRight() const { return kid_.direction == 0; }
+    // The minutes left (DS:5cd2)
+    int remainingMinutes() const { return remainingMinutes_; }
+    // The prince is dead with no time left: the game is over (12dc:10e8,
+    // once his death's frames are over)
+    bool timeUp() const { return remainingMinutes_ == 0 && kid_.alive >= 7; }
     // After nextLevel(): that level begins. False, with a reason, if it
     // cannot (the same one goes on)
     bool beginNextLevel(std::string& error);
     // For the developers: the level over at its next frame, as if its exit
     // were taken (its scene, then the next)
     void finishLevel() { nextLevel_ = int16_t(number_ + 1); }
+    // For the developers: that many minutes left
+    void setRemainingMinutes(int minutes) { remainingMinutes_ = int16_t(minutes); }
+    // For the developers: the prince with that many hit points (and most)
+    void setHitPoints(int count) { hitPoints_ = kid_.hitPoints = kid_.maxHitPoints = int8_t(count); }
 
     // The game's sounds: the digital ones (DIGISND.DAT), the songs (MIDISND.DAT)
     // and the FM chip that plays them (null: the system's MIDI synthesizer);
     // any may be null. They must outlive the game
-    void setSounds(const DatFile* digital, const DatFile* songs, FmMusic* fm);
+    // (another device: the song playing goes on by it from where it was)
+    void setSounds(const SoundSources& sources);
     // Every sound stops
     void stopSounds();
 
@@ -144,9 +181,11 @@ private:
     // What is known of the walls of a row near Char (OVL1 03a1cc): for each
     // column, whether his sides are inside its wall, and its room (-1: not
     // looked at)
+    // (no room at first, as 03a0be leaves them: the game keeps those of
+    // the level before, which are never the rooms outside, 0)
     struct RowCollision {
         std::array<uint8_t, 10> flags{};
-        std::array<int8_t, 10> room{};
+        std::array<int8_t, 10> room{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     };
 
     // ---- play.cpp: the level, the frame, the rooms ----
@@ -167,13 +206,22 @@ private:
     bool isDeadFrame(int frame) const;      // 12dc:1ac2
     void areaSong();                        // 1dee:001c
     void areaFrame();                       // 1e78:11e2: the area's own step (the rooftops': 2bda:0232)
+    void splash();                          // 2bda:0068: Char falling in the harbour's water
+    void startSplash();                     // 2bda:0370
+    void harbourArrows();                   // 3bda:0240: off the right of room 15, the archers
+    bool arrowsFrame();                     // its steps, the frames stopped (false: none)
+    void drawSplash(Canvas& canvas);        // 2bda:0482: its picture, over Char
+    int splashLine() const;                 // 2bda:0190: where Char's picture ends in the water (0: not)
     void exitRoom();                        // OVL1 03623a
     int leaveRoom();                        // OVL1 03668e
+    void ruinsLoop();                       // 3c59:0198 (level 6)
+    void falseWallSeen();                   // 3d56:02f8 (OVL6 03d858)
     void goToRoom(int side);                // OVL1 036604
     void enterRoom(int room);               // 1000:0e72, 1790:0026
     void loadFrameToObj();                  // 1170:09b6
     void setCharCollision();                // OVL1 03a8ae
     void clipCharTop(Rect& rect);           // 12dc:15ae
+    void ruinsClip(Rect& rect);             // 3c59:0000 (ruins)
     void drawFrame();                       // 1e78:0a30
     void drawPeople(Canvas& canvas);        // 1790:0ee0
     void drawChar(Canvas& canvas);          // 1790:0ee0 (Char)
@@ -202,6 +250,11 @@ private:
     bool specialRoom(int room) const;       // 03f688: level 4's far-seeing rooms
     void setSpecialTimer(int slot, int value);   // 03f6ee
     void resetRiseCount(int slot);          // 03f6b0
+    void skeletonsShake(int row, int room); // 03f724 (3e49:1294)
+    int flameParried();                     // 03fa10 (3e49:1580): the sequence (-1: none)
+    void flamePicture();                    // 3e49:150a (03f99a)
+    int flameBob();                         // 3e49:15f6 (03fa86): how far it moved down
+    void flameGoesOut();                    // 03fa5c
     bool flameInRoom();                     // DS:5b7c == 10
     void startSpecial(int at);              // 03f7b8: a skeleton from its record
     int deadPose(int levelKind) const;      // 03e512
@@ -214,6 +267,39 @@ private:
     bool specialMind();                     // 03f55c: true if it did its part
     // The ruins' overlay (3e49, OVL9): the heads
     int startHead(int at);                  // 03e8aa: its first sequence
+    // The flying heads and the snakes of the ruins (playHeads.cpp, OVL9)
+    bool oppFightable() const;              // the prince alive, not leaving by the door
+    void headMind();                        // 3e49:0e0a (03f29a)
+    int headPath();                         // 03e554: the way to him (−1 stopped, 0-3, 4)
+    bool headCanMove(int way);              // 03eb64
+    bool headTurning() const;               // 03f5c6
+    static bool inColumnMiddle(int range, int x);   // 03f5fc
+    static bool inRowMiddle(int range, int y);      // 03f634
+    void headIdle();                        // 03f1ec
+    void headWake(int p);                   // 03efc4 (p: its record + 0x11)
+    void headFace();                        // 03ed58
+    void headStop(int p);                   // 03ec90, 03f038
+    void headFly(int p);                    // 03e944
+    void headBiteCheck(int p);              // 03eef0
+    bool headChase(int p);                  // 03f080
+    void headAway(int p);                   // 03ed94
+    void headBite(int p);                   // 03f116
+    bool headFlee();                        // 3e49:0f24 (03f3b4)
+    int headParried();                      // 3e49:06ac (03eb3c): the sequence
+    bool headBiting();                      // 3e49:1106 (03f596)
+    int headAgainstWall(int distance);      // 3e49:0816 (03eca6): its sequence, or −1
+    int firstWall(int side, int row, int col, int room);   // 1b52:14c2
+    void snakeMind();                       // 3e49:11da (03f66a)
+    void snakeStrike();                     // 03f6ba
+    void snakeTurn(int at);                 // 03f7f8 (at: its record)
+    void snakeWatch(int at);                // 03f904
+    void snakeSaved(uint8_t* record);       // 3e49:166a (03fafa)
+    void headOnFace();                      // OVL9 03e492
+    void swordAgainstWall();                // OVL1 03ad7e (3ab1:026e): in a fight, out of a wall
+    void gateAgainstGuard();                // OVL1 03ab78 (3ab1:0068): a guard out of a closed gate
+    void outOfGate();                       // OVL1 03acf0: to the nearer side of the gate
+    int wallDistanceBack(int col, int room, uint8_t type);  // OVL1 03afbe (99: none)
+    bool tileStops(uint8_t type);           // OVL1 03a406
     void playGuards();                      // 1e78:07ec
     void guardAlive();                      // 12dc:1258
     void clearControls();                   // OVL1 036aae
@@ -224,7 +310,8 @@ private:
     // ---- playSound.cpp: the sounds ----
     struct Sound {
         std::unique_ptr<DigitalSound> digital;
-        std::unique_ptr<util::MidiSong> song;
+        std::unique_ptr<util::MidiSong> song;   // (the speaker's: its time and marks)
+        std::unique_ptr<SpeakerTune> tune;      // for the speaker (kind 0)
         bool loops = false;                 // its kind's bit 7: it plays again from the start
     };
     int soundRank(int n) const;             // DS:0d5c + n * 3 + 1
@@ -236,7 +323,7 @@ private:
     bool mayReplace(int playing, int wanted) const;   // 1dee:0582
     void playSounds();                      // 1dee:04d0
     void stopSound(int n);                  // 2129:83d2
-    int startSound(int n);             // 1dee:053c
+    int startSound(int n, double fromMs = 0);   // 1dee:053c
     // The level's music (1dee:03cc), after the sounds of each frame: pieces
     // one after the other, each chosen at random among those of the place
     // the prince is in (the level's map DS:56d3, a section a tile; each
@@ -431,7 +518,9 @@ private:
     int random(int n);                      // 2f2e:008c
     Trob* findTrob(int tilepos, int room);  // 1b52:2598
     void addTrob(uint8_t type, int8_t state, int tilepos, int room);   // 1b52:1414
-    bool trobVisible() const;               // 1b52:2620
+    bool trobVisible() const;               // 1b52:2620 (the trob's tile)
+    bool tileVisible(int tilepos, int room) const;   // 1b52:2620
+    bool nthTrob(int n, uint8_t type) const;   // 1b52:25d6: n of that kind moving
     void addRoomTrobs();                    // 1000:0b78
     void animateTiles();                    // 1b52:0006
     void animateTile(int index);            // 1b52:0096
@@ -476,6 +565,187 @@ private:
     // (1b52:0f5a with 1b52:0f16)
     void drawFrontOver(const Rect& rect);
 
+    // playBridge.cpp: the rope bridge of level 5 (overlay 12, 2fcd)
+    bool onBridgeRooms() const;             // Char in level 5's rooms 10, 7 or 12, not on row 0
+    int bridgeCol(int col, int room) const; // 2fcd:0164
+    bool charOnPlank();                     // 2fcd:0408
+    void sagOnPlank();                      // 2fcd:050c
+    bool endGateMoving();                   // 2fcd:03a6
+    bool kidOnBridge();                     // 2fcd:0194
+    bool guardOnBridge();                   // 2fcd:0206
+    void bridgeCreaks(bool kidOn, bool guardOn);   // 2fcd:0454
+    void bridgeBreaks(bool kidOn, bool guardOn);   // 2fcd:001e
+    void bridgeFrame();                     // 2fcd:0000
+    // Entering `room` from `before`: the creaks and the count start again
+    // (2fcd:0426)
+    void bridgeRoomEntered(int room, int before);
+    bool bridgeHoldsGuard();                // 2fcd:023c
+    bool oppAtBridgeStart();                // 2fcd:035e
+    bool bridgeLetsAdvance() const;         // 2fcd:03d2
+    bool skeletonOnBridge();                // 2fcd:0286
+    void plankTrob(int tile, int room);     // 2fcd:0742
+    void animatePlank();                    // 2fcd:0588
+    void plankFalls(int tile, int room);    // 2fcd:094a
+    void plankMove();                       // 2fcd:08f6
+    void drawPlank(Canvas& canvas, const Mob& mob);   // 2fcd:0782
+
+    // playTemple.cpp: level 13's blue flame (overlay 13)
+    bool inFlameRoom(int room) const;       // level 13's room 4
+    void templeFlame();                     // 2fcd:040a: the flame's next picture (tile 0x2b)
+    void flameRoomFrame();                  // 2fcd:0236: the prince near it, burning, his shadow rising
+    void shadowSeparates();                 // 2fcd:02e4
+    void flameShadowMind();                 // 2fcd:0078: the shadow's own way
+    void shadowRejoins();                   // 2fcd:0000: back at the body, the prince lives again
+    bool shadowInRoom() const;              // 2fcd:03ca: a shadow among the room's
+    void drawBurning(Canvas& canvas);       // 2fcd:05fc: the flame over the prince burning
+    void removeChar();                      // 12dc:1ba2: Char leaves the room
+
+    // playFinal.cpp: level 14 (overlay 8) and the prince's flame (OVL1 3763)
+    void finalFrame();                      // 2bda:03c6 (03c166)
+    void finalKid();                        // 03c310
+    void finalClip(Rect& rect);             // 2bda:0330
+    int finalLeaveSide();                   // 2bda:02e4: the room shown follows Jaffar falling (-1: no)
+    void ghostsAppear(int count);           // 03bec6
+    void ghostAppears(int row, int col);    // 03bf5a
+    void ghostDying();                      // 2bda:0054
+    void jaffarMind();                      // 2bda:0694
+    void jaffarImage();                     // 03cdba: room 6
+    void imagesLeave();                     // 2bda:06ae
+    void jaffarFlees();                     // 3c9e:07d6
+    void jaffarSaved(uint8_t* rec);         // 3c9e:06a4: his record
+    void jaffarPillars();                   // 03cf26: rooms 7-8
+    void jaffarToward();                    // 03c534
+    void jaffarAway();                      // 03c600
+    bool jaffarReaches();                   // 03c660
+    void jaffarThrows();                    // 03c4c8
+    void kidBurns();                        // 03cd58
+    bool kidOnSide(int side, int pillar);   // 03d142
+    void jaffarWay(uint8_t* p);             // 03c764 (p: his record + 0x11)
+    int pillarArrive(uint8_t* p);           // 03c7be
+    int pillarWay0(uint8_t* p);             // 03c892
+    int pillarWay1(uint8_t* p);             // 03c9ea
+    int pillarWay2(uint8_t* p);             // 03cb12
+    int pillarWay3(uint8_t* p);             // 03cc2e
+    int flameSword();                       // 3d56:068a
+    void throwFire();                       // 03dd2a
+    void fireAgainstWall();                 // 03db60
+    void fireMove();                        // 2bda:1ed0
+    void fireHitsJaffar();                  // 2bda:1cea
+    void drawFire(Canvas& canvas, Mob& mob);   // 2bda:1be6
+    void finalRoomEntered(int id);          // 2bda:1494 / 1708: the songs
+    void sparkleTrob(int tile, int room);   // 3d56:01a2 / 03d4
+    void animateSparkle();                  // 2bda:17ac / 19b4 (tiles 0x29, 0x2a)
+    void animateBlink();                    // 2bda:162a (tile 0x28)
+    void animateGlint();                    // 2bda:15a2 (tile 0x1f)
+    void turnCount();                       // 3763:0078
+    void turnGlow();                        // 3763:01fc
+    static bool glowFrame(int count, int frame);   // 3763:045e
+    bool flameStrong() const;               // 3763:04ae
+    void leaveBody();                       // 3763:0264
+    int bodySlot();                         // 3763:03cc
+    int bodyDistance();                     // 3763:040c
+    int flameCrouch();                      // 3763:000a
+    void backInBody();                      // 3763:04ce
+    void flameDies();                       // 3763:0344
+    void drawRisingGuard(Canvas& canvas);   // 3c9e:08d2 (OVL8 03d2b2)
+    void dyingFrames();                     // OVL1 038572
+    void flameSeq();                        // 3763:0142
+    void flameColours();                    // 3763:0192
+    void drawFlame(Canvas& canvas);         // 3763:052e
+
+    // playSpikes.cpp: the spikes (tile 2, segment 2047)
+    void addSpikesMob(int tilepos, int room, uint16_t image);
+    Mob* spikesMob(int row, int room);      // 2047:0418
+    void spikesEntered(int tilepos, int room);   // 2047:0226
+    static int spikesState(uint16_t modifier);   // 2047:045e
+    int swordWidth();                       // OVL1 03aa06
+    void spikesNear();                      // 2047:01aa
+    void spikesOut(int tilepos, int room);  // 2047:0532
+    void spikesHit();                       // 2047:009c
+    void spikesKill();                      // 2047:02aa
+    void spikesMove();                      // 2047:048c
+    void areaTraps();                       // 1e78:0731, 090d
+
+    // playCaverns.cpp: the caverns' darts (overlay 4)
+    void shootDart(int tilepos, int room);  // 3bda:04d0 (tile 0x24)
+    void animateDartHole();                 // 3bda:017c
+    void dartMove();                        // 3bda:02ac (kind 2)
+    void dartsHit();                        // 3bda:01f4
+    void dartHurts();                       // 3bda:0422
+    void drawDart(Canvas& canvas, const Mob& mob);   // 3bda:01a2, 1790:1d4e
+
+    void pitBubble(int at, CavernPool& pool);   // 3bda:0ab6
+    void pitStart(CavernPool& pool, int kind);   // 3bda:097c
+    void pitEntered(int tilepos, int room); // 3bda:0a54 (tile 0x17)
+    void animatePit();                      // 3bda:05ae
+    CavernPool* pitAt(int room, int col, int row);   // 3bda:0844
+    void pitTrap();                         // 3bda:06e6
+    void pitSinks();                        // 3bda:0754
+    CavernPools pools_;                     // DS:2b6c
+
+    // playFloors.cpp: the floors of the ruins and the temple that give way
+    void addMob(const Mob& mob);            // 1b52:19a2
+    void ruinsFloorFalls();                 // 3c59:0126 (tile 0xf)
+    void templeFloorStood();                // 3c9e:09f8 (tile 0x1a)
+    void templeFloorKnocked();              // 3c9e:0a3e
+    void templeFloorCrumbles(int tilepos, int room);   // 3c9e:0a7a
+    void crumbleMove();                     // 3c9e:09c0 (kind 0xa)
+    void drawCrumble(Canvas& canvas, Mob& mob);   // 3c9e:07d2, 3c59:0f5e
+
+    // playWalls.cpp: the temple's sliding walls (overlay 7, tile 0x19)
+    Mob* slidingWall(int room, int row);    // 3c59:0526
+    void wallButton(int how, int tilepos, int room);   // 3c9e:06ee (3c59:0b3e)
+    bool wallRowSolid(int width, int rowDelta);   // 3c59:0252
+    bool wallBlocked();                     // 3c59:0214
+    void wallMove();                        // 3c59:07d4 (kind 6)
+    void wallPushesKid();                   // 3c59:027a
+    void wallPushes();                      // 3c59:056c
+    int wallEdge(int row, int room, bool left);   // 3c59:0368
+    bool wallAt(int margin);                // 3c9e:0630
+    bool wallNextToSpikes();                // 3c9e:05be
+    int wallNearChar();                     // 1b52:14fc
+    void wallCollisions(RowCollision& row, int number);   // 3c80:01a2
+    void drawWall(Canvas& canvas, Mob& mob);   // 3c59:0084, 02d6
+
+    // playBlades.cpp: the blades of the ruins and the temple (overlay 5)
+    void animateBlades();                   // 3bda:0000 (tile 0xd)
+    void bladesNear();                      // 3bda:00b2
+    void bladesStart(int tilepos, int room);   // 3bda:0412
+    bool bladesCutRect(Rect& rect);         // 3bda:0264, 02f8
+    void bladesCut();                       // 3bda:0118
+    bool bladesShut();                      // 3bda:0380, 03f2
+    void drawSpikes(Canvas& canvas, Mob& mob);   // 2047:0008, 038c
+
+    // playDesert.cpp: level 2's desert (overlay 3)
+    void desertRoomEntered(int room);       // 2bda:0380, 14b3:06b4 → 2bda:0770
+    void showDesertSand();                  // what its room 1 is drawn with
+    void desertFrame();                     // 2bda:0170
+    void beachSong();                       // 2bda:0000
+    void desertColours();                   // 2bda:011a
+    static bool isStepFrame(int frame);     // 2bda:032a
+    void desertKid();                       // 2bda:020a
+    uint16_t doorModifier();                // DS:2fa0: room 1's door
+    void desertDoorCount();                 // 2bda:002a
+    int sandSpot(int state, int tile, int room);   // 2bda:0a18
+    int stepOnSpot(int tile);               // 2bda:099e
+    void stepOnSpotsFalling();              // 2bda:09ee
+    void animateSpot();                     // 2bda:07ce (tile 0x1e)
+    void animateDesertDoor();               // 2bda:0538 (tile 4)
+    void animateWaves();                    // 2bda:0658, 06e4 (tiles 0x1d, 0x1c)
+    void drawSplashInSea(Canvas& canvas);   // 2bda:0478
+
+    // playCarpet.cpp: level 5's flying carpet (overlay 11)
+    void carpetRoomEntered(int room);       // 2fcd:0000 / 0012
+    bool hatchOpen();                       // 2fcd:06ce
+    int hatchButton(int tile, int room);    // 2fcd:0786: a button and the hatch (its new state, -1)
+    void animateHatch();                    // 2fcd:0676 (tile 0x1b)
+    bool carpetUnder();                     // OVL1 038400: crouched on the carpet
+    void carpetSits();                      // 2fcd:05e8
+    void carpetFrame();                     // 2fcd:04fa: sitting on it (frame 0x127)
+    int carpetStep() const;                 // 2fcd:0360
+    static constexpr int kCarpetWaves = 0x1c46;   // the prince's dy on each step
+    void drawCarpet(Canvas& canvas);        // 2fcd:044a, 023a
+
     // playStatus.cpp: the bar at the bottom
     void countTime();                       // 1000:0d5a
     void showMessage(const std::string& text);  // 1790:204c
@@ -502,9 +772,10 @@ private:
     Character opp_;                         // DS:5af6 the opponent of Char
     std::array<Character, 5> slots_{};      // DS:5b76 the others of the room shown
     std::array<int8_t, 2> guardColours_{};  // DS:5d08 the colours in rows 2 and 3 (0: none)
-    const DatFile* digitalSounds_ = nullptr;
-    const DatFile* songSounds_ = nullptr;
-    FmMusic* fm_ = nullptr;
+    SoundSources sources_;
+    // Ours: the song line's device stops; the end of the line playing `n`
+    void stopSongOut();
+    int* lineOf(int n);
     std::map<int, Sound> soundCache_;
     int pendingSound_ = -1;                 // DS:087e
     int playingSound_ = -1;                 // DS:0882
@@ -538,6 +809,8 @@ private:
     int objSet_ = 2;
     int8_t objDirection_ = 0;
     int16_t objX_ = 0, objY_ = 0;
+    int16_t kidObjX_ = 0, kidObjY_ = 0;     // the prince's drawing this frame (for 03e492)
+    int16_t kidObjImage_ = -1;
     // Its sides (OVL1 03a8ae: DS:6112-611e)
     int16_t objHeight_ = 0;                 // 6112
     int16_t charWidth_ = 0;                 // 6114
@@ -583,6 +856,17 @@ private:
     uint8_t trobKind_ = 0;                  // DS:6b72
     std::vector<Mob> mobs_;                 // DS:6186 (how many), 293e
     Mob mob_;                               // DS:6662
+    int16_t bridgeCount_ = 0;               // DS:693c the frames both are close on the bridge
+    int16_t bridgeState_ = 0;               // DS:693e 1-3 it breaks, -1 broken
+    std::array<int8_t, 9> bridgeFallen_{};  // DS:693f each column's plank fallen (1 swings, 2 dropped)
+    uint8_t bridgeCreak_ = 0;               // DS:2b78 the planks that creak (bit n: column n + 1)
+    int8_t sandTarget_ = 0;                 // DS:2b6a the spot with the mark (1-5)
+    int8_t sandLastCol_ = -1;               // DS:2b6b the column he stood on last
+    int8_t sandVariant_ = -1;               // DS:14a0 the door's carving (-1: not chosen)
+    bool carpetHere_ = false;               // DS:2b76 level 5's room 3 shown, its carpet
+    int16_t carpetCount_ = 0;               // +3c its frames flying (0: on the floor)
+    int16_t carpetCrash_ = 0;               // +3e crushed against the hatch
+    int16_t flameShadow_ = 0;               // DS:0996 1 the prince died at the blue flame, -1 his shadow rose
     size_t mobIndex_ = 0;                   // DS:66c6
     uint32_t seed_ = 1;                     // DS:2b7a
     bool isLooseShaken_ = false;            // DS:6140
@@ -590,6 +874,14 @@ private:
     // ---- the rest ----
     int16_t knock_ = 0;                     // DS:613e
     int16_t isScreaming_ = 0;               // DS:6142
+    // The splash in the harbour (2bda:005a resets it with the level)
+    int8_t splashOwner_ = -1;               // DS:6936 whose (its slot; −1 none)
+    int8_t arrowsStep_ = 0;                 // 3bda:0240: 0 none, 1 the shout, 2 a pause, 3 the arrows, 4 the last one
+    int arrowsWait_ = 0;                    // the ticks left of the step
+    int arrowsLeft_ = 0;                    // the hit points they still take
+    int8_t splashCount_ = 0;                // DS:6937 its frame (1-7; 8 the end)
+    int16_t splashX_ = 0;                   // DS:6938 its middle
+    bool splashFalling_ = false;            // DS:693a Char was falling (action 9)
     int16_t grabTimer_ = 0;                 // DS:6144
     int16_t featherFall_ = 0;               // DS:5d36
     int16_t upsideDown_ = 0;                // DS:5d38 the frames left with the screen upside down
@@ -603,6 +895,14 @@ private:
     int demoIndex_ = 0;                     // DS:2ac8 those of the frame used
     std::array<uint16_t, 6> demoHeld_{};    // DS:2aca the keys held by each (5: the prince)
     int16_t remainingMinutes_ = 75;         // DS:5cd2
+    bool visionDue_ = false;
+    bool visionDone_ = false;               // DS:2bb2 the scene 6 was seen (only once)
+    bool flightDue_ = false;                // level 14: the scene 5 is due
+    bool finalRoom8Seen_ = false;           // DS:2bb4 level 14's room 8 was shown
+    int16_t turnCount_ = 0;                 // DS:5cbe the prince's turns one after the other
+    uint8_t sparkle6_ = 0, sparkle78_ = 0;  // DS:2b74, 2b75 the crystals' next sparkle
+    int16_t fireWidth_ = 0;                 // DS:0842 the fire ball's width
+    int custSeen_ = -1;                     // the CUST room of the room shown last
     int16_t minuteTicks_ = 0x2cf;           // DS:5cea the frames left of this minute
     bool showTime_ = false;                 // DS:5cd0 the time left is to be shown
     std::string message_;                   // in the bar
@@ -613,6 +913,13 @@ private:
     int8_t hitPoints_ = 3;                  // DS:6b71
     int frameCount_ = 0;
     int soundTicks_ = 0;                    // the ticks played (60 a second), for the sounds' ends
+    // Ours: the song playing (of soundCache_), whether it loops, and the
+    // tick it began at, to go on with it on another device
+    const util::MidiSong* songPlaying_ = nullptr;
+    int songPlayingId_ = -1;
+    bool songLoops_ = false;
+    bool songIsMusic_ = true;               // a song or the music, not a sound: the music's volume
+    int songStarted_ = 0;
     bool pressedBefore_ = false;
     std::string lastLog_;
 };

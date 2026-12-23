@@ -117,7 +117,7 @@ void Play::loadRoomGuards()
             byte(0xf) = uint8_t(levelKind);
         const int kind = int8_t(byte(0xf));
         char_ = Character{};
-        char_.charid = kind >= 0 && kind < 10 ? program_->signedByte(0x96 + kind) : 2;
+        char_.charid = kind >= 0 && kind < 12 ? program_->signedByte(0x96 + kind) : 2;
         // 1a63:0066: their pictures (not the prince's own nor the levels
         // whose guards are his shadows)
         if (levelKind != 5 && levelKind != 6 && char_.charid != 11 && char_.charid != 0 && char_.charid != 6)
@@ -171,6 +171,9 @@ void Play::loadRoomGuards()
                     char_.direction = int8_t(char_.x < kid_.x ? 0 : -1);
                 }
             } else if (char_.charid == 7 || char_.charid == 8 || char_.charid == 11) {
+                // (DS:5ac7 is not cleared before it: still the 0xff of the
+                // one loaded before, alive)
+                char_.alive = -1;
                 seq = startHead(at);
             } else if (char_.charid == 6) {
                 seq = 2;
@@ -300,6 +303,10 @@ bool Play::saveGuard()
                 }
                 if (level.at(0x441e) == 7)
                     level.at(at + 0xf) = 7;
+            } else if (char_.charid == 11) {
+                snakeSaved(&level.at(at));
+            } else if (char_.charid == 6) {
+                jaffarSaved(&level.at(at));
             }
         }
     }
@@ -469,6 +476,10 @@ void Play::moveGuardWithKid(int side)
         }
         if (level.at(0x441e) == 7)
             entry[0xf] = 7;
+    } else if (char_.charid == 11) {
+        snakeSaved(entry.data());
+    } else if (char_.charid == 6) {
+        jaffarSaved(entry.data());
     }
     if (to != 0)
         addGuardEntry(entry, to);
@@ -541,10 +552,11 @@ void Play::playGuards()
                 if (char_.action == 9) {
                     char_.currRow = int8_t(yToRow(char_.y));
                 } else {
-                    // (3ab1:026e and 0068: the sword fight, with them)
+                    swordAgainstWall();    // 3ab1:026e
+                    gateAgainstGuard();    // 3ab1:0068
                     checkAction();
                     checkPress();
-                    // (the areas' traps come with them)
+                    areaTraps();
                 }
             }
         }
@@ -847,6 +859,9 @@ void Play::drawGuards(Canvas& canvas)
             continue;
         char_ = slots_[i];
         drawChar(canvas);
+        // (1170:108a with 12dc:1cc2: a flame's flicker and bobbing kept)
+        slots_[i].y = char_.y;
+        slots_[i].flicker = char_.flicker;
     }
     char_ = kid_;
 }

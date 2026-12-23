@@ -72,8 +72,13 @@ void Play::doFall()
         land();
         return;
     }
-    // On a loose floor, which falls with him (1b52:184e, 3c59:0126,
-    // 3c9e:0a3e: with the things that move)
+    // On a floor that gives way, which falls with him (OVL1 037c56)
+    if (type == 0xb)
+        shakeLoose(char_.fallY);
+    else if (type == 0xf)
+        ruinsFloorFalls();
+    else
+        templeFloorKnocked();
     if ((char_.fallY > 0x20 || char_.slot != 10) && char_.charid != 1)
         takeHp(100);
     char_.fallY = int8_t(char_.fallY / 2);
@@ -95,13 +100,20 @@ void Play::land()
     bool dead = false;
     int seq;
     int landSound = -1;
-    if (getTileAtChar() != 0x17 && currTile_ != 0x18) {
+    const bool pit = getTileAtChar() == 0x17 || currTile_ == 0x18;
+    if (!pit) {
         const int distance = distanceToEdgeWeight();
         const uint8_t front = getTileInfrontofChar(1);
         if (char_.charid != 7 && char_.charid != 8 && (tileIsOpen(front) || tileIsLoose(front)) && distance < 0xb)
             char_.x = int16_t(charDxForward(distance - 0xd));
         if (char_.alive >= 0)
             dies = true;
+    }
+    if (pit) {
+        // (3bda:0754: in a pit he sinks)
+        if (view_.level().area() == Area::Caverns)
+            pitSinks();
+        return;
     }
     if (char_.fallY < 0x16 || char_.charid == 1) {
         if ((char_.charid < 2 && char_.sword != 1) || char_.charid == 6 || char_.charid == 1) {
@@ -177,8 +189,7 @@ void Play::deadBodyPlace()
 void Play::checkOnFloor()
 {
     // 12dc:09f8: nothing under his feet (not on the rooftops while he
-    // climbs onto the ship, 2bda:0aa0; the temple's 2c59:0a80: with its
-    // tiles)
+    // climbs onto the ship, 2bda:0aa0)
     if ((frameFlags_ & 0x40) == 0 || char_.charid == 10)
         return;
     uint8_t type = getTileAtChar();
@@ -188,6 +199,8 @@ void Play::checkOnFloor()
     if (tileIsOpen(type) || (type == 0x1e && (currModifier_ & 0xf) < 2)) {
         if (view_.level().area() == Area::Rooftops && char_.room == 0x13 && char_.seqStarted == 0x3b)
             return;
+        if (view_.level().area() == Area::Temple && wallAt(0x10))
+            return;   // (3c9e:0630: on a sliding wall)
         if (char_.charid == 0xb) {
             char_.x = int16_t(charDxForward(distanceToEdgeWeight() - 0x2a));
             return;
@@ -260,9 +273,13 @@ void Play::startFall()
             }
         }
     }
-    if (view_.level().area() == Area::Desert)
+    if (view_.level().area() == Area::Desert) {
+        // (into the sea: the spots of his columns sink, 2bda:09ee; dead)
         seq = 0x1b;
-    else if (char_.charid == 0 && featherFall_ != 0 && char_.seqStarted != 0xe4)
+        stepOnSpotsFalling();
+        if (char_.charid == 0 || char_.charid == 1)
+            deathKind_ = 8;   // (12dc:0794)
+    } else if (char_.charid == 0 && featherFall_ != 0 && char_.seqStarted != 0xe4)
         seq = 0xe4;
     seqtblOffsetChar(seq);
     playSeq();

@@ -11,7 +11,17 @@ void Play::control()
     // OVL1 03804c: by Char's frame
     const int frame = char_.frame;
     if (char_.alive >= 0) {
-        // (dead: 037974 with the guards)
+        // dead: the prince looks for another opponent; the prince's flame
+        // dead, he is his body again (3763:0344); level 14's room 3, its
+        // guards (2bda:0054)
+        if (char_.charid != 0 && char_.slot == kid_.opponent)
+            kid_.opponent = int8_t(findOpponent(1));
+        if (char_.charid == 1) {
+            if (char_.alive > 6)
+                flameDies();
+        } else if (char_.room == 3 && view_.level().area() == Area::Final && char_.charid == 2) {
+            ghostDying();
+        }
         return;
     }
     const int action = char_.action;
@@ -48,16 +58,24 @@ void Play::control()
         // (03824e: the desert's sand, with its tiles)
     } else if (frame >= 0xd9 && frame <= 0xe2) {
         // (038942: the stairs of the level door, with the doors)
+    } else if (frame == 0x127) {
+        carpetFrame();   // (3fcd:04fa)
+    } else if (isDeadFrame(frame) || (frame > 0xb2 && frame < 0xb8)) {
+        dyingFrames();
+    } else if (frame >= 0x110 && frame <= 0x119) {
+        if (view_.level().area() == Area::Final)
+            throwFire();   // (2bda:1f8a, the final level's overlay)
     } else if (frame == 0x2c || frame == 0x1a) {
         releaseArrows();
     }
-    // (the dying frames: 038572; 0x127 and 0x110-0x119: other overlays)
 }
 
 void Play::controlStanding()
 {
-    // OVL1 038644 (the temple's and the final level's 03782c: with their
-    // tiles)
+    // OVL1 038644 (in the temple and the final level, first his turns'
+    // colours: 3763:01fc)
+    if (view_.level().area() == Area::Temple || view_.level().area() == Area::Final)
+        turnGlow();
     bool handled = false;
     if (ctrlShift_ == -1 && pickup()) {
         handled = true;
@@ -171,9 +189,16 @@ bool Play::pickupItem()
     currTilepos_ = savedPos;
     tileCol_ = savedCol;
     tileRow_ = savedRow;
-    if (item == 0x16) {
-        // (level 8's room 9, where the sword is taken in a scene: DS:2bb2,
-        // with that level's things)
+    if (item == 0x16 && number_ == 8 && char_.room == 9 && !visionDone_) {
+        // OVL1 038c7e: level 8's room 9 before its scene (DS:2bb2): a step
+        // back, the sequence 0xed and its song; the scene 6 comes at its
+        // frame 0xb9 (the sword is taken after it)
+        char_.x = int16_t(charDxForward(-0x0E));
+        if (char_.direction == -1)
+            char_.x = int16_t(charDxForward(2));
+        seqtblOffsetChar(0xED);
+        song(0xFE);
+    } else if (item == 0x16) {
         seqtblOffsetChar(0x5b);
         takeItem(-1);
         swordKind_ = int8_t(swordKind);
@@ -205,15 +230,22 @@ void Play::takeItem(int kind)
 
 void Play::controlCrouched()
 {
-    // OVL1 038400 (level 5's room 3: 3fcd:05e8, with its things)
+    // OVL1 038400: in the ruins, crouched before a false wall, it shows
+    // what it is (3d56:02f8); on level 5's carpet, he sits on it (3fcd:05e8)
+    if (view_.level().area() == Area::Ruins)
+        falseWallSeen();
+    if (carpetUnder()) {
+        carpetSits();
+        return;
+    }
     if (char_.seqStarted == 0x6f || pickup()) {
         ctrlShift_ = int8_t(releaseArrows());
         return;
     }
     int seq = -1;
     if (ctrlDown_ == 0) {
-        // (DS:4406: an area's low ceilings, 3bda:0380)
-        if (!underGate())
+        // (not under closed blades, DS:4406 and 3bda:0380)
+        if (!underGate() && !(view_.level().usesPictures(3) && bladesShut()))
             seq = 0x31;
         else if (ctrlForward_ < 0)
             seq = 0x4f;
@@ -261,7 +293,9 @@ bool Play::underGate()
 
 void Play::controlTurning()
 {
-    // OVL1 03899a (the temple's 03782c: with its tiles)
+    // OVL1 03899a (turning round again, his turns' colours: 3763:01fc)
+    if (char_.slot == 10 && char_.seqStarted == 5)
+        turnGlow();
     if (char_.frame == 0x30 && ctrlShift_ >= 0 && ctrlForward_ != 0 && ctrlUp_ == 0 && ctrlDown_ == 0) {
         seqtblOffsetChar(0x2b);
         if (char_.charid == 0 && char_.picturePalette != 0)
@@ -407,8 +441,9 @@ void Play::downPressed()
 
 void Play::crouch()
 {
-    // OVL1 0389ee (the shadow: 03763a, with him)
-    seqtblOffsetChar(0x32);
+    // OVL1 0389ee (the flame near its body lies into it: 3763:000a)
+    int seq = char_.charid == 1 ? flameCrouch() : -1;
+    seqtblOffsetChar(seq == -1 ? 0x32 : seq);
     ctrlDown_ = int8_t(releaseArrows());
 }
 
@@ -428,6 +463,12 @@ void Play::backPressed()
         if (distance < limit)
             char_.x = int16_t(charDxForward(distance - limit));
     }
+    // (3763:0078: in the temple and the final level, not in level 14's
+    // rooms 1 and 2, his turns counted)
+    const Area area = view_.level().area();
+    if (area == Area::Temple ||
+        (area == Area::Final && !(number_ == 14 && (char_.room == 1 || char_.room == 2))))
+        turnCount();
     if (char_.seqStarted != 0x47)
         seqtblOffsetChar(5);
 }
@@ -565,6 +606,7 @@ bool Play::canGrabTiles(int frontModifier, int aboveModifier, uint8_t front, uin
 void Play::jumpUp()
 {
     // OVL1 038e44: up to the ledge in front, the one behind, or just up
+    // (a temple's sliding wall within 0x20 of him: straight up)
     ctrlUp_ = int8_t(releaseArrows());
     uint8_t above = getTileAboveChar();
     int aboveModifier = currModifier_;
@@ -572,6 +614,13 @@ void Play::jumpUp()
     int frontModifier = currModifier_ & 0xff;
     if (front == 4)
         frontModifier = 200;
+    int wall = wallNearChar();
+    if (wall != 0 && std::abs(wall - char_.x) > 0x20)
+        wall = 0;
+    if (wall != 0) {
+        jumpStraight();
+        return;
+    }
     if (canGrabTiles(frontModifier, aboveModifier, front, above)) {
         jumpHang(false);
         return;
@@ -676,8 +725,7 @@ void Play::controlHanging()
 
 void Play::climbUp()
 {
-    // OVL1 0390f0 (the temple's 3c9e:0630 and the rooftops' 3c80:0082:
-    // with their tiles)
+    // OVL1 0390f0 (the rooftops' 3c80:0082: with their tiles)
     int seq = 10;
     if (view_.level().number() == 5 && char_.room == 10 && char_.sword != -1) {
         seq = 0xec;
@@ -688,6 +736,8 @@ void Play::climbUp()
     const uint8_t above = getTileAboveChar();
     if (char_.charid != 1 && above == 4 && char_.direction == -1 && (currModifier_ & 0xfffc) <= 0x17)
         seq = 0x49;
+    else if (view_.level().area() == Area::Temple && wallAt(0))
+        seq = 0x49;   // (a sliding wall over the ledge)
     else if (hangsOnShip())
         seq = 0x3b;   // (2bda:0ae2: up onto the ship's deck, and the level ends)
     seqtblOffsetChar(seq);

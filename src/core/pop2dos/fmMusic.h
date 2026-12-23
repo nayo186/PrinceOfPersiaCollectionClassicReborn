@@ -38,8 +38,10 @@ public:
 
     // Starts a song (kept by the caller while it plays), in place of the one
     // playing (2129:2df0: the channels' silences undone, the driver reset);
-    // one that loops plays again from its start when it ends
-    void play(const util::MidiSong* song, bool loops = false);
+    // one that loops plays again from its start when it ends. From `fromMs`
+    // milliseconds on: what the song sets before that point is sent, but
+    // its notes (ours: to go on with a song on another device)
+    void play(const util::MidiSong* song, bool loops = false, double fromMs = 0);
     // True while `song` plays (the game's DS:209e, cleared at its end)
     bool playing(const util::MidiSong* song);
     // Stops the song (2129:2efd: the driver reset)

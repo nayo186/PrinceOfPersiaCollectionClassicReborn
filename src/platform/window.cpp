@@ -293,13 +293,15 @@ HeldKeys heldKeys()
     held.center = state[SDL_SCANCODE_KP_5];
     held.shift = state[SDL_SCANCODE_LSHIFT] || state[SDL_SCANCODE_RSHIFT];
     held.ctrl = state[SDL_SCANCODE_LCTRL] || state[SDL_SCANCODE_RCTRL];
-    // The pad's directional pad (or left stick) and button A
+    // The pad's directional pad (or left stick) and its buttons for Up,
+    // Down, Shift and Ctrl
     const PadKeys pad = padKeys();
     held.up = held.up || pad.up;
     held.down = held.down || pad.down;
     held.left = held.left || pad.left;
     held.right = held.right || pad.right;
     held.shift = held.shift || pad.shift;
+    held.ctrl = held.ctrl || pad.ctrl;
     return held;
 }
 

@@ -20,8 +20,8 @@ constexpr int kPadButtons = 12;
 
 // The key (SDL's key code; 0 none) each button stands for, by PadButton.
 // At first: A Shift, B Enter, Start Esc, Back Space, the left stick F1.
-// The arrow Up and Down and Shift are also held while their button is
-// (padKeys).
+// The arrow Up and Down, Shift and Ctrl are also held while their button
+// is (padKeys).
 void setPadKeys(const std::array<int, kPadButtons>& keys);
 
 // The keyboard's keys the pad stands for.
@@ -31,6 +31,7 @@ struct PadKeys {
     bool left = false;
     bool right = false;
     bool shift = false;     // the button that stands for Shift (A at first)
+    bool ctrl = false;      // a button that stands for Ctrl (none at first)
 };
 
 // Opens the pads' subsystem (after openWindow). False if it cannot.
@@ -42,8 +43,8 @@ bool openGamepads();
 bool gamepadEvent(const SDL_Event& event, int& key, int& button);
 
 // The keys the pad holds down right now: the directional pad or the left
-// stick pushed past half way, and the buttons that stand for Up, Down and
-// Shift (setPadKeys).
+// stick pushed past half way, and the buttons that stand for Up, Down,
+// Shift and Ctrl (setPadKeys).
 PadKeys padKeys();
 
 // A console's pad (the Super Nintendo's): its buttons

@@ -52,11 +52,26 @@ void Play::addTrob(uint8_t type, int8_t state, int tilepos, int room)
         trobs_.push_back({int8_t(tilepos), uint8_t(room), state, type});
 }
 
+bool Play::nthTrob(int n, uint8_t type) const
+{
+    // 1b52:25d6: whether there are n tiles of that kind moving
+    int count = 0;
+    for (const Trob& trob : trobs_)
+        if (trob.type == type && trob.state != -1 && ++count == n)
+            return true;
+    return false;
+}
+
 bool Play::trobVisible() const
 {
     // 1b52:2620: the tile is in the room shown (or shows in it: the last
     // column of the room on the left, the first row of the one below)
-    const int tile = trob_.tilepos, room = trob_.room;
+    return tileVisible(trob_.tilepos, trob_.room);
+}
+
+bool Play::tileVisible(int tile, int room) const
+{
+    // 1b52:2620
     return room == drawnRoom_ || (room == roomL_ && tile % 10 == 9) || (room == roomB_ && tile < 10) ||
            (room == roomBL_ && tile == 9);
 }
@@ -70,7 +85,8 @@ void Play::addRoomTrobs()
     auto look = [&](int room, int tile, bool ownRoom) {
         const uint8_t type = level.tile(room, tile);
         switch (type) {
-        case 2:      // (2047:0226: a thing that falls, with the areas')
+        case 2:      // 2047:0226: bloody spikes are shown
+            spikesEntered(tile, room);
             break;
         case 0xa:    // 1b52:1160: a potion, its bubbles from a random step
             if (ownRoom) {
@@ -90,7 +106,23 @@ void Play::addRoomTrobs()
         case 0x1c: case 0x1d: case 0x1f: case 0x25: case 0x26: case 0x27: case 0x28: case 0x2b:
             addTrob(type, 1, tile, room);
             break;
-        default:     // (0x17, 0x1e, 0x2c and the final level's: the areas')
+        case 0x2c:   // 2fcd:0742: a plank of the level 5 bridge
+            plankTrob(tile, room);
+            break;
+        case 0x17:   // 2bda:0a54: a caverns' pit bubbles
+            if (ownRoom && level.area() == Area::Caverns)
+                pitEntered(tile, room);
+            break;
+        case 0x1e:   // 2bda:0a18: the desert's sand spots rise
+            if (level.area() == Area::Desert)
+                sandSpot(3, tile, room);
+            break;
+        default:
+            // (3d56:01a2 / 03d4: the final level's crystals in rooms 6-8,
+            // bit 12 of their modifier, sparkle)
+            if (level.area() == Area::Final && room >= 6 && room <= 8 &&
+                (level.modifier(room, tile).low & 0x1000) != 0)
+                sparkleTrob(tile, room);
             break;
         }
     };
@@ -129,7 +161,8 @@ void Play::animateTile(int index)
     case 4:
         if (level.area() != Area::Desert)
             animateGate();
-        // (the desert's gate: 2bda:0538, with its overlay)
+        else
+            animateDesertDoor();
         break;
     case 5:
     case 6:
@@ -157,9 +190,49 @@ void Play::animateTile(int index)
         if (view_.level().area() == Area::Rooftops)
             animateWindow();
         break;   // (the other areas' own: their overlays)
-    case 0xd: case 0x17: case 0x1b: case 0x1c: case 0x1d: case 0x1e: case 0x1f: case 0x24: case 0x25:
-    case 0x28: case 0x29: case 0x2a: case 0x2b: case 0x2c:
+    case 0x1b:
+        animateHatch();
+        break;
+    case 0x1c: case 0x1d:
+        if (level.area() == Area::Desert)
+            animateWaves();
+        break;   // (the other areas': their overlays)
+    case 0x1e:
+        if (level.area() == Area::Desert)
+            animateSpot();
+        break;
+    case 0xd:
+        if (level.area() == Area::Ruins || level.area() == Area::Temple)
+            animateBlades();
+        break;
+    case 0x24:
+        if (level.area() == Area::Caverns)
+            animateDartHole();
+        break;
+    case 0x17:
+        if (level.area() == Area::Caverns)
+            animatePit();
+        break;
+    case 0x1f:   // 2bda:15a2: the final level's
+        if (level.area() == Area::Final)
+            animateGlint();
+        break;
+    case 0x28:   // 2bda:162a
+        if (level.area() == Area::Final)
+            animateBlink();
+        break;
+    case 0x29: case 0x2a:   // 2bda:17ac, 19b4
+        if (level.area() == Area::Final)
+            animateSparkle();
+        break;
+    case 0x25:
         break;   // (the areas' own tiles: their overlays)
+    case 0x2b:
+        templeFlame();
+        break;
+    case 0x2c:
+        animatePlank();
+        break;
     default:
         trob_.state = -1;
         break;
@@ -381,7 +454,16 @@ int Play::linkedTile(uint8_t button, int tile, int room, uint8_t type)
             return 1;
         }
         return -1;
-    default:   // (0x19, 0x1b, 0x24: the areas')
+    case 0x1b:   // level 5's hatch (2fcd:0786)
+        return hatchButton(tile, room);
+    case 0x24:   // the caverns' dart hole (3bda:04d0)
+        if ((level.modifier(room, tile).low & 0x800) == 0)
+            shootDart(tile, room);
+        return -1;
+    case 0x19:   // the temple's sliding wall (3c9e:06ee)
+        wallButton(button == 5 ? 2 : 1, tile, room);
+        return -1;
+    default:
         return -1;
     }
 }
@@ -523,7 +605,8 @@ void Play::checkPress()
         if (frame == 0x4f && type == 0xb) {
             shakeLoose(0);           // jumping up, his hands hit it
         } else if (frame == 0x4f && type == 0xf) {
-            return;                  // (3c59:0126: the area's)
+            ruinsFloorFalls();
+            return;
         } else if ((frameFlags_ & 0x40) == 0) {
             type = 0;
         } else {
@@ -540,7 +623,8 @@ void Play::checkPress()
         isLooseShaken_ = true;
         if (type == 0xb)
             shakeLoose(0);
-        // (0xf: 3c59:0126, the area's)
+        else
+            ruinsFloorFalls();
     }
 }
 
@@ -586,13 +670,18 @@ void Play::knockFloors()
 
 void Play::knockRow(int row, int room)
 {
-    // 1b52:191c (0x1a and 0xf: the areas' tiles; with DS:441e = 2, the
-    // guards')
+    // 1b52:191c (with DS:441e = 2, the guards')
     for (int col = 0; col < 10; ++col) {
         const uint8_t type = getTile(room, col, row);
-        if (type == 0xb)
+        if (type == 0x1a)
+            templeFloorKnocked();
+        else if (type == 0xb)
             knockLoose();
+        else if (type == 0xf)
+            ruinsFloorFalls();
     }
+    if (view_.level().at(0x441e) == 2)
+        skeletonsShake(row, room);
 }
 
 void Play::animateLoose()
@@ -767,6 +856,27 @@ void Play::moveMobs()
                 ++mob_.speed;
             mobHitsPeople();
             break;
+        case 0xb:
+            plankMove();
+            break;
+        case 4:    // 2047:048c: spikes
+            spikesMove();
+            break;
+        case 2:    // 3bda:02ac: a caverns' dart
+            if (view_.level().area() == Area::Caverns)
+                dartMove();
+            break;
+        case 0xa:  // 3c59:0e10: a temple floor crumbling
+            crumbleMove();
+            break;
+        case 6:    // 3c59:07d4, 027a: a temple's sliding wall
+            wallMove();
+            wallPushesKid();
+            break;
+        case 0xc:  // 3bda:1ed0: the final level's fire ball
+            if (view_.level().area() == Area::Final)
+                fireMove();
+            break;
         default:   // (the areas' things that fall: their overlays)
             break;
         }
@@ -795,7 +905,8 @@ void Play::looseFall()
     const uint8_t type = getTile(mob_.room, col, mob_.row);
     if (type == 0xb)
         looseHitsLoose();
-    // (0xf: 3c59:0126, the area's)
+    else if (type == 0xf)
+        ruinsFloorFalls();
     if (type == 0xb || type == 0xf || tileIsOpen(type)) {
         mobNextRow();
         return;
@@ -947,6 +1058,32 @@ void Play::drawMobs(Canvas& canvas)
     // drawn as things (1790:1dba: the area's two pictures), with the
     // pieces in front of their tiles over them
     for (Mob& mob : mobs_) {
+        if (mob.kind == 0xb) {
+            drawPlank(canvas, mob);
+            continue;
+        }
+        if (mob.kind == 4) {
+            drawSpikes(canvas, mob);
+            continue;
+        }
+        if (mob.kind == 2) {
+            if (view_.level().area() == Area::Caverns)
+                drawDart(canvas, mob);
+            continue;
+        }
+        if (mob.kind == 0xa) {
+            drawCrumble(canvas, mob);
+            continue;
+        }
+        if (mob.kind == 6) {
+            drawWall(canvas, mob);
+            continue;
+        }
+        if (mob.kind == 0xc) {
+            if (view_.level().area() == Area::Final)
+                drawFire(canvas, mob);
+            continue;
+        }
         if (mob.kind != 0 && mob.kind != 1 && mob.kind != 3)
             continue;   // (the areas' things: their overlays)
         const int height = program_->word(kMobHeight + mob.kind * 2);

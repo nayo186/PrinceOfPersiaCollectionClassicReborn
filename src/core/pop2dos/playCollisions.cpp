@@ -3,6 +3,7 @@
 #include "core/pop2dos/play.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace pop2dos {
 
@@ -87,6 +88,9 @@ void Play::checkCollisions()
     bumpColLeftOfWall_ = bumpColRightOfWall_ = -1;
     if (char_.action == 7 || char_.seqStarted == 0x4e || char_.seqStarted == 0x46)
         return;
+    const bool walls = view_.level().usesPictures(5);   // (DS:440a: the temple's sliding walls)
+    if (walls && slidingWall(char_.room, char_.currRow) && char_.special == 4)
+        return;
     collisionRow_ = char_.currRow;
     moveCollToPrev();
     prevCollisionRow_ = collisionRow_;
@@ -95,6 +99,11 @@ void Play::checkCollisions()
     getRowCollisionData(collisionRow_, currRow_);
     getRowCollisionData(collisionRow_ + 1, belowRow_);
     getRowCollisionData(collisionRow_ - 1, aboveRow_);
+    if (walls) {
+        wallCollisions(currRow_, collisionRow_);
+        wallCollisions(belowRow_, collisionRow_ + 1);
+        wallCollisions(aboveRow_, collisionRow_ - 1);
+    }
     for (int col = 9; col >= 0; --col) {
         if (currRow_.room[col] == -1 || prevRow_.room[col] != currRow_.room[col])
             continue;
@@ -127,7 +136,9 @@ void Play::checkBumped()
         // 03a36a: into a wall in front, looking right
         if (char_.sword == 1 || char_.direction != -1) {
             if (isObstacleAtCol(bumpColLeftOfWall_)) {
-                const int x = leftWallX(tileRow_, tileCol_, tileRoom_);
+                int x = leftWallX(tileRow_, tileCol_, tileRoom_);
+                if (x >= program_->word(0x0d22) && view_.level().usesPictures(5))
+                    x = wallEdge(tileRow_, tileRoom_, true);
                 bumped(-1, x - collRight_);
             }
         }
@@ -135,7 +146,9 @@ void Play::checkBumped()
         // 03a312
         if (char_.sword == 1 || char_.direction != 0) {
             if (isObstacleAtCol(bumpColRightOfWall_)) {
-                const int x = rightWallX(tileRow_, tileCol_, tileRoom_);
+                int x = rightWallX(tileRow_, tileCol_, tileRoom_);
+                if (x < 1 && view_.level().usesPictures(5))
+                    x = wallEdge(tileRow_, tileRoom_, false);
                 bumped(0, x - collLeft_);
             }
         }
@@ -151,7 +164,13 @@ bool Play::isObstacleAtCol(int col)
         row += 3;
     if (row > 2)
         row -= 3;
-    const uint8_t type = getTile(currRow_.room[col], col, row);
+    return tileStops(getTile(currRow_.room[col], col, row));
+}
+
+bool Play::tileStops(uint8_t type)
+{
+    // OVL1 03a406: whether a tile (DS:6132-6133 the place it was read)
+    // stops Char; then where its column begins (DS:2b66)
     bool obstacle = true;
     switch (type) {
     case 0xc:   // 03a872 (the area's own test, with the things)
@@ -175,6 +194,111 @@ bool Play::isObstacleAtCol(int col)
         collisionX_ = roomX(columnLeft(tileCol_), tileRoom_) + 0xe;
     }
     return obstacle;
+}
+
+int Play::wallDistanceBack(int col, int room, uint8_t type)
+{
+    // OVL1 03afbe: as 03af4a from the other side (gates as walls; 99:
+    // no wall)
+    const int x = roomX(columnLeft(col) + 0xe, room);
+    collisionX_ = x;
+    const int kind = wallType(type);
+    if (kind == 0)
+        return 99;
+    if (char_.direction < 0)
+        return program_->signedByte(0x0d48 + kind) - collRight_ + x;
+    return program_->signedByte(0x0d52 + kind) - x + collLeft_ - 0x1f;
+}
+
+void Play::swordAgainstWall()
+{
+    // OVL1 03ad7e: someone fighting (with his sword out, standing or a
+    // head flying) inside a wall or a closed gate is put out of it: a step
+    // back (0x41), or forward out of a gate (0x40); a head turns (0x9e,
+    // 3e49:0816)
+    const bool head = char_.charid == 7 || char_.charid == 8;
+    if (!((char_.action == (head ? 0 : 1) || (head && char_.seqStarted != 0xa4)) &&
+          (char_.alive < 0 || head) && char_.sword == 1 && char_.seqStarted != 0x46))
+        return;
+    auto inWay = [&](uint8_t type) { return tileIsWallLike(type) || (type == 4 && gateClosed()); };
+    uint8_t type = getTileAtChar();
+    if (!inWay(type)) {
+        type = getTileInfrontofChar(1);
+        if (!inWay(type))
+            return;
+    }
+    loadFrameToObj();
+    setCharCollision();
+    if (!tileStops(type))
+        return;
+    const int col = tileCol_;
+    const int room = tileRoom_;
+    int distance = wallDistanceBack(col, room, type);
+    const int front = wallDistance(col, room, type);
+    if (std::abs(front) < std::abs(distance))
+        distance = front;
+    int seq = -1;
+    if (head)
+        seq = headAgainstWall(front);
+    if (seq == -1 && distance < 5 && -charWidth_ <= distance) {
+        if (type == 4 && distance > 0)
+            distance = -distance;
+        char_.x = int16_t(charDxForward(-distance));
+        if (distance < 0 || type != 4 || head) {
+            if (!head || (char_.seqStarted != 0x91 && char_.seqStarted != 0xa4 && char_.special != 1))
+                seq = head ? 0x9e : 0x41;
+        } else {
+            seq = 0x40;
+        }
+    }
+    if (seq != -1) {
+        seqtblOffsetChar(seq);
+        playSeq();
+        loadFramDetCol();
+    }
+}
+
+void Play::gateAgainstGuard()
+{
+    // OVL1 03ab78: a guard alive inside a closed gate (here, behind or in
+    // front; not the desert's gate of room 9 in level 8) is put out of it
+    if (char_.alive >= 0 || char_.charid == 12)
+        return;
+    uint8_t type = getTileAtChar();
+    if (type != 4) {
+        type = getTileBehindChar();
+        if (type != 4)
+            type = getTileInfrontofChar(1);
+    }
+    if (type != 4 || (tileRoom_ == 9 && number_ == 8) || !gateClosed())
+        return;
+    collisionX_ = program_->word(0x0d06 + tileCol_ * 2) + 0xe;
+    int left = leftWallX(tileRow_, tileCol_, tileRoom_);
+    int right = rightWallX(tileRow_, tileCol_, tileRoom_);
+    if (tileRoom_ != drawnRoom_) {
+        if (tileRoom_ == roomL_) {
+            left -= 0x140;
+            right -= 0x140;
+        } else if (tileRoom_ == roomR_) {
+            left += 0x140;
+            right += 0x140;
+        } else {
+            left = 999;
+            right = 0;
+        }
+    }
+    if (left < collRight_ && collLeft_ < right)
+        outOfGate();
+}
+
+void Play::outOfGate()
+{
+    // OVL1 03acf0: the shorter way out of the gate
+    const int front = std::abs(wallDistance(tileCol_, tileRoom_, 4));
+    int back = std::abs(wallDistanceBack(tileCol_, tileRoom_, 4));
+    if (front < back)
+        back = -front;
+    char_.x = int16_t(charDxForward(back));
 }
 
 bool Play::gateStops()
@@ -214,7 +338,7 @@ void Play::bumped(int8_t side, int delta)
         }
         below = getTile(room, col, tileRow_);
     }
-    if (!tileIsOpen(below))
+    if (!tileIsOpen(below) || (view_.level().area() == Area::Temple && wallAt(8)))
         bumpedFloor(side);
     else
         bumpedFall();
@@ -235,8 +359,8 @@ void Play::bumpedFall()
 
 void Play::bumpedFloor(int8_t side)
 {
-    // OVL1 03a5aa (with the sword drawn: with the guards)
-    (void)side;
+    // OVL1 03a5aa: on the floor (or with the sword drawn) he stops against
+    // the wall; falling fast, he is only moved back
     if (char_.sword != 1 && char_.currRow * 0x3f - char_.y + 0x38 >= 0xf) {
         bumpedFall();
         return;
@@ -252,7 +376,30 @@ void Play::bumpedFloor(int8_t side)
         return;
     int seq;
     const int frame = char_.frame;
-    if (frame >= 0xf6 && frame <= 0x105) {
+    if (char_.sword == 1) {
+        // in a fight: his back to the wall he steps forward (0x41), facing it
+        // he is held (0x40) or, striking, pushed back (not by a gate open
+        // more than 0x40); before a sliding wall it takes his sword (0x5d)
+        const int wall = wallNearChar();
+        if (char_.direction == side) {
+            if (char_.seqId == 0x37 && frame == 0xcf)
+                char_.x = int16_t(charDxForward(10));
+            char_.x = int16_t(charDxForward(2));
+            seq = 0x41;
+        } else {
+            seq = 0x40;
+            if (isStriking(frame, char_.charid)) {
+                if (currTile_ == 4 && (currModifier_ & 0xff) > 0x40)
+                    seq = -1;
+                else
+                    char_.x = int16_t(charDxForward(0x10));
+            }
+        }
+        if (wall != 0 && char_.x < wall) {
+            seq = 0x5d;
+            char_.sword = 0;
+        }
+    } else if (frame >= 0xf6 && frame <= 0x105) {
         char_.x = int16_t(charDxForward(-3));
         seq = 0x79;
         char_.repeat = 0;
@@ -261,9 +408,17 @@ void Play::bumpedFloor(int8_t side)
     } else {
         seq = 0x2f;
     }
-    seqtblOffsetChar(seq);
-    playSeq();
-    loadFramDetCol();
+    if (seq != -1) {
+        seqtblOffsetChar(seq);
+        playSeq();
+        loadFramDetCol();
+    }
+    if (seq == 0x40) {
+        if (char_.seqStarted != 0x38)
+            sound(0xc);
+    } else if (char_.charid != 1) {
+        isLooseShaken_ = true;   // (03a71e: the guards hear him, DS:6140)
+    }
 }
 
 } // namespace pop2dos

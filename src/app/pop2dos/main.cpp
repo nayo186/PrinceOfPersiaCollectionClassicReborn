@@ -3,15 +3,16 @@
 // the first game's versions: they share only the window and the rest of
 // platform/. It opens the player's copy and plays the game's presentation
 // with its music and voices; a key starts the game (the arrows or the keypad
-// and Shift move the prince), Esc leaves. It reads the player's copy (the
-// game's folder or an image of its CD) and writes only to UserData/pop2dos/
-// (its play.log) and UserData/launcher/ (the launcher's picture).
+// and Shift move the prince, Ctrl the sword), Esc opens our menu (its last
+// line leaves). It reads the player's copy (the game's folder or an image of
+// its CD) and writes only to UserData/pop2dos/ (its play.log and the
+// player's options.ini) and UserData/launcher/ (the launcher's picture).
 //
 // Options:
 //   --game-folder <folder>   the game's folder, or the folder of an image of its CD
 //   --title-picture          for the launcher: writes the picture shown to
 //                            UserData/launcher/pop2dos-title.bmp and ends
-//   --from-launcher          started by the launcher: Esc goes back to it
+//   --from-launcher          started by the launcher: the menu goes back to it
 //                            (the program ends with platform::kBackToLauncherCode)
 //   --test-shot <name>       test without disturbing the user: the window stays
 //                            hidden, the frame is saved to UserData/shots/<name>.bmp
@@ -20,9 +21,12 @@
 //   --test-shots <n>         with --test-shot: also a capture every n ticks,
 //                            UserData/shots/<name>_<tick>.bmp
 //   --test-key <n>           with --test-shot: a key pressed at tick n
+//   --test-press <n> <key>   with --test-shot: at tick n that key pressed (esc,
+//                            enter, left, right), as the window gives it;
+//                            may be given several times (the menu's tests)
 //   --test-hold <from> <to> <keys>  with --test-shot: keys held down from tick
-//                            <from> to <to> (letters: u d l r s = up, down,
-//                            left, right, Shift); may be given several times
+//                            <from> to <to> (letters: u d l r s c = up, down,
+//                            left, right, Shift, Ctrl); may be given several times
 //   --level <n>              instead of the presentation, level n (1-14)
 //                            played from its start
 //   --room <n>               with --level: from that room
@@ -31,9 +35,17 @@
 //                            go to the rooms around)
 //   --scene-after <n>        instead of the presentation, level n over at once:
 //                            its scene (1: the ship), then the next level
+//   --minutes <n>            with --scene-after: that many minutes left, and the
+//                            Princess's first scene already seen (her scenes 21-27);
+//                            with --level: that many left (0: dying ends the game)
+//   --hit-points <n>         with --level: the prince with n hit points
 //   --test-music <n>         writes song n (of the scenes, or else of the game), as the Sound Blaster
 //                            Pro plays it, to UserData/pop2dos/music/<n>.wav,
 //                            and ends (silent)
+//   --test-speaker <n>       the same with sound n of the PC speaker (NISIBM.DAT
+//                            or IBMSND.DAT)
+//   --test-sound <device>    with --test-shot: the sound's device (soundblaster,
+//                            midi, speaker)
 
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_main.h>
@@ -41,13 +53,16 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <array>
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include "app/pop2dos/optionsFile.h"
 #include "core/pop2dos/game.h"
 #include "platform/audio.h"
 #include "platform/frameFile.h"
+#include "platform/gamepad.h"
 #include "platform/launcherLink.h"
 #include "platform/userData.h"
 #include "platform/wavFile.h"
@@ -67,16 +82,25 @@ struct Options {
     int testShots = 0;
     int testKey = -1;
     int testMusic = -1;
+    int testSpeaker = -1;
+    std::string testSound;
     int level = 0;
     int room = 0;
     int tile = 0;
     bool view = false;
     int sceneAfter = 0;
+    int minutes = -1;
+    int hitPoints = 0;
     struct Hold {
         int from = 0, to = 0;
         std::string keys;
     };
     std::vector<Hold> holds;
+    struct Press {
+        int tick = 0;
+        int key = 0;
+    };
+    std::vector<Press> presses;
     bool titlePicture = false;
     bool fromLauncher = false;
 };
@@ -104,8 +128,16 @@ Options readOptions(int argc, char* argv[])
             options.testKey = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--test-music") == 0 && hasValue)
             options.testMusic = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--test-speaker") == 0 && hasValue)
+            options.testSpeaker = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--test-sound") == 0 && hasValue)
+            options.testSound = argv[++i];
         else if (std::strcmp(arg, "--scene-after") == 0 && hasValue)
             options.sceneAfter = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--minutes") == 0 && hasValue)
+            options.minutes = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--hit-points") == 0 && hasValue)
+            options.hitPoints = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--level") == 0 && hasValue)
             options.level = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--room") == 0 && hasValue)
@@ -114,7 +146,17 @@ Options readOptions(int argc, char* argv[])
             options.tile = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--view") == 0)
             options.view = true;
-        else if (std::strcmp(arg, "--test-hold") == 0 && i + 3 < argc) {
+        else if (std::strcmp(arg, "--test-press") == 0 && i + 2 < argc) {
+            Options::Press press;
+            press.tick = std::atoi(argv[++i]);
+            const std::string name = argv[++i];
+            press.key = name == "esc"     ? int(SDLK_ESCAPE)
+                        : name == "enter" ? int('\r')
+                        : name == "left"  ? int(SDLK_LEFT)
+                        : name == "right" ? int(SDLK_RIGHT)
+                                          : 0;
+            options.presses.push_back(press);
+        } else if (std::strcmp(arg, "--test-hold") == 0 && i + 3 < argc) {
             Options::Hold hold;
             hold.from = std::atoi(argv[++i]);
             hold.to = std::atoi(argv[++i]);
@@ -145,8 +187,22 @@ pop2dos::HeldControls testHeld(const Options& options, int tick)
     return held;
 }
 
+// The key each of the pad's buttons stands for, by what it does
+// (pop2dos::PadAction: Shift, Ctrl, Up, Down, Space, Esc)
+std::array<int, platform::kPadButtons> padKeysFor(const pop2dos::Settings& settings)
+{
+    static const int kKeyOf[pop2dos::kPadActions] = {int(SDLK_LSHIFT), int(SDLK_LCTRL), int(SDLK_UP),
+                                                     int(SDLK_DOWN),   ' ',             int(SDLK_ESCAPE)};
+    std::array<int, platform::kPadButtons> keys{};
+    for (int b = 0; b < pop2dos::kPadMapped; ++b) {
+        const int action = settings.padActions[size_t(b)];
+        keys[size_t(b)] = action >= 0 ? kKeyOf[action] : 0;
+    }
+    return keys;
+}
+
 // The keys held now: the arrows or the keypad (7 and 9: up and left or
-// right), Shift and Ctrl (the sword)
+// right), Shift and Ctrl (the sword), or the pad's buttons for them
 pop2dos::HeldControls windowHeld()
 {
     const platform::HeldKeys keys = platform::heldKeys();
@@ -188,24 +244,51 @@ int main(int argc, char* argv[])
                    : 1;
     }
 
-    const bool testing = !options.testShot.empty() || options.testMusic >= 0;
+    const bool testing = !options.testShot.empty() || options.testMusic >= 0 || options.testSpeaker >= 0;
     if (!platform::openWindow(kWindowTitle, kWindowWidth, kWindowHeight, testing))
         return 1;
+    // The pad, played as the keyboard; not in the tests, which play their
+    // own keys
+    if (!testing)
+        platform::openGamepads();
     // The sound through the default output; the tests are silent (no output
     // opened, not to disturb the user)
     if (!testing)
         platform::startAudio();
+    game.setFromLauncher(options.fromLauncher);
     if (!game.start(options.gameFolder, error) ||
         (options.level > 0 && options.view && !game.viewLevel(options.level, options.room, error)) ||
         (options.level > 0 && !options.view &&
-         !game.playLevel(options.level, options.room, options.tile, error)) ||
-        (options.sceneAfter > 0 && !game.sceneAfterLevel(options.sceneAfter, error))) {
+         !game.playLevel(options.level, options.room, options.tile, error, options.minutes, options.hitPoints)) ||
+        (options.sceneAfter > 0 && !game.sceneAfterLevel(options.sceneAfter, options.minutes, error))) {
         if (!testing)
             writeLog(std::string(kWindowTitle) + "\n" + error);
         platform::showError(kCollectionName, error.c_str(), testing);
         platform::stopAudio();
         platform::closeWindow();
         return 1;
+    }
+    // The player's options (the tests keep the defaults, and write none)
+    pop2dos::Settings settings;
+    if (!testing) {
+        settings = loadOptions();
+        platform::setFullscreen(settings.fullscreen);
+    } else if (!options.testSound.empty()) {
+        static const char* const kNames[] = {"soundblaster", "midi", "speaker"};
+        for (int d = 0; d < pop2dos::kSoundDevices; ++d)
+            if (options.testSound == kNames[d])
+                settings.sound = pop2dos::SoundDevice(d);
+    }
+    game.setSettings(settings);
+    platform::setPadKeys(padKeysFor(settings));
+    if (options.testSpeaker >= 0) {
+        const std::string folder = platform::userDataFolder("pop2dos/music");
+        const std::vector<int16_t> sound = game.renderSpeaker(options.testSpeaker);
+        const bool saved = !folder.empty() && !sound.empty() &&
+                           platform::saveWav(sound, pop2dos::SpeakerSound::kRate,
+                                             folder + "speaker" + std::to_string(options.testSpeaker) + ".wav");
+        platform::closeWindow();
+        return saved ? 0 : 1;
     }
     if (options.testMusic >= 0) {
         const std::string folder = platform::userDataFolder("pop2dos/music");
@@ -223,6 +306,16 @@ int main(int argc, char* argv[])
         for (int tick = 1; tick <= options.testTicks; ++tick) {
             if (tick == options.testKey)
                 game.keyPressed();
+            for (const Options::Press& press : options.presses) {
+                if (press.tick != tick)
+                    continue;
+                platform::KeyPress key;
+                key.key = press.key;
+                if (game.menuOpen())
+                    game.menuKey(key);
+                else if (press.key == SDLK_ESCAPE)
+                    game.openMenu();
+            }
             game.setHeld(testHeld(options, tick));
             game.tick();
             game.tickSilentMusic();
@@ -232,8 +325,10 @@ int main(int argc, char* argv[])
                 saved = saved && platform::saveFrameBmp(game.frame(),
                                                         folder + options.testShot + "_" + std::to_string(tick) + ".bmp");
         }
-        platform::presentFrame(game.frame());
-        saved = saved && platform::saveFrameBmp(game.frame(), folder + options.testShot + ".bmp");
+        const platform::IndexedFrame& shown = game.frame();
+        platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
+        platform::presentFrame(shown);
+        saved = saved && platform::saveFrameBmp(shown, folder + options.testShot + ".bmp");
         platform::stopAudio();
         platform::closeWindow();
         return saved ? 0 : 1;
@@ -248,15 +343,19 @@ int main(int argc, char* argv[])
     Uint64 nextTick = SDL_GetTicksNS();
     std::vector<platform::KeyPress> keys;
     while (platform::pumpWindowEvents(keys)) {
-        bool leave = false;
         for (const platform::KeyPress& press : keys) {
             if (press.alt && press.key == '\r') {
-                static bool fullscreen = false;
-                fullscreen = !fullscreen;
-                platform::setFullscreen(fullscreen);
-            } else if (press.key == SDLK_ESCAPE && !press.pad) {
-                leave = true;
-                backToLauncher = options.fromLauncher;
+                // Alt+Enter: full screen or window
+                settings = game.settings();
+                settings.fullscreen = !settings.fullscreen;
+                game.setSettings(settings);
+                platform::setFullscreen(settings.fullscreen);
+                saveOptions(settings);
+            } else if (game.menuOpen()) {
+                game.menuKey(press);
+            } else if (press.key == SDLK_ESCAPE) {
+                // Esc, or the pad's button for it: our menu
+                game.openMenu();
             } else if (options.view && (press.key == SDLK_LEFT || press.key == SDLK_RIGHT ||
                                              press.key == SDLK_UP || press.key == SDLK_DOWN)) {
                 game.viewNeighbour(press.key == SDLK_LEFT    ? 0
@@ -265,12 +364,20 @@ int main(int argc, char* argv[])
                                                              : 3);
             } else if (!press.click) {
                 // Any other key or button ends the presentation's scene
-                game.keyPressed(press.key == ' ' && !press.pad);
+                game.keyPressed(press.key == ' ');
             }
         }
         keys.clear();
-        if (leave)
+        if (game.takeSettingsChanged()) {
+            settings = game.settings();
+            platform::setFullscreen(settings.fullscreen);
+            platform::setPadKeys(padKeysFor(settings));
+            saveOptions(settings);
+        }
+        if (game.wantsQuit()) {
+            backToLauncher = options.fromLauncher;
             break;
+        }
         const Uint64 now = SDL_GetTicksNS();
         if (now > nextTick + SDL_NS_PER_SECOND)
             nextTick = now;
@@ -281,7 +388,9 @@ int main(int argc, char* argv[])
                 writeLog("  " + line);
             nextTick += kTickNs;
         }
-        platform::presentFrame(game.frame());
+        const platform::IndexedFrame& shown = game.frame();
+        platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
+        platform::presentFrame(shown);
         SDL_Delay(1);
     }
     platform::stopAudio();

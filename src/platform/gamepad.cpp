@@ -127,10 +127,10 @@ PadKeys padKeys()
     keys.down = button(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > kHalfWay;
     keys.left = button(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -kHalfWay;
     keys.right = button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > kHalfWay;
-    // The buttons that stand for Up, Down and Shift
+    // The buttons that stand for Up, Down, Shift and Ctrl
     for (int b = 0; b < kPadButtons; ++b) {
         const int key = padKeyOf[size_t(b)];
-        if (key != int(SDLK_UP) && key != int(SDLK_DOWN) && key != int(SDLK_LSHIFT))
+        if (key != int(SDLK_UP) && key != int(SDLK_DOWN) && key != int(SDLK_LSHIFT) && key != int(SDLK_LCTRL))
             continue;
         const bool held = b == int(PadButton::LT)   ? axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kHalfWay
                           : b == int(PadButton::RT) ? axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kHalfWay
@@ -140,6 +140,7 @@ PadKeys padKeys()
         keys.up = keys.up || key == int(SDLK_UP);
         keys.down = keys.down || key == int(SDLK_DOWN);
         keys.shift = keys.shift || key == int(SDLK_LSHIFT);
+        keys.ctrl = keys.ctrl || key == int(SDLK_LCTRL);
     }
     return keys;
 }

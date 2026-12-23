@@ -10,6 +10,8 @@
 
 #include "core/pop2dos/play.h"
 
+#include <cmath>
+
 #include "platform/audio.h"
 #include "util/midiFile.h"
 
@@ -30,15 +32,64 @@ constexpr int kMusicMap = 0x56d3;     // + room * 30 + row * 10 + column: the ti
 
 Play::~Play()
 {
-    if (fm_)
-        fm_->stop();
+    if (sources_.fm)
+        sources_.fm->stop();
+    if (sources_.speaker)
+        sources_.speaker->stop();
 }
 
-void Play::setSounds(const DatFile* digital, const DatFile* songs, FmMusic* fm)
+void Play::stopSongOut()
 {
-    digitalSounds_ = digital;
-    songSounds_ = songs;
-    fm_ = fm;
+    // The song line's device stops
+    if (sources_.speaker)
+        sources_.speaker->stop();
+    else if (sources_.fm)
+        sources_.fm->stop();
+    else
+        platform::stopMidi();
+}
+
+void Play::setSounds(const SoundSources& sources)
+{
+    const bool sameDevice = sources.digital == sources_.digital && sources.songs == sources_.songs &&
+                            sources.fm == sources_.fm && sources.speaker == sources_.speaker;
+    if (sameDevice) {
+        sources_ = sources;
+        if (sources_.speaker)
+            sources_.speaker->setVolume(songIsMusic_ ? sources_.musicVolume : sources_.effectsVolume);
+        return;
+    }
+    // Ours: another device. The song playing goes on, the new one's of the
+    // same number, from where it was; what was read for the old one is not
+    // used again
+    const int n = songPlayingId_;
+    double fromMs = double(soundTicks_ - songStarted_) * 1000.0 / 60.0;
+    if (songPlaying_ && songLoops_ && songPlaying_->lengthMs > 0)
+        fromMs = std::fmod(fromMs, songPlaying_->lengthMs);
+    const bool goesOn = n >= 0 && songPlaying_ && fromMs < songPlaying_->lengthMs && lineOf(n) != nullptr &&
+                        linePlaying(n, *lineOf(n));
+    stopSongOut();
+    if (sources_.digital != sources.digital)
+        platform::stopSamples();
+    songPlaying_ = nullptr;
+    songPlayingId_ = -1;
+    sources_ = sources;
+    soundCache_.clear();
+    if (goesOn) {
+        int* end = lineOf(n);
+        *end = startSound(n, fromMs);
+    }
+}
+
+int* Play::lineOf(int n)
+{
+    if (n == playingMusic_)
+        return &musicEnd_;
+    if (n == playingSong_)
+        return &songEnd_;
+    if (n == playingSound_)
+        return &soundEnd_;
+    return nullptr;
 }
 
 int Play::soundRank(int n) const
@@ -79,8 +130,12 @@ bool Play::linePlaying(int n, int end) const
     // a song until its sequence ends (2129:33ce, DS:209e, cleared by the
     // player at its end); a digital sound by its length
     const auto found = soundCache_.find(10000 + n);
-    if (found != soundCache_.end() && found->second.song && fm_)
-        return fm_->playing(found->second.song.get());
+    if (found != soundCache_.end() && found->second.song && found->second.song.get() == songPlaying_) {
+        if (found->second.tune && sources_.speaker)
+            return sources_.speaker->playing(found->second.tune.get());
+        if (!found->second.tune && sources_.fm)
+            return sources_.fm->playing(found->second.song.get());
+    }
     return soundTicks_ < end;
 }
 
@@ -134,18 +189,18 @@ void Play::stopSound(int n)
 {
     if (n < 0 || !soundPlaying(n))
         return;
-    if (digitalSounds_ && !digitalSounds_->resource("\0SND", 10000 + n).empty()) {
+    if (sources_.digital && !sources_.digital->resource("\0SND", 10000 + n).empty()) {
         platform::stopSamples();
-    } else if (fm_) {
-        fm_->stop();
     } else {
-        platform::stopMidi();
+        stopSongOut();
+        songPlaying_ = nullptr;
+        songPlayingId_ = -1;
     }
 }
 
-int Play::startSound(int n)
+int Play::startSound(int n, double fromMs)
 {
-    // 1dee:053c: the tick it ends at
+    // 1dee:053c: the tick it ends at (ours: from `fromMs` on)
     if (n < 0)
         return 0;
     const int id = 10000 + n;
@@ -153,20 +208,27 @@ int Play::startSound(int n)
     if (found == soundCache_.end()) {
         Sound loaded;
         std::vector<uint8_t> data;
-        if (digitalSounds_)
-            data = digitalSounds_->resource("\0SND", id);
+        if (sources_.digital)
+            data = sources_.digital->resource("\0SND", id);
         if (!data.empty()) {
             auto digital = std::make_unique<DigitalSound>();
             if (decodeDigitalSound(data, *digital))
                 loaded.digital = std::move(digital);
-        } else if (songSounds_) {
-            data = songSounds_->resource("\0SND", id);
+        } else if (sources_.songs) {
+            data = sources_.songs->resource("\0SND", id);
             auto midi = std::make_unique<util::MidiSong>();
+            auto tune = std::make_unique<SpeakerTune>();
             std::string why;
             if (data.size() > 1 && (data[0] & 0x7f) == kMidiSong &&
                 util::readMidiFile(data.data() + 1, data.size() - 1, *midi, why)) {
                 loaded.song = std::move(midi);
                 loaded.loops = (data[0] & kLoops) != 0;
+            } else if (sources_.speaker && readSpeakerTune(data, *tune)) {
+                // the speaker's (its time and marks as a song's)
+                *midi = tune->timeline;
+                loaded.song = std::move(midi);
+                loaded.loops = tune->loops;
+                loaded.tune = std::move(tune);
             }
         }
         found = soundCache_.emplace(id, std::move(loaded)).first;
@@ -178,11 +240,20 @@ int Play::startSound(int n)
         platform::playSamples(sound.digital->samples, sound.digital->rate);
         seconds = double(sound.digital->samples.size()) / sound.digital->rate;
     } else if (sound.song) {
-        if (fm_)
-            fm_->play(sound.song.get(), sound.loops);
+        // (the speaker has one voice: a sound takes the song's place)
+        songIsMusic_ = n != playingSound_;
+        if (sound.tune && sources_.speaker)
+            sources_.speaker->play(sound.tune.get(),
+                                   songIsMusic_ ? sources_.musicVolume : sources_.effectsVolume, fromMs);
+        else if (sources_.fm)
+            sources_.fm->play(sound.song.get(), sound.loops, fromMs);
         else
-            platform::playMidi(*sound.song);
-        seconds = sound.song->lengthMs / 1000.0;
+            platform::playMidi(*sound.song, fromMs);
+        songPlaying_ = sound.song.get();
+        songPlayingId_ = n;
+        songLoops_ = sound.loops;
+        songStarted_ = soundTicks_ - int(fromMs * 60.0 / 1000.0);
+        seconds = (sound.song->lengthMs - fromMs) / 1000.0;
     } else {
         return 0;
     }

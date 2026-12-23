@@ -27,6 +27,7 @@
 #include "core/pop2dos/canvas.h"
 #include "core/pop2dos/datFile.h"
 #include "core/pop2dos/digitalSound.h"
+#include "core/pop2dos/speakerSound.h"
 #include "core/pop2dos/fmMusic.h"
 #include "core/pop2dos/font.h"
 #include "core/pop2dos/shape.h"
@@ -69,6 +70,13 @@ public:
     const Palette& palette() const { return palette_; }
     // A key was pressed: the scene ends at its next wait
     void keyPressed() { keyPressed_ = true; }
+    // The songs from now on: from `music` (null: none), by the FM chip `fm`,
+    // the speaker `speaker` (its songs, kind 0) or, with neither, by the
+    // system's MIDI synthesizer, at `volume` (0 to 1, the speaker's); with
+    // `digital` false the voices are not heard (they last their time, as
+    // with no digital sound). The song playing goes on, the new file's of
+    // the same number, from where it was
+    void setMusic(const DatFile* music, FmMusic* fm, SpeakerSound* speaker, bool digital, float volume);
     // From now on the keys end nothing (2e0e:064a clears the key check
     // before its last fade); keysOn() lets them end the next scene
     void keysOff() { keysOn_ = false; }
@@ -80,10 +88,33 @@ public:
 
     // The picture `index` of the set `set` (SHPL set: SHAP set + index)
     const Shape& shape(int set, int index);
+    // The set `set` loaded for the palette rows `rows` (a bit a row; ovl0
+    // 0355ae writes them in its SHPL): each pixel's high 4 bits become those
+    // rows in order, as pictureSet.h (2129:0afe). All 16 rows unless said
+    void loadSet(int set, uint16_t rows);
+    // Turns that picture round in place (1000:1414, 1447: as the scenes do
+    // to their pictures in memory; it stays so until forgetShapes())
+    void mirrorShape(int set, int index);
+    // The pictures read again from their files when next used (a set
+    // loaded again, ovl0 0355ae)
+    void forgetShapes()
+    {
+        shapes_.clear();
+        setRows_.clear();
+    }
     // The place of that picture drawn at (top, left) (ovl0 0396e7)
     Rect shapeRect(int set, int index, int top, int left);
     // A palette (PALT)
     Palette paletteOf(int id) const;
+    // More files looked in after the others, in that order (those the game
+    // has open when a scene between levels uses their pictures)
+    // (`first`: looked in before the scenes' own files)
+    void setExtraSources(std::vector<Source> sources, bool first = false)
+    {
+        extra_ = std::move(sources);
+        extraFirst_ = first;
+    }
+    void setExtraFirst(bool first) { extraFirst_ = first; }
     // A resource of the scenes' files; throws Missing if there is none
     std::vector<uint8_t> resource(const char* kind, int id) const;
     // All colours black at once (2129:79a3), or those of a palette
@@ -131,6 +162,13 @@ public:
     // The bar below: drawn again with the text `number` of the STRL `strings`
     // (0: none), and the big first letter set by dropCap() (ovl0 03574f)
     void caption(int number, int strings);
+    // The same over the picture `under` (DS:13cc set: the bar's place taken
+    // from it, DS:2b20), its letters in colours 0x31 and 0x22
+    void captionOver(int number, int strings, const Canvas& under);
+    // From now on the captions (also those of say()) at the top of the
+    // screen over `under` (DS:13ce set: the place DS:13a8, taken from the
+    // copy DS:2b22), or in the bar again (null)
+    void captionsAtTop(const Canvas* under) { topUnder_ = under; }
     // The big first letter drawn with the next caption: picture `index` of
     // the set `set` at (top, left) (DS:692c-6932)
     void dropCap(int set, int index, int top, int left);
@@ -164,17 +202,28 @@ public:
 
 private:
     std::string text(int number, int strings) const;
-    void drawCaptionText(const std::string& text);
+    void drawCaptionText(const std::string& text, uint8_t letters, uint8_t highlight, const Rect& bar);
     void advanceMusic();
     void playDigital(int id);
 
     std::vector<Source> files_;
+    std::vector<Source> extra_;
+    const Canvas* topUnder_ = nullptr;
+    bool extraFirst_ = false;
     const DatFile* music_ = nullptr;
     FmMusic* fm_ = nullptr;
+    SpeakerSound* speaker_ = nullptr;
+    bool digitalOn_ = true;
+    float speakerVolume_ = 1;
+    std::map<int, std::unique_ptr<SpeakerTune>> tunes_;   // the speaker's songs read
+    const SpeakerTune* tune_ = nullptr;                    // the one playing
+    // The song line's device stops
+    void stopSongOut();
     std::vector<Source> sounds_;
     util::BlockingTask& task_;
     Font body_, highlight_;
-    std::map<int, Shape> shapes_;
+    std::map<int64_t, Shape> shapes_;   // by set (high 16 bits) and index
+    std::map<int, uint16_t> setRows_;   // the rows of the sets loaded with fewer
     Canvas screen_;
     Palette palette_{};
     bool keyPressed_ = false;

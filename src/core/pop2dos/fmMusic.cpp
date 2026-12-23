@@ -65,7 +65,7 @@ bool FmMusic::load(const std::vector<uint8_t>& driver, const std::vector<uint8_t
     return true;
 }
 
-void FmMusic::play(const util::MidiSong* song, bool loops)
+void FmMusic::play(const util::MidiSong* song, bool loops, double fromMs)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!loaded_)
@@ -80,6 +80,14 @@ void FmMusic::play(const util::MidiSong* song, bool loops)
     loops_ = loops;
     nextMessage_ = 0;
     timeMs_ = 0;
+    if (song_ == nullptr || fromMs <= 0)
+        return;
+    while (nextMessage_ < song_->messages.size() && song_->messages[nextMessage_].timeMs < fromMs) {
+        const util::MidiMessage& message = song_->messages[nextMessage_++];
+        if ((message.status & 0xF0) != 0x90 && (message.status & 0xF0) != 0x80)
+            send(message);
+    }
+    timeMs_ = fromMs;
 }
 
 bool FmMusic::playing(const util::MidiSong* song)

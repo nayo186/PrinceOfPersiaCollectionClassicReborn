@@ -12,6 +12,8 @@ namespace {
 // The bar below (DS:13a0), and its picture: picture 2 of the set 25000 at
 // (0x9d, 0)
 constexpr Rect kCaptionBar = {157, 23, 197, 296};
+// The place at the top (DS:13a8), for the scene 6
+constexpr Rect kTopCaption = {10, 23, 50, 296};
 constexpr int kBarSet = 25000;
 constexpr int kBarPicture = 2;
 // The text inside the bar, 3 rows lower (2f2e:0006), and its colours: the
@@ -20,6 +22,9 @@ constexpr int kCaptionDown = 3;
 constexpr uint8_t kShadowColour = 0x00;
 constexpr uint8_t kLetterColour = 0x0E;
 constexpr uint8_t kHighlightColour = 0x0F;
+// Over a picture (DS:13cc)
+constexpr uint8_t kOverLetterColour = 0x31;
+constexpr uint8_t kOverHighlightColour = 0x22;
 // The fonts: the letters and their highlight (ovl0 03570b)
 constexpr int kBodyFont = 10;
 constexpr int kHighlightFont = 11;
@@ -70,7 +75,9 @@ NisPlayer::NisPlayer(std::vector<Source> files, const DatFile* music, FmMusic* f
 std::vector<uint8_t> NisPlayer::resource(const char* kind, int id) const
 {
     std::string names;
-    for (const Source& file : files_) {
+    const std::vector<Source>* order[2] = {extraFirst_ ? &extra_ : &files_, extraFirst_ ? &files_ : &extra_};
+    for (const auto* list : order)
+    for (const Source& file : *list) {
         std::vector<uint8_t> data = file.dat->resource(kind, id);
         if (!data.empty())
             return data;
@@ -82,13 +89,51 @@ std::vector<uint8_t> NisPlayer::resource(const char* kind, int id) const
 const Shape& NisPlayer::shape(int set, int index)
 {
     const int id = set + index;
-    auto found = shapes_.find(id);
+    const int64_t key = int64_t(set) << 16 | uint16_t(index);
+    auto found = shapes_.find(key);
     if (found != shapes_.end())
         return found->second;
     Shape shape;
     if (!decodeShape(resource("SHAP", id), shape))
         throw Missing{resourceName("SHAP", id) + " (damaged)"};
-    return shapes_.emplace(id, std::move(shape)).first->second;
+    const auto rows = setRows_.find(set);
+    if (rows != setRows_.end()) {
+        int row[16] = {};
+        int n = 0;
+        for (int bit = 0; bit < 16 && n < 16; ++bit)
+            if (rows->second & (1 << bit))
+                row[n++] = bit;
+        for (uint8_t& pixel : shape.pixels)
+            if (pixel != 0)
+                pixel = uint8_t(row[pixel >> 4] << 4 | (pixel & 15));
+    }
+    return shapes_.emplace(key, std::move(shape)).first->second;
+}
+
+void NisPlayer::loadSet(int set, uint16_t rows)
+{
+    if (rows == 0xFFFF)
+        setRows_.erase(set);
+    else
+        setRows_[set] = rows;
+    // (its pictures read again)
+    shapes_.erase(shapes_.lower_bound(int64_t(set) << 16), shapes_.lower_bound(int64_t(set + 1) << 16));
+}
+
+void NisPlayer::mirrorShape(int set, int index)
+{
+    // (a picture the set does not have: nothing, as an empty handle)
+    Shape* found = nullptr;
+    try {
+        found = const_cast<Shape*>(&shape(set, index));
+    } catch (const Missing&) {
+        return;
+    }
+    Shape& s = *found;
+    for (int y = 0; y < s.height; ++y) {
+        const auto row = s.pixels.begin() + std::ptrdiff_t(y) * s.width;
+        std::reverse(row, row + s.width);
+    }
 }
 
 Rect NisPlayer::shapeRect(int set, int index, int top, int left)
@@ -251,6 +296,14 @@ void NisPlayer::dropCap(int set, int index, int top, int left)
 void NisPlayer::caption(int number, int strings)
 {
     const std::string words = number == 0 ? std::string() : text(number, strings);
+    if (topUnder_) {
+        const Rect saved = screen_.clip;
+        screen_.clip = kTopCaption;
+        copyRect(*topUnder_, screen_, kTopCaption);
+        drawCaptionText(words, kLetterColour, kHighlightColour, kTopCaption);
+        screen_.clip = saved;
+        return;
+    }
     const Rect saved = screen_.clip;
     screen_.clip = kCaptionBar;
     drawShape(screen_, shape(kBarSet, kBarPicture), kCaptionBar.top, 0, false);
@@ -258,15 +311,25 @@ void NisPlayer::caption(int number, int strings)
         drawShape(screen_, shape(dropCap_.set, dropCap_.index), dropCap_.top, dropCap_.left, false);
         dropCap_.pending = false;
     }
-    drawCaptionText(words);
+    drawCaptionText(words, kLetterColour, kHighlightColour, kCaptionBar);
     screen_.clip = saved;
 }
 
-void NisPlayer::drawCaptionText(const std::string& words)
+void NisPlayer::captionOver(int number, int strings, const Canvas& under)
+{
+    const std::string words = number == 0 ? std::string() : text(number, strings);
+    const Rect saved = screen_.clip;
+    screen_.clip = kCaptionBar;
+    copyRect(under, screen_, kCaptionBar);
+    drawCaptionText(words, kOverLetterColour, kOverHighlightColour, kCaptionBar);
+    screen_.clip = saved;
+}
+
+void NisPlayer::drawCaptionText(const std::string& words, uint8_t letters, uint8_t highlight, const Rect& bar)
 {
     // 2129:64fe: the lines (2129:537a: up to a '\r', or what fits, cut
     // after a space or a '-'), centred one under the other in the bar
-    const Rect box = {kCaptionBar.top + kCaptionDown, kCaptionBar.left, kCaptionBar.bottom, kCaptionBar.right};
+    const Rect box = {bar.top + kCaptionDown, bar.left, bar.bottom, bar.right};
     const int boxWidth = box.right - box.left;
     const int boxHeight = box.bottom - box.top;
     std::vector<std::string> lines;
@@ -300,7 +363,7 @@ void NisPlayer::drawCaptionText(const std::string& words)
         const Font& font;
         int right;
         uint8_t colour;
-    } passes[] = {{body_, 1, kShadowColour}, {body_, 0, kLetterColour}, {highlight_, 0, kHighlightColour}};
+    } passes[] = {{body_, 1, kShadowColour}, {body_, 0, letters}, {highlight_, 0, highlight}};
     for (const auto& pass : passes)
         for (size_t k = 0; k < lines.size(); ++k) {
             const int width = pass.font.width(lines[k]);
@@ -317,7 +380,8 @@ void NisPlayer::playSound(int id)
     }
     auto found = songs_.find(id);
     if (found == songs_.end()) {
-        // SND: its kind, then a standard MIDI file
+        // SND: its kind, then a standard MIDI file; or the speaker's (its
+        // time and marks kept as a song's)
         const std::vector<uint8_t> data = music_->resource("\0SND", id);
         std::unique_ptr<util::MidiSong> song;
         std::string why;
@@ -325,6 +389,12 @@ void NisPlayer::playSound(int id)
             song = std::make_unique<util::MidiSong>();
             if (!util::readMidiFile(data.data() + 1, data.size() - 1, *song, why))
                 song.reset();
+        } else if (speaker_ != nullptr) {
+            auto tune = std::make_unique<SpeakerTune>();
+            if (readSpeakerTune(data, *tune)) {
+                song = std::make_unique<util::MidiSong>(tune->timeline);
+                tunes_[id] = std::move(tune);
+            }
         }
         found = songs_.emplace(id, std::move(song)).first;
     }
@@ -337,7 +407,11 @@ void NisPlayer::playSound(int id)
     // A song started sets the mark back to 0 (2129:3668), also in the middle
     // of a scene (the ship's storm waits for the marks of its own song)
     mark_ = 0;
-    if (fm_ != nullptr) {
+    const auto tune = tunes_.find(id);
+    tune_ = tune != tunes_.end() ? tune->second.get() : nullptr;
+    if (speaker_ != nullptr && tune_ != nullptr) {
+        speaker_->play(tune_, speakerVolume_);
+    } else if (fm_ != nullptr) {
         fm_->play(song_);
     } else {
         platform::stopMidi();
@@ -345,8 +419,66 @@ void NisPlayer::playSound(int id)
     }
 }
 
+void NisPlayer::stopSongOut()
+{
+    if (speaker_ != nullptr)
+        speaker_->stop();
+    else if (fm_ != nullptr)
+        fm_->stop();
+    else
+        platform::stopMidi();
+}
+
+void NisPlayer::setMusic(const DatFile* music, FmMusic* fm, SpeakerSound* speaker, bool digital, float volume)
+{
+    speakerVolume_ = volume;
+    if (speaker_ != nullptr)
+        speaker_->setVolume(volume);
+    if (music == music_ && fm == fm_ && speaker == speaker_ && digital == digitalOn_)
+        return;
+    const int id = song_ != nullptr ? songId_ : 0;
+    const uint32_t started = songStart_;
+    const double fromMs = double(now_ - songStart_) * 1000.0 / kTicksPerSecond;
+    if (song_ != nullptr)
+        stopSongOut();
+    if (digital != digitalOn_ && digitalId_ != 0) {
+        platform::stopSamples();
+        digitalId_ = 0;
+    }
+    if (music != music_) {
+        songs_.clear();   // its songs were of the other file
+        tunes_.clear();
+    }
+    music_ = music;
+    fm_ = fm;
+    speaker_ = speaker;
+    digitalOn_ = digital;
+    song_ = nullptr;
+    tune_ = nullptr;
+    songId_ = 0;
+    if (id == 0 || music_ == nullptr || music_->resource("\0SND", id).empty())
+        return;
+    // The same song in the new file, from the same point, its marks as they were
+    const int mark = mark_;
+    const size_t cue = nextCue_;
+    playSound(id);
+    if (song_ == nullptr)
+        return;
+    songStart_ = started;
+    mark_ = mark;
+    nextCue_ = std::min(cue, song_->cuePoints.size());
+    if (speaker_ != nullptr && tune_ != nullptr)
+        speaker_->play(tune_, speakerVolume_, fromMs);
+    else if (fm_ != nullptr)
+        fm_->play(song_, false, fromMs);
+    else
+        platform::playMidi(*song_, fromMs);
+}
+
 void NisPlayer::playDigital(int id)
 {
+    if (!digitalOn_)
+        return;
     auto found = digital_.find(id);
     if (found == digital_.end()) {
         std::unique_ptr<DigitalSound> sound;
@@ -403,11 +535,9 @@ void NisPlayer::waitWhilePlaying(int id)
 void NisPlayer::stopSound(int id)
 {
     if (song_ != nullptr && (id == 0 || songId_ == id)) {
-        if (fm_ != nullptr)
-            fm_->stop();
-        else
-            platform::stopMidi();
+        stopSongOut();
         song_ = nullptr;
+        tune_ = nullptr;
         songId_ = 0;
     }
     if (digitalId_ != 0 && (id == 0 || digitalId_ == id)) {
@@ -418,7 +548,7 @@ void NisPlayer::stopSound(int id)
 
 void NisPlayer::voice(int ticks, int sound)
 {
-    if (sounds_.empty())
+    if (sounds_.empty() || !digitalOn_)
         soundEnd_ = now_ + uint32_t(ticks);
     else
         playSound(sound);
@@ -426,7 +556,7 @@ void NisPlayer::voice(int ticks, int sound)
 
 void NisPlayer::waitVoice(int sound)
 {
-    if (!sounds_.empty()) {
+    if (!sounds_.empty() && digitalOn_) {
         waitWhilePlaying(sound);
         return;
     }

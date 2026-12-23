@@ -43,6 +43,8 @@ bool Play::openLevel(int number, std::string& error)
         return false;
     if (number_ == 0)
         overrideLevel_ = number;   // the tests' place: only in the first level
+    if (number != number_)
+        sandVariant_ = -1;   // (2bda:0324, a level loaded anew)
     number_ = number;
     nextLevel_ = int16_t(number);
     levelBegins_ = frameCount_ != 0;   // (the game logs the first)
@@ -50,7 +52,17 @@ bool Play::openLevel(int number, std::string& error)
     demoFrame_ = demoAt_ = demoIndex_ = 0;
     demoHeld_.fill(0);
     trobs_.clear();
+    for (CavernPool& pool : pools_)
+        pool.tilepos = -1;   // (3bda:08c4: the pits' places freed)
+    view_.setCavernPools(&pools_);
     mobs_.clear();
+    // (2bda:0c1a: the bridge whole again)
+    bridgeState_ = bridgeCount_ = 0;
+    bridgeFallen_.fill(0);
+    bridgeCreak_ = 0;
+    flameShadow_ = 0;   // (1e78:0070)
+    arrowsStep_ = 0;
+    carpetHere_ = false;
     clearMessage();
     // 1a63:0d06: his sword (none in level 6, the other one in 7 and 8)
     swordKind_ = int8_t(number == 6 ? -1 : number == 7 || number == 8 ? 2 : 1);
@@ -90,9 +102,11 @@ void Play::startLevel()
     char_.charid = 0;
     int room = bytes[0x4418 - 0x2bb8];
     int tile = bytes[0x4419 - 0x2bb8];
+    bool testPlace = false;
     if (startRoom_ >= 1 && startRoom_ <= level.roomCount() && startTile_ >= 0 && startTile_ < 30) {
         room = startRoom_;
         tile = startTile_;
+        testPlace = number_ == overrideLevel_;
         if (number_ != overrideLevel_)
             room = bytes[0x4418 - 0x2bb8], tile = bytes[0x4419 - 0x2bb8];
     }
@@ -110,8 +124,10 @@ void Play::startLevel()
     if (area == Area::Rooftops && room == 4) {
         seq = 4;
         steps = 9;
+    } else if (area == Area::Desert && !testPlace) {
+        seq = 0x7c;   // (washed up on the beach; the tests' place: standing)
     } else if (area == Area::Desert) {
-        seq = 0x7c;
+        seq = 2;
     } else if (room == 0x1b && level.number() == 6) {
         seq = 2;
         char_.x = 0xf0;
@@ -145,6 +161,8 @@ void Play::initKid()
     featherFall_ = 0;
     pickedItem_ = 0;
     isScreaming_ = 0;
+    splashOwner_ = -1;   // (2bda:005a)
+    splashCount_ = 0;
     bumpedInFight_ = false;
     char_.sword = int8_t(swordKind_ == -1 ? -1 : 0);
     playSeq();
@@ -163,7 +181,9 @@ void Play::playFrame(const HeldControls& held)
         slots_[size_t(i)].deltaHitPoints = 0;
     // Dead, with "press button" shown: a key starts the level again
     const bool pressed = held.up || held.down || held.left || held.right || held.shift;
-    if (kid_.alive >= 8 && pressed && !pressedBefore_ && demo_.empty()) {
+    // (1000:04fc: not while a shadow is in level 13's room 4)
+    if (kid_.alive >= 8 && pressed && !pressedBefore_ && demo_.empty() &&
+        !(inFlameRoom(drawnRoom_) && shadowInRoom())) {
         std::string error;
         hitPoints_ = kid_.maxHitPoints;
         openLevel(number_, error);
@@ -171,6 +191,8 @@ void Play::playFrame(const HeldControls& held)
         return;
     }
     pressedBefore_ = pressed;
+    if (arrowsFrame())
+        return;
     // 1e78:05e0 (the others come later): the falling floors (1b52:1a52),
     // the tiles that move (1b52:0006), the prince, his hit points
     // (1000:1008), leaving the room (03623a) and entering the next
@@ -208,7 +230,8 @@ void Play::playFrame(const HeldControls& held)
         return;
     }
     // 1e78:0504: the next level when a sequence asked for it (DS:5cec)
-    if (nextLevel_ != number_ && nextLevel_ >= 1 && nextLevel_ <= 14) {
+    // (past 14: the end of the game)
+    if (nextLevel_ != number_ && nextLevel_ >= 1 && nextLevel_ <= 15) {
         levelOver_ = true;
         return;
     }
@@ -220,7 +243,10 @@ void Play::playFrame(const HeldControls& held)
 
 void Play::applyHitPoints()
 {
-    // 1000:1008: what the prince lost or won this frame
+    // 1000:1008: what the prince lost or won this frame (his flame in
+    // level 14: its colours as it gets weak or strong, 3763:0192)
+    if (kid_.charid == 1 && number_ == 14)
+        flameColours();
     if (kid_.deltaHitPoints != 0) {
         int hp = kid_.hitPoints + kid_.deltaHitPoints;
         if (hp < 0)
@@ -296,7 +322,60 @@ void Play::playKidFrame(const HeldControls& held)
     checkAction();
     checkPress();
     knockFloors();
+    areaTraps();
     kid_ = char_;
+    // 12dc:12ca: in level 8's room 9, the sword taken (the sequence 0xed at
+    // its frame 0xb9): the scene 6 (OVL14 2fcd:007c)
+    if (number_ == 8 && kid_.room == 9 && kid_.seqStarted == 0xED && kid_.frame == 0xB9 && demo_.empty() &&
+        !visionDone_)
+        visionDue_ = true;
+}
+
+void Play::areaTraps()
+{
+    // 1e78:0731 (the prince) and 1e78:090d (the guards): the areas' traps
+    // after his moves. In the temple and the caverns, the spikes, between
+    // them the temple's floors that crumble or the caverns' darts, then
+    // the caverns' pits (DS:5ce8, the frames after a cheat brought him
+    // back, is never on here); the blades of the ruins and the temple with
+    // overlay 5
+    const Area area = view_.level().area();
+    if (area == Area::Temple || area == Area::Caverns) {
+        spikesNear();
+        if (area == Area::Temple)
+            templeFloorStood();
+        else
+            dartsHit();
+        spikesHit();
+        if (area == Area::Caverns)
+            pitTrap();
+    }
+    if (area == Area::Temple || area == Area::Ruins) {
+        bladesNear();
+        bladesCut();
+    }
+    // (1e78:0954, the final level's: Jaffar met by a fire ball)
+    if (area == Area::Final)
+        fireHitsJaffar();
+}
+
+void Play::afterVision()
+{
+    // OVL14 2fcd:007c after the scene: the prince looking right in the
+    // sequence 0xe7 on his floor of room 9, the room shown again, the
+    // vision's song
+    visionDue_ = false;
+    visionDone_ = true;
+    char_ = kid_;
+    char_.direction = 0;
+    seqtblOffsetChar(0xE7);
+    char_.room = 9;
+    setCharY();
+    playSeq();
+    kid_ = char_;
+    releaseArrows();
+    enterRoom(9);
+    song(0xFF);
 }
 
 void Play::playKid(const HeldControls& held)
@@ -405,10 +484,24 @@ void Play::areaFrame()
 {
     // 1e78:11e2: the area's own step (DS:0654 + area * 4); the rooftops'
     // (2bda:0232): in the harbour (rooms 15, 16 and 19) the water's colours
-    // turn every 3 frames (2bda:01ce); the prince hanging from the ship, or
-    // climbing onto it (sequence 0x3b), goes with it a pixel a frame, and
-    // its song (1dee:001c) when he is up (2bda:03c8; the splashes of those
-    // falling in the water come later)
+    // turn every 3 frames (2bda:01ce); the prince falling in the water
+    // splashes (2bda:0068), and hanging from the ship, or climbing onto it
+    // (sequence 0x3b), goes with it a pixel a frame, and its song
+    // (1dee:001c) when he is up (2bda:03c8); the others of the room shown
+    // splash too (2bda:0428)
+    // the caverns' (2bda:0bea): level 5's bridge, in rooms 10, 7 and 12
+    if (view_.level().area() == Area::Caverns && number_ == 5 &&
+        (drawnRoom_ == 10 || drawnRoom_ == 7 || drawnRoom_ == 12))
+        bridgeFrame();
+    // the desert's (2bda:0170)
+    if (view_.level().area() == Area::Desert)
+        desertFrame();
+    // the temple's (2c59:0fc4): level 13's blue flame, in room 4
+    if (view_.level().area() == Area::Temple && inFlameRoom(drawnRoom_))
+        flameRoomFrame();
+    // the final level's (2bda:03c6)
+    if (view_.level().area() == Area::Final)
+        finalFrame();
     if (view_.level().area() != Area::Rooftops)
         return;
     if ((drawnRoom_ == 0x13 || drawnRoom_ == 0x10 || drawnRoom_ == 0xf) && frameCount_ % 3 == 0) {
@@ -416,15 +509,106 @@ void Play::areaFrame()
         view_.rotateColours(0xe9, 3);
         view_.rotateColours(0xec, 2);
     }
-    if (kid_.room != 0x13)
-        return;
-    char_ = kid_;
-    if (hangsOnShip() || char_.seqStarted == 0x3b) {
-        --char_.x;
-        if (char_.seqStarted == 0x3b && char_.frame == 0x95)
-            areaSong();
+    if (kid_.room == 0x13 || kid_.room == 0x10 || splashOwner_ == 10) {
+        char_ = kid_;
+        splash();
+        if (char_.room == 0x13 && (hangsOnShip() || char_.seqStarted == 0x3b)) {
+            --char_.x;
+            if (char_.seqStarted == 0x3b && char_.frame == 0x95)
+                areaSong();
+        }
+        kid_ = char_;
     }
-    kid_ = char_;
+    if (drawnRoom_ == 0)
+        return;
+    const int count = guardCount(drawnRoom_);
+    for (int i = 0; i < count; ++i) {
+        char_ = slots_[i];
+        if (char_.room == 0x13 || char_.room == 0x10 || splashOwner_ == i) {
+            splash();
+            slots_[i] = char_;
+        }
+    }
+}
+
+void Play::splash()
+{
+    // 2bda:0068: one falling into the water (below line 0xac), not hanging
+    // nor in some sequences, begins a splash; its 7 pictures, one a frame,
+    // then dead if he is still low, as one drowned (death kind 15)
+    if (splashOwner_ == -1) {
+        if (char_.y > 0xab && char_.seqStarted != 0x44 && char_.seqStarted != 0xf && char_.seqStarted != 0x3b &&
+            char_.action != 2)
+            startSplash();
+        return;
+    }
+    if (char_.slot != splashOwner_)
+        return;
+    if (splashCount_ < 7) {
+        // (only in the harbour's rooms, CUST 0x12 and 0x13; the picture is
+        // drawn with him, 2bda:0482)
+        if (view_.custId() != 0x12 && view_.custId() != 0x13)
+            return;
+    } else if (splashCount_ > 7) {
+        splashCount_ = 0;
+        splashOwner_ = -1;
+        if (char_.currRow < 2)
+            return;
+        char_.frame = 0xb9;
+        takeHp(100);
+        if (char_.charid == 0 || char_.charid == 1)
+            deathKind_ = 15;   // (12dc:0794)
+        return;
+    }
+    ++splashCount_;
+}
+
+void Play::startSplash()
+{
+    // 2bda:0370: where his picture's middle is (his width, DS:6114, from
+    // his frame), and its sound
+    if (splashCount_ != 0)
+        return;
+    splashOwner_ = char_.slot;
+    splashCount_ = 1;
+    splashFalling_ = char_.action == 9;
+    loadFrame();
+    loadFrameToObj();
+    setCharCollision();
+    const int half = charWidth_ / 2;
+    splashX_ = int16_t(char_.x - 0x82 + (char_.direction == 0 ? -half : half));
+    sound(0x30);
+}
+
+int Play::splashLine() const
+{
+    // 2bda:0190: in rooms 16 and 19, the one splashing is drawn down to
+    // the water only
+    if (view_.level().area() != Area::Rooftops || (char_.room != 0x13 && char_.room != 0x10) ||
+        char_.slot != splashOwner_)
+        return 0;
+    return char_.action == 9 ? 0xba : 0xac;
+}
+
+void Play::drawSplash(Canvas& canvas)
+{
+    // 2bda:0482: picture 29-33 of the harbour's own (DS:13e8 by its frame)
+    // on the water at the splash's middle, in front (1790:0712 in layer 1),
+    // then the pieces in front over it unless he was falling
+    if (view_.level().area() != Area::Rooftops || char_.slot != splashOwner_ || splashCount_ == 0 ||
+        splashCount_ >= 7 || (view_.custId() != 0x12 && view_.custId() != 0x13))
+        return;
+    static const int kPictures[7] = {0, 0x1d, 0x1e, 0x1f, 0x1d, 0x20, 0x21};
+    const Shape* shape = view_.custShape(kPictures[splashCount_]);
+    if (!shape)
+        return;
+    int top = 0xb0 - shape->height;
+    if (char_.action == 9)
+        top += 0xe;
+    const int left = splashX_ - shape->width / 2;
+    drawShape(canvas, *shape, top, left, true);
+    if (char_.action != 9)
+        drawFrontOver({top, left, top + shape->height, left + shape->width});
 }
 
 void Play::exitRoom()
@@ -446,9 +630,12 @@ void Play::exitRoom()
         return;
     }
     if (char_.room == 0 && char_.alive < 0) {
-        // out of the level, below: a scream (1dee:0030) and dead (on the
-        // rooftops, out on the left: 3c110, with them)
-        if (!(view_.level().area() == Area::Rooftops && side == 0)) {
+        // out of the level, below: a scream (1dee:0030) and dead; on the
+        // rooftops, out on the left, into the water (0362a1: 2bda:0370)
+        if (view_.level().area() == Area::Rooftops && side == 0) {
+            char_.x = int16_t(charDxForward(0x140));
+            startSplash();
+        } else {
             // (1dee:0030: not on the rooftops when the harbour is shown)
             if (view_.level().area() != Area::Rooftops ||
                 (drawnRoom_ != 0x13 && drawnRoom_ != 0x10 && drawnRoom_ != 0xf))
@@ -466,8 +653,17 @@ void Play::exitRoom()
 int Play::leaveRoom()
 {
     // OVL1 03668e: by which side (0 left, 1 right, 2 up, 3 down) Char
-    // leaves the room, or -1 (the special rooms of some levels come later)
+    // leaves the room, or -1 (the rooftops' room 15: 3bda:0240, with them)
     const Level& level = view_.level();
+    // (2bda:02e4: in level 14's rooms 7-8, the room shown follows Jaffar
+    // falling)
+    if (level.area() == Area::Final && (drawnRoom_ == 7 || drawnRoom_ == 8) &&
+        (slots_[0].seqStarted == 0xf3 || slots_[1].seqStarted == 0xf3)) {
+        const int follow = finalLeaveSide();
+        if (follow != -1)
+            goToRoom(follow);
+        return follow;
+    }
     const int y = char_.y;
     const int action = char_.action;
     const int frame = char_.frame;
@@ -508,12 +704,151 @@ int Play::leaveRoom()
     }
     if (side == 0 && char_.room == 1 && level.number() == 2)
         side = -1;
+    if (side == 3) {
+        // falling out of some rooms is not leaving them; out of three of
+        // them it kills
+        const int room = char_.room, number = level.number();
+        const int seq = char_.seqStarted;
+        const bool deadly = (number == 5 && room == 10) || (number == 13 && (room == 4 || room == 13));
+        if (deadly || (room == 11 && level.area() == Area::Rooftops) ||
+            ((room == 3 || room == 5) && level.area() == Area::Final) ||
+            (((room == 16 && number == 9) || (room == 27 && number == 6)) && (seq == 0x44 || seq == 0x19 || seq == 10))) {
+            side = -1;
+            if (deadly) {
+                takeHp(100);
+                char_.room = 0;
+            }
+        }
+    }
     if (side == 1 && ((level.area() == Area::Rooftops && char_.room == 0xf) ||
-                      (level.area() == Area::Final && char_.room == 3)))
+                      (level.area() == Area::Final && char_.room == 3))) {
+        if (level.area() == Area::Rooftops && char_.seqStarted != 0x47)
+            harbourArrows();
         side = -1;
+    }
     if (side != -1)
         goToRoom(side);
+    if (side == 0 && drawnRoom_ == 0x1b && level.number() == 6)
+        ruinsLoop();
     return side;
+}
+
+void Play::falseWallSeen()
+{
+    // 3d56:02f8 (OVL6 03d858): the ruins' tile 7 drawn as a wall (bits 0-1
+    // not 3) in front of him: from the first of its row (03d7b6, looking
+    // from min(col - 2, 0) to max(col + 3, 10)), each one of that run gets
+    // its bit 7 (03d88a) and is drawn as what it is
+    if (char_.seqStarted == 0x11)
+        return;
+    if (getTileInfrontofChar(1) != 7 || (currModifier_ & 3) == 3)
+        return;
+    const int row = char_.currRow;
+    const int end = std::max(char_.currCol + 3, 10);
+    int col = std::min(char_.currCol - 2, 0);
+    uint8_t tile = 0;
+    do {
+        tile = getTile(char_.room, col, row);
+        ++col;
+    } while (col != end && tile != 7);
+    if (tile != 7)
+        return;
+    Level& level = view_.level();
+    while (getTile(tileRoom_, tileCol_ - 1, tileRow_) == 7) {
+    }
+    getTile(tileRoom_, tileCol_ + 1, tileRow_);
+    do {
+        const uint16_t modifier = level.modifier(tileRoom_, currTilepos_).low;
+        if ((modifier & 0x80) == 0)
+            level.setModifier(tileRoom_, currTilepos_, uint16_t(modifier | 0x80));
+    } while (getTile(tileRoom_, tileCol_ + 1, tileRow_) == 7);
+}
+
+void Play::harbourArrows()
+{
+    // 3bda:0240: the prince far off the right of the rooftops' room 15: a
+    // shout (sound 0x20) the first time; once it plays the game stops
+    // while it ends (2f74:0176), then the archers' arrows (0x2f, again
+    // and again) take his hit points one by one, 48 ticks apart, and he
+    // falls dead (0x47)
+    if (char_.x <= 0x201 || arrowsStep_ != 0)
+        return;
+    if (!soundPlaying(0x20) && !soundPlaying(0x2f)) {
+        sound(0x20);
+        return;
+    }
+    arrowsStep_ = 1;
+}
+
+bool Play::arrowsFrame()
+{
+    if (arrowsStep_ == 0)
+        return false;
+    const int ticks = ticksPerFrame();
+    switch (arrowsStep_) {
+    case 1:
+        if (!soundPlaying(0x20)) {
+            arrowsStep_ = 2;
+            arrowsWait_ = 0x1e;
+        }
+        break;
+    case 2:
+        arrowsWait_ -= ticks;
+        if (arrowsWait_ <= 0) {
+            pendingSound_ = 0x2f;
+            arrowsStep_ = 3;
+            arrowsLeft_ = kid_.hitPoints;
+            arrowsWait_ = 0x30;
+        }
+        break;
+    case 3:
+        if (!soundPlaying(0x2f))
+            pendingSound_ = 0x2f;   // (it loops: its kind's bit 7)
+        arrowsWait_ -= ticks;
+        if (arrowsWait_ <= 0) {
+            char_ = kid_;
+            takeHp(1);
+            kid_ = char_;
+            applyHitPoints();
+            arrowsWait_ = 0x30;
+            if (--arrowsLeft_ <= 0) {
+                char_ = kid_;
+                setCharY();
+                seqtblOffsetChar(0x47);
+                kid_ = char_;
+                arrowsStep_ = 4;
+            }
+        }
+        break;
+    default:
+        // (2129:8396: the last one plays to its end)
+        if (!soundPlaying(0x2f))
+            arrowsStep_ = 0;
+        break;
+    }
+    soundTicks_ += ticks;
+    drawFrame();
+    playSounds();
+    return true;
+}
+
+void Play::ruinsLoop()
+{
+    // 3c59:0198: leaving level 6's room 27 by its left side the prince is
+    // back in room 3, column 4 of its floor, looking right, standing
+    char_.direction = 0;
+    seqtblOffsetChar(5);
+    char_.room = 3;
+    nextRoom_ = 3;
+    char_.currCol = 4;
+    char_.x = int16_t(program_->word(0x0d0e) + 0xe);
+    char_.currRow = 2;
+    setCharY();
+    playSeq();
+    kid_ = char_;
+    shutStartDoor();
+    releaseArrows();
+    ctrlShift_ = 0;
 }
 
 void Play::goToRoom(int side)
@@ -544,7 +879,10 @@ void Play::goToRoom(int side)
 void Play::enterRoom(int room)
 {
     // 1000:0e72, 1790:0026: the room shown and its neighbours
+    bridgeRoomEntered(room, drawnRoom_);
+    carpetRoomEntered(room);
     drawnRoom_ = uint8_t(room);
+    desertRoomEntered(room);
     const Level& level = view_.level();
     auto link = [&](int r, int side) { return r != 0 ? uint8_t(level.link(r, side)) : uint8_t(0); };
     roomL_ = link(room, 0);
@@ -566,7 +904,17 @@ void Play::enterRoom(int room)
         roomBL_ = link(roomL_, 3);
         roomBR_ = link(roomR_, 3);
     }
+    // (2bda:1708: level 14's crystal sparkles counted from 0, room 8's
+    // from 6)
+    if (level.area() == Area::Final) {
+        sparkle6_ = 0;
+        sparkle78_ = room == 8 ? 6 : 0;
+    }
     addRoomTrobs();
+    // 2c59:0fb2: level 13's room 2 (its CUST 0x1f) entered from the right
+    // side, its song
+    if (number_ == 13 && room == 2 && kid_.currCol >= 9)
+        song(0x5c);
     // 1000:08xx: its others (035214) and their colours (036100)
     guardColours_ = {};
     loadRoomGuards();
@@ -588,6 +936,40 @@ void Play::loadFrameToObj()
     objDirection_ = char_.direction;
     objY_ = int16_t(frameDy_ + char_.y);
     objX_ = int16_t(charDxForward(frameDx_) - 0x82);
+    if (char_.charid == 0) {
+        // (the prince's drawing, kept as 1790:1bf2 finds it)
+        kidObjX_ = objX_;
+        kidObjY_ = objY_;
+        kidObjImage_ = objImage_;
+    } else if ((char_.charid == 7 || char_.charid == 8) && char_.special == 1) {
+        headOnFace();
+    } else if (char_.charid == 10) {
+        flamePicture();
+    }
+}
+
+void Play::headOnFace()
+{
+    // OVL9 03e492: a head biting is drawn on the prince's face, by the
+    // point of his picture (the heads' resource 755): in front of him if
+    // they look the same way, else at his back
+    const std::vector<uint8_t>& points = view_.facePoints();
+    const size_t at = size_t(kidObjImage_) * 2;
+    if (kidObjImage_ < 0 || at + 1 >= points.size())
+        return;
+    int dx = int8_t(points[at + 1]);
+    if (char_.direction == kid_.direction) {
+        const Shape* shape = view_.pictures().sets[objSet_].picture(objImage_ + 1, false);
+        const int width = shape ? shape->width : 0;
+        dx = -((char_.charid == 7 ? 10 : 16) + dx + width);
+    }
+    if (char_.charid == 8)
+        dx += 6;
+    if (char_.direction == 0)
+        dx = -dx;
+    objX_ = int16_t(int8_t(dx) + kidObjX_);
+    objY_ = int16_t(int8_t(points[at]) + kidObjY_);
+    char_.x = int16_t(objX_ + 0x82);
 }
 
 void Play::setCharCollision()
@@ -630,10 +1012,24 @@ void Play::drawFrame()
 {
     // 1e78:0a30: the room again, with the people
     view_.setKidAlive(kid_.alive < 0);
+    // (3bda:0000: the prince in the air, not 0x44, near the rooftops'
+    // pictures in front)
+    const bool inAir = (kid_.action == 3 || kid_.action == 4) && kid_.seqStarted != 0x44;
+    view_.setKidInAir(inAir ? Rect{kid_.rect[0], kid_.rect[1], kid_.rect[2], kid_.rect[3]} : Rect{});
+    // (1790:0984: holding a gate up)
+    const bool holds = kid_.frame >= 0x108 && kid_.frame <= 0x10a && kid_.room == drawnRoom_;
+    view_.setKidHoldsGate(holds ? Rect{kid_.rect[0], kid_.rect[1], kid_.rect[2], kid_.rect[3]} : Rect{});
     view_.show(drawnRoom_, [this](Canvas& canvas) {
         drawPeople(canvas);
         drawStatus(canvas);
     });
+    // (14b3:073a: another room with its own pictures entered, the final
+    // level's songs)
+    if (view_.custId() != custSeen_) {
+        custSeen_ = view_.custId();
+        if (view_.level().area() == Area::Final)
+            finalRoomEntered(custSeen_);
+    }
     // 1e78:0a30: shown upside down while the potion lasts (DS:5d38)
     if (upsideDown_ != 0) {
         view_.turnScreen();
@@ -665,22 +1061,47 @@ void Play::drawChar(Canvas& canvas)
     loadFrame();
     loadFrameToObj();
     const bool mirrored = objDirection_ == 0;
-    const Shape* shape = view_.pictures().sets[objSet_].picture(objImage_ + 1, mirrored);
-    if (!shape)
+    // (its palette rows, +34: a bit a row; the shadow's 8, the guards' 4 or
+    // 8 by their colours)
+    const uint16_t rows = objSet_ == 2 || objSet_ == 3 ? uint16_t(char_.picturePalette) : 0;
+    const Shape* shape = view_.pictures().sets[objSet_].picture(objImage_ + 1, mirrored, rows);
+    // (1170:07f8: level 5's room 3, sitting on the carpet: the carpet's
+    // pictures have him on it, his own is empty)
+    const bool onCarpet = char_.slot == 10 && char_.frame == 0x127 && number_ == 5 && char_.room == 3;
+    if (!shape) {
+        if (onCarpet)
+            drawCarpet(canvas);
         return;
+    }
+    // 1170:07f8: the prince burning (frames 0x132-0x13e), the flame behind
+    if (char_.slot == 10 && char_.frame >= 0x132 && char_.frame <= 0x13e)
+        drawBurning(canvas);
     const int left = mirrored ? objX_ - shape->width : objX_;
-    const int top = objY_ - shape->height + 1;
+    int top = objY_ - shape->height + 1;
+    // (2fcd:023a: on the flying carpet he goes up and down with its waves,
+    // DS:1c46 by its step)
+    if (onCarpet && carpetHere_ && carpetCount_ != 0)
+        top += program_->signedByte(kCarpetWaves + carpetStep());
     // 12dc:1846, 12dc:15ae: his rectangle, cut at the top by the floor
     // above him; none (DS:1f12, all 0) for those not seen (12dc:1a64): the
     // dead on the rooftops out of the harbour are not drawn, only their
     // swords
     setCharCollision();
-    Rect rect = {top, left, objY_ + 1, left + shape->width};
+    Rect rect = {top, left, top + shape->height, left + shape->width};
     const bool unseen = notSeen();
     if (unseen)
         rect = {0, 0, 0, 0};
     else
         clipCharTop(rect);
+    if (char_.charid == 10 && char_.slot != 10) {
+        // (1170:108a: a flame standing bobs up and down)
+        const int down = flameBob();
+        top += down;
+        rect.top += down;
+        rect.bottom += down;
+    }
+    if (const int line = splashLine(); line != 0 && rect.bottom > line)
+        rect.bottom = line;   // (2bda:0190: in the water)
     const Rect canvasClip = canvas.clip;
     Rect clip;
     if (!unseen && intersect(rect, canvasClip, clip)) {
@@ -688,18 +1109,33 @@ void Play::drawChar(Canvas& canvas)
         drawShape(canvas, *shape, top, left, true);
     }
     canvas.clip = canvasClip;
+    // (1170:07f8: the prince's flame in level 14, its fire over it)
+    if (char_.slot == 10 && char_.charid == 1 && number_ == 14 && !unseen)
+        drawFlame(canvas);
     // 1170:0c04: over him, the pieces in front of the tiles he covers
     // (1170:108a, the others: not while climbing, nor some special ones,
     // nor the dead on the rooftops out of the harbour: 12dc:1a64); the
     // star of a hit (1170:0a8e); then his sword (1170:0c3a)
     const bool noFront = char_.slot != 10 && (char_.action == 9 || unseen);
+    if (char_.slot == 10 && char_.frame >= 0x108 && char_.frame <= 0x10a)
+        view_.setKidHoldsGate({char_.rect[0], char_.rect[1], char_.rect[2], char_.rect[3]});
     if (!noFront)
         drawFrontOver(rect);
     if ((char_.action == 99 || char_.special == 8 ||
          (char_.charid != 0 && char_.action == 9 && char_.frame == 0xd5)) &&
         char_.charid != 7 && char_.charid != 8)
         drawHitStar(canvas);
-    drawSwordPicture(canvas);
+    // (1a63: the others' sword, not a flame's nor a shadow's)
+    if (char_.slot == 10 || (char_.charid != 10 && char_.charid != 1))
+        drawSwordPicture(canvas);
+    if (char_.slot != 10 && view_.level().area() == Area::Final)
+        drawRisingGuard(canvas);
+    drawSplash(canvas);
+    if (onCarpet)
+        drawCarpet(canvas);
+    // (1170:07f8: in the desert, fallen in the sea, the splash in front)
+    if (char_.slot == 10 && char_.seqStarted == 0x1b && view_.level().area() == Area::Desert)
+        drawSplashInSea(canvas);
 }
 
 bool Play::notSeen() const
@@ -731,16 +1167,45 @@ void Play::drawFrontOver(const Rect& rect)
 void Play::clipCharTop(Rect& rect)
 {
     // 12dc:15ae: unless the tiles above his top are open, his picture does
-    // not go above the top of his row (his hands under a floor). (Not yet:
-    // the stairs of the level's door, frames 0xd9-0xe2, and the hooks of
-    // the desert, ruins, rooftops and final level)
+    // not go above the top of his row (his hands under a floor). Then each
+    // area's own cut: the ruins' (3c59:0000), the desert's (3bda:0012), the
+    // final level's (3bda:0330); the rooftops' (3bda:0190) is splashLine()
+    if (char_.charid == 0 && char_.frame > 0xd8 && char_.frame < 0xe3 && char_.y < char_.currRow * 0x3f + 0x29) {
+        // going up the stairs of the level's door: cut at the top of its
+        // rectangle (DS:0806 by the area: the temple, caverns and ruins
+        // have such doors), moved to his tile and inside the room
+        // (1f9e:016e); his right side to the screen's
+        const Area area = view_.level().area();
+        const uint8_t tile = getTile(char_.room, char_.currCol, char_.currRow);
+        if (area >= Area::Temple && area <= Area::Ruins) {
+            const int at = program_->word(0x806 + int(area) * 2);
+            const int col = char_.currCol + (tile == 0x10 ? 1 : 0);
+            Rect door = {int16_t(program_->word(at)) + char_.currRow * 0x3f,
+                         int16_t(program_->word(at + 2)) + col * 0x20,
+                         int16_t(program_->word(at + 4)) + char_.currRow * 0x3f,
+                         int16_t(program_->word(at + 6)) + col * 0x20};
+            const Rect room = {int16_t(program_->word(0x97e)), int16_t(program_->word(0x980)),
+                               int16_t(program_->word(0x982)), int16_t(program_->word(0x984))};
+            Rect shown;
+            if (intersect(door, room, shown)) {
+                rect.top = shown.top;
+                rect.right = 0x140;
+            }
+        }
+        return;
+    }
     if (char_.action == 9)
         return;
     const bool climbing = char_.charid == 7 || char_.charid == 8;
     bool clip = true;
     const Area area = view_.level().area();
-    auto open = [](uint8_t type) {
-        // 1790:28d4
+    auto open = [&](uint8_t type) {
+        // 1790:28d4; in the caverns the tile 0x14 with these modifiers
+        // (3d56:07ec)
+        if (type == 0x14 && area == Area::Caverns) {
+            const int low = currModifier_ & 0xf;
+            return low == 1 || low == 4 || low == 6 || low == 9;
+        }
         return type == 0 || type == 9 || type == 0x21 || type == 0x23 || type == 0x1b || type == 0x25;
     };
     auto special = [&]() {
@@ -753,18 +1218,50 @@ void Play::clipCharTop(Rect& rect)
         if (open(getTile(char_.room, rightCol_, topRow_)) || special())
             clip = false;
     }
-    if (!clip || area == Area::Rooftops || area == Area::Desert)
-        return;
-    if ((char_.room == 0x10 && number_ == 9) || (char_.room == 0x1b && number_ == 6) ||
-        ((char_.room == 3 || char_.room == 6) && area == Area::Final))
-        return;
-    const int line = (char_.currRow + 1) * 0x3f - 0x3c;
-    if (char_.currRow != 0 && (objY_ <= line || charTop_ <= (char_.currRow + 1) * 0x3f - 0x4b))
-        return;
-    if (!climbing && rect.top < line) {
-        charTop_ = int16_t(line);
-        rect.top = line;
+    if (clip && area != Area::Rooftops && area != Area::Desert &&
+        !((char_.room == 0x10 && number_ == 9) || (char_.room == 0x1b && number_ == 6) ||
+          ((char_.room == 3 || char_.room == 6) && area == Area::Final))) {
+        const int line = (char_.currRow + 1) * 0x3f - 0x3c;
+        const bool low = char_.currRow != 0 && (objY_ <= line || charTop_ <= (char_.currRow + 1) * 0x3f - 0x4b);
+        if (!low && !climbing && rect.top < line) {
+            charTop_ = int16_t(line);
+            rect.top = line;
+        }
     }
+    if (area == Area::Ruins) {
+        ruinsClip(rect);
+    } else if (area == Area::Final) {
+        finalClip(rect);
+    } else if (area == Area::Desert) {
+        // 3bda:0012: nothing below the sand's line
+        rect.bottom = std::min(rect.bottom, 0x7e);
+        rect.top = std::min(rect.top, rect.bottom);
+    }
+}
+
+void Play::ruinsClip(Rect& rect)
+{
+    // 3c59:0000 (ruins): his front side in a wall reaching to his top row
+    // (not a gap, 7), in his room, cut at that column; climbing (charid 7
+    // or 8, sequences past 0x90), under a tile that is not open over the
+    // column he is mostly in, cut at his bottom row's top
+    const bool climbing = char_.charid == 7 || char_.charid == 8;
+    int col = xToCol(collRight_);
+    if (tileIsWallLike(getTile(char_.room, col, char_.currRow))) {
+        const uint8_t top = getTile(char_.room, col, topRow_);
+        if (tileIsWallLike(top) && top != 7 && tileRoom_ == char_.room)
+            rect.right = tileCol_ * 0x20;
+    }
+    if (!climbing || char_.seqStarted <= 0x90)
+        return;
+    if (xToCol(collLeft_) != col) {
+        const int right = (collRight_ - 0x20) % 0x20;
+        const int left = (collLeft_ - 0x82) % 0x20;
+        if (0x20 - left > right)
+            --col;
+    }
+    if (!tileIsOpen(getTile(char_.room, col, topRow_)))
+        rect.top = bottomRow_ * 0x3f + 3;
 }
 
 std::string Play::logLine()
@@ -782,7 +1279,17 @@ std::string Play::logLine()
         std::snprintf(more, sizeof more, " moving %d falling %d", int(trobs_.size()), int(mobs_.size()));
         std::strncat(line, more, sizeof line - std::strlen(line) - 1);
     }
+    if (bridgeCount_ != 0 || bridgeState_ != 0) {
+        char more[48];
+        std::snprintf(more, sizeof more, " bridge %d state %d", bridgeCount_, bridgeState_);
+        std::strncat(line, more, sizeof line - std::strlen(line) - 1);
+    }
     std::string text = line;
+    if (view_.level().area() == Area::Desert && kid_.room == 1 && sandVariant_ >= 0) {
+        // (the beach's mark and its door's count)
+        std::snprintf(line, sizeof line, " mark col %d door %d", sandTarget_ + 2, (doorModifier() >> 8) & 0x1f);
+        text += line;
+    }
     text += soundLog_;
     soundLog_.clear();
     if (kid_.sword == 1 || kid_.hitPoints != kid_.maxHitPoints) {

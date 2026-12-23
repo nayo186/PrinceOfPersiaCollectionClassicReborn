@@ -21,6 +21,8 @@ public:
     // The resource of that kind ("SHAP", "PALT"; "\0SCR" for the three-letter
     // ones) and number: its bytes, without the sum. Empty if there is none.
     std::vector<uint8_t> resource(const char* kind, int id) const;
+    // The archive has that resource
+    bool has(const char* kind, int id) const { return find(kind, id) != nullptr; }
 
 private:
     struct Entry {

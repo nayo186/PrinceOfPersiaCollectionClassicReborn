@@ -507,3 +507,59 @@ nada mientras suena.
 - **Por qué**: el original repite su grito (0x19) mientras caen fuera de las habitaciones y suena el golpe al llegar abajo (`12dc:0d1e`); faltaba. Y el grito del príncipe se decidía por el número de nivel (5) en lugar de por la zona (los tejados).
 - **Arreglo**: en `Play::playGuards`, la parte de los tejados de `12dc:0d1e`; en `doFall` y `exitRoom`, la zona y la habitación como en `1dee:0030`.
 - **Comprobado**: compila y los 14 niveles arrancan; el grito de un guardia empujado hay que oírlo jugando (la demostración no lo hace siempre).
+
+## Prince of Persia 2: las cabezas y las serpientes no hacían nada (2026-12-22)
+
+- **Qué pasaba**: en los niveles 6-9 las cabezas se quedaban colgadas y las serpientes se arrastraban sin atacar.
+- **Por qué**: faltaba su mente (`OVL9`); además la mordida de la cabeza no quitaba vida (el daño lo pone la secuencia, `special` 1, no el cuadro) y la serpiente empezaba sin atención porque nuestro cargador borraba `alive` antes de `03e8aa` (el original no lo borra).
+- **Arreglo**: `playHeads.cpp` con las dos mentes, enganchadas desde `guardMind` por la tabla de tipos; el golpe en `takeHit` y `checkStrike`; `alive` a −1 antes de `startHead`.
+- **Comprobado**: nivel 6 sala 4 (la cabeza se suelta, vuela, suena y muerde: sin espada mata), nivel 7 sala 3 (dos serpientes se acercan, se levantan y muerden), 10 salas con cabezas y serpientes 1.500 ticks sin fallos, los 14 niveles arrancan y la presentación dura lo mismo.
+
+## Prince of Persia 2: los guardias se quedaban dentro de paredes y rejas en las peleas (2026-12-22)
+
+- **Qué pasaba**: un guardia empujado en una pelea podía quedar metido en una pared o bajo una reja cerrada.
+- **Por qué**: faltaban `3ab1:026e` (`OVL1 03ad7e`) y `3ab1:0068` (`OVL1 03ab78`), que el bucle de los guardias llama cada cuadro.
+- **Arreglo**: `swordAgainstWall` y `gateAgainstGuard` en `playCollisions.cpp`, llamados en `playGuards`.
+- **Comprobado**: compila, los 14 niveles arrancan y las salas con guardias siguen igual en las pruebas; hay que verlo jugando.
+
+## Prince of Persia 2: al empezar el nivel 9 el príncipe moría al instante (2026-12-23)
+
+- **Qué pasaba**: con `--level 9` (y al entrar en el nivel sin haber jugado otro antes) el príncipe, quieto en la habitación 10, salía por la derecha a la «habitación 0» y moría con un grito a los pocos cuadros.
+- **Por qué**: el choque con las paredes (`OVL1 039efc`) compara la fila de casillas de este cuadro con la del anterior. Esa fila anterior, en el original, guarda lo del nivel jugado antes (salas de verdad); la nuestra empezaba a cero, que es el número de «fuera de las salas». La columna 10 (más allá del borde derecho, sin habitación vecina) es una pared de fuera, sala 0, y parecía una pared recién tocada: `checkBumped` empujaba al príncipe 170 píxeles a la derecha, fuera de la sala.
+- **Arreglo**: la fila de choques empieza sin sala (−1, como la deja `03a0be` en cada cuadro) en `play.h`.
+- **Comprobado**: `--level 9 --test-ticks 300`: el príncipe se queda de pie en la habitación 10; los 14 niveles y la presentación igual que antes.
+
+## Prince of Persia 2: colores y dibujos del príncipe en el nivel 14 (2026-12-23)
+
+- **Qué pasaba**: en las pantallas dibujadas del final (`CUST` 0x1c-0x1e) los colores del príncipe se buscaban en el archivo equivocado; y en el nivel 14 la bola de fuego no se veía.
+- **Por qué**: PALS 25001 está en KID.DAT, no en el de la zona. Y en la zona 6 el original vuelve a abrir FINAL.DAT antes de cargar el juego de dibujos del príncipe (`1a63:066a`, `2f74:01d4`), así que usa el de FINAL.DAT, que tiene 0x13a dibujos (el de KID.DAT, 0x12c) y los del fuego (0x130-0x139); nosotros solo mirábamos KID.DAT.
+- **Arreglo**: `enterCust` toma PALS 25001 de KID.DAT; `PictureSet::load` acepta un archivo que se mira primero (FINAL.DAT en la zona 6) para el juego y para cada dibujo.
+- **Comprobado**: nivel 14, habitación 7: la llama lanza la bola, se ve volar y estallar sobre Jaffar; las demás pruebas igual que antes.
+
+## Prince of Persia 2: un rectángulo negro sobre la cabeza de la araña (nivel 14, habitación 3) (2026-12-23)
+
+- **Qué pasaba**: en la habitación de la araña, donde va su ojo, salía un rectángulo negro de 72 × 47.
+- **Por qué**: la casilla 0x28 dibuja el dibujo 6 + los bits 0-2 de su modificador (`2bda:16d8`); nosotros tomábamos el byte entero, que apuntaba a otro dibujo de la `CUST` dibujado con todos sus puntos (también los de color 0).
+- **Arreglo**: el número como el original, y el parpadeo (`2bda:162a`, `Play::animateBlink`).
+- **Comprobado**: `--level 14 --room 3 --tile 14`: la cabeza de la araña entera y su ojo que mira a un lado y a otro.
+
+## Prince of Persia 2: las llamas del nivel 12 eran una llamita con una espada flotando (2026-12-23)
+
+- **Qué pasaba**: la llama de la habitación 7 del nivel 12 salía como una llama pequeña en el suelo y una espada suelta encima.
+- **Por qué**: las llamas (tipo 10) no usan los dibujos de su cuerpo: su dibujo es el de la tabla de la espada (`1a63:0568`, `3e49:150a`), y no llevan espada aparte.
+- **Arreglo**: `Play::flamePicture` (el dibujo de la espada, con su parpadeo), `flameBob` (sube y baja), y la espada no se dibuja para ellas.
+- **Comprobado**: `--level 12 --room 7 --tile 8`: una espada en el suelo que se levanta en llamas y pelea.
+
+## Prince of Persia 2: no se podían parar los golpes de las cabezas (2026-12-23)
+
+- **Qué pasaba**: en las ruinas, el golpe de una cabeza no se podía parar con la espada.
+- **Por qué**: la condición de parar excluía a todo lo que vuela; el original solo mira el tipo 7 u 8 (las cabezas) para permitirlo, y entonces la cabeza huye (`3e49:06ac`).
+- **Arreglo**: en `checkStrike`, la parada para las cabezas (`headParried`) y las llamas (`flameParried`).
+- **Comprobado**: compila y pasa la regresión; falta probarlo jugando.
+
+## Prince of Persia 2: el fondo junto a los dardos de las cavernas cambiaba al disparar (2026-12-23)
+
+- **Qué pasaba**: al disparar un agujero de dardos (casilla 0x24; nivel 3, habitación 16), el fondo de su casilla cambiaba a otro mientras duraba el disparo.
+- **Por qué**: el agujero guarda su paso del disparo (0-6) en los 4 bits bajos de su modificador, y su suelo (`2c9e:018a`) toma el bit 1 de ese mismo byte para elegir uno de los cuatro suelos. El original dibuja el fondo solo al entrar en la habitación (con el paso a 0); nosotros dibujamos la habitación entera cada cuadro.
+- **Arreglo**: el suelo de esa casilla se dibuja siempre como en reposo (sin el bit 1).
+- **Comprobado**: `--level 3 --room 16 --tile 10` corriendo a la derecha: el fondo de la casilla ya no cambia mientras dispara.

@@ -44,6 +44,19 @@ public:
     Canvas& picture() { return picture_; }
     // The window drawn again now (ovl0 03b4e0)
     void redraw();
+    // What is under the window, clipped to it: the scenes' functions draw
+    // there (ovl0 03b932 swaps it with the window's picture)
+    Canvas& background()
+    {
+        background_.clip = window_;
+        return background_;
+    }
+    // What is under the window taken again from the screen (the scenes'
+    // functions that draw a new background, 2129:50ec)
+    void keepScreen();
+    // The pictures the script uses (its commands 8k), those the animation
+    // loads (its handles from +0x4c0)
+    std::vector<int> pictures() const;
     // When the next frame is due (the last one's tick and its delay)
     uint32_t nextFrame() const { return lastFrame_ + frameDelay_; }
 

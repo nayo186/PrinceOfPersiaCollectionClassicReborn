@@ -212,6 +212,28 @@ void Play::guardMind()
     if (refractTimer_ != 0)
         --refractTimer_;
     const int charid = char_.charid;
+    // 036a52: the kinds' table (CS:14b8): the ruins' heads and snakes
+    // (OVL9)
+    if (charid == 7 || charid == 8) {
+        headMind();
+        return;
+    }
+    if (charid == 11) {
+        snakeMind();
+        return;
+    }
+    // 2bda:0694: Jaffar and his images, in the final level
+    if (charid == 6) {
+        if (view_.level().area() == Area::Final)
+            jaffarMind();
+        return;
+    }
+    // 351b:1918: a shadow, in level 13's room 4 (2fcd:0078)
+    if (charid == 1) {
+        if (inFlameRoom(char_.room))
+            flameShadowMind();
+        return;
+    }
     if ((charid == 4 || charid == 10) && specialMind())
         return;
     if (charid != 2 && charid != 3 && charid != 5 && charid != 9 && charid != 4 && charid != 10)
@@ -386,8 +408,12 @@ void Play::guardActive()
     fightDistances(close, far);
     if (distance < far + 0xc) {
         if (distance < close) {
-            // too close: back if he can, else forward (level 5's own
-            // rooms come with them)
+            // too close: back if he can, else forward (at the end of level
+            // 5's bridge, forward)
+            if (onBridgeRooms() && bridgeHoldsGuard()) {
+                guardForward();
+                return;
+            }
             const uint8_t behind = getTileBehindChar();
             if (isStandable(currModifier_, behind) && distance > 0)
                 guardBackward();
@@ -441,7 +467,7 @@ void Play::guardFight(int distance)
     // OVL10 03f0d2: both with swords, face to face
     int close = 0, far = 0;
     fightDistances(close, far);
-    if (distance < close || distance >= far) {
+    if (distance < close || distance >= far || (onBridgeRooms() && bridgeHoldsGuard())) {
         guardAdvance();
         return;
     }
@@ -452,8 +478,15 @@ void Play::guardFight(int distance)
 
 void Play::guardAdvance()
 {
-    // OVL10 03f13a
+    // OVL10 03f13a (on level 5's bridge: towards its middle, and at its
+    // end always)
+    if (onBridgeRooms() && bridgeHoldsGuard()) {
+        guardForward();
+        return;
+    }
     if (guardSkill() != 0 && advanceTimer_ != 0)
+        return;
+    if (onBridgeRooms() && !bridgeLetsAdvance())
         return;
     if (chance(kAdvanceChance))
         guardForward();
@@ -466,7 +499,8 @@ void Play::guardAdvance2()
     const uint8_t front1 = getTileInfrontofChar(1);
     const uint8_t front2 = getTileInfrontofChar(2);
     if (tileIsOpen(front1) && tileIsOpen(front2)) {
-        guardBackward();
+        if (!onBridgeRooms() || !bridgeHoldsGuard())
+            guardBackward();
         return;
     }
     const int oppFrame = opp_.frame;
@@ -524,13 +558,32 @@ void Play::drawSword()
 int Play::kidDrawSword()
 {
     // OVL1 039594: sequence 0x37 if there is room, the prince moved away
-    // from the edge behind him (1b52:14fc, a gate's place: with them; the
-    // level 14's and the shadow's own: with them)
-    if (!inRange(char_.frame, 0xf6, 0x105)) {
+    // from the edge behind him, or from a temple's sliding wall in front
+    // (1b52:14fc). Not in level 14's rooms 1 and 2; there the prince's
+    // flame, in rooms 7-8, throws fire instead (3d56:068a), its sword its
+    // body's
+    const bool final12 = number_ == 14 && (char_.room == 1 || char_.room == 2);
+    if (!inRange(char_.frame, 0xf6, 0x105) && !final12 && char_.charid == 1 &&
+        (char_.room == 7 || char_.room == 8) && view_.level().area() == Area::Final) {
+        const int seq = flameSword();
+        char_.sword = slots_[size_t(bodySlot() < 5 ? bodySlot() : 4)].sword;
+        if (char_.sword != -1)
+            char_.sword = 0;
+        return seq;
+    }
+    if (!inRange(char_.frame, 0xf6, 0x105) && !final12) {
         int shift = -1;
+        int wall = wallNearChar();
+        if (wall != 0 && std::abs(xToCol(wall) - char_.currCol) > 1)
+            wall = 0;
+        const bool wallInFront = wall != 0 && ((char_.direction == -1 && char_.x >= wall) ||
+                                               (char_.direction == 0 && char_.x <= wall));
         const uint8_t here = char_.direction == 0 ? getTileAtChar() : 0;
         if (here == 4 && gateClosed()) {
             shift = -0x20;
+        } else if (wallInFront) {
+            const int gap = std::abs(wall - char_.x) - distanceToEdgeWeight();
+            shift = (gap == -1 ? -2 : gap) - 4;
         } else {
             const uint8_t front = getTileInfrontofChar(1);
             if (!tileIsFloor(front) || front == 0xb || (front == 4 && gateClosed()))
@@ -541,7 +594,8 @@ int Play::kidDrawSword()
             return 0x37;
         }
         const uint8_t behind = getTileBehindChar();
-        if (tileIsFloor(behind) && behind != 0xb && !(behind == 4 && gateClosed()) && char_.special != 4) {
+        if (tileIsFloor(behind) && behind != 0xb && !(behind == 4 && gateClosed()) &&
+            (wall == 0 || wallInFront) && char_.special != 4) {
             const int edge = distanceToEdgeWeight() + shift;
             if (char_.direction == 0 && edge < 0x15)
                 char_.x = int16_t(charDxForward(edge - 0x15));
@@ -619,8 +673,8 @@ void Play::controlWithSword()
             if (distance > -5 || (distance > -0x1f && (opp_.charid == 7 || opp_.charid == 8))) {
                 swordKeys();
             } else if (char_.charid != 11) {
-                // (level 5's own rooms come with them)
-                if ((char_.slot == 10 && !autoTurn_) || opp_.charid == 6)
+                if ((char_.slot == 10 && !autoTurn_) || opp_.charid == 6 ||
+                    (onBridgeRooms() && bridgeHoldsGuard()))
                     swordKeys();
                 else
                     turnInFight();
@@ -631,7 +685,8 @@ void Play::controlWithSword()
         keys = false;
     }
 turnKey:
-    if (char_.slot == 10 && ctrlBackward_ < 0 && (ctrlShift_ == -1 || ctrlShift_ == 1)) {
+    if (char_.slot == 10 && ctrlBackward_ < 0 && (ctrlShift_ == -1 || ctrlShift_ == 1) &&
+        (number_ != 5 || char_.room != 10 || bridgeState_ < 1)) {
         // Shift and back: turned round to the one behind
         turnInFight();
         ctrlShift_ = 2;
@@ -786,9 +841,13 @@ bool Play::someoneSeesKid()
 
 void Play::turnInFight()
 {
-    // OVL1 039b76 (the flying ones' and charid 10's own: with them)
-    if (char_.charid == 7 || char_.charid == 8)
+    // OVL1 039b76 (charid 10's own: with them). A head turns with 0x9c
+    // (not while turning, waiting, or biting him)
+    if (char_.charid == 7 || char_.charid == 8) {
+        if (char_.seqStarted != 0x9c && char_.seqStarted != 0xa6 && !headBiting())
+            seqtblOffsetChar(0x9c);
         return;
+    }
     if (char_.charid == 0 || char_.charid == 1) {
         // 039be0: turned round, moved off the edge
         int shift = -1;
@@ -860,9 +919,13 @@ void Play::checkStrike()
         return;
     const int distance = oppDistance();
     const int reach = char_.charid == 7 || char_.charid == 8 ? 0x1c : 0x2c;
-    if (char_.direction == opp_.direction || distance < 0 || distance > reach || flying || opp_.charid == 11 ||
-        char_.charid == 11 || (opp_.frame != 0xa1 && opp_.frame != 0x96)) {
-        if (isHitFrame(char_.frame, char_.charid) && distance >= 0 && distance <= reach) {
+    if (char_.direction == opp_.direction || distance < 0 || distance > reach || opp_.charid == 7 ||
+        opp_.charid == 8 || opp_.charid == 11 || char_.charid == 11 || (opp_.frame != 0xa1 && opp_.frame != 0x96)) {
+        if (!isHitFrame(char_.frame, char_.charid)) {
+            // a head bites when its sequence says (special 1)
+            if ((char_.charid == 7 || char_.charid == 8) && char_.special == 1 && strikeTimer_ == 0)
+                opp_.action = 99;
+        } else if (distance >= 0 && distance <= reach) {
             opp_.action = 99;
             if (char_.charid == 0)
                 char_.opponent = opp_.slot;
@@ -876,8 +939,14 @@ void Play::checkStrike()
             opp_.opponent = char_.slot;
             strikeTimer_ = 4;
         }
-        if (char_.charid != 10)
-            seqtblOffsetChar(0x45);   // (charid 10's own: with it)
+        // the heads (3e49:06ac) and the flames (3e49:1580) are hurt by it
+        int seq = 0x45;
+        if (char_.charid == 7 || char_.charid == 8)
+            seq = headParried();
+        else if (char_.charid == 10)
+            seq = flameParried();
+        if (seq != -1)
+            seqtblOffsetChar(seq);
         playSeq();
     }
     if (isHitFrame(char_.frame, char_.charid) && (opp_.frame != 0xa1 || opp_.charid == 7 || opp_.charid == 8) &&
@@ -966,11 +1035,38 @@ void Play::takeHit()
         dies = true;
     } else {
         int damage = 1;
-        int seq = char_.direction == opp_.direction ? 0x5e : 0x4a;
-        if (char_.charid == 11 || opp_.charid == 11 || char_.charid == 6 || opp_.charid == 6)
+        int seq = 0x99;
+        if (char_.charid == 7 || char_.charid == 8) {
+            // a head: one less with the strong sword (DS:5cba 2); still
+            // strong, it may fly away (3e49:0f24)
+            damage = swordKind_ == 2 ? 1 : 2;
+            if (damage < char_.hitPoints)
+                headFlee();
+        } else if (char_.charid == 11 || opp_.charid == 11) {
             damage = 100;
-        if (char_.charid == 0)
-            char_.sword = 1;
+        } else {
+            damage = char_.charid == 6 || opp_.charid == 6 ? 100 : 1;
+            seq = char_.direction == opp_.direction ? 0x5e : 0x4a;
+            if (opp_.charid == 7 || opp_.charid == 8) {
+                // bitten by a head: off guard, pushed back (0x2d); on guard
+                // (or in a frame of flag 0x40), crouched (frames 0xf6-0x105)
+                // he is pushed out of a wall
+                const bool guarded = char_.sword == 1 || (program_->byte(-0x2940 + char_.frame * 7 + 6) & 0x40) != 0;
+                if (!guarded) {
+                    seq = 0x2d;
+                } else if (char_.frame > 0xf5 && char_.frame < 0x106) {
+                    int push = 0;
+                    if (tileIsWallLike(getTileBehindChar()))
+                        push = 0x10;
+                    else if (tileIsWallLike(getTileInfrontofChar(1)))
+                        push = -0x10;
+                    if (push != 0)
+                        char_.x = int16_t(charDxForward(push));
+                }
+            }
+            if (char_.charid == 0 && seq != 0x2d)
+                char_.sword = 1;
+        }
         if (takeHp(damage) || char_.charid == 11) {
             dies = true;
         } else {
@@ -1044,6 +1140,9 @@ void Play::dieBySword()
         seq = 0xb9;
         char_.x = int16_t(charDxForward(-8));
     }
+    // (351b:1e7d: killed by an image of Jaffar, the others fly up)
+    if (opp_.charid == 6)
+        imagesLeave();
     if (opp_.charid == 0 || opp_.charid == 1) {
         // the prince looks for another opponent (12dc:089a first: this one
         // back in its slot)

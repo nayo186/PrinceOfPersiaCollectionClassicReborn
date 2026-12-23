@@ -42,6 +42,7 @@ void RoomDrawer::cavernKind(const Tile& tile)
     case 34: cavernKind34(tile); break;
     case 35: cavernKind33(tile, 2, 0x23); break;
     case 36: cavernKind36(tile); break;
+    case 18: cavernKind18(tile); break;
     case 27: cavernKind27(tile); break;
     case 44: cavernKind44(tile); break;
     default: break;   // 18: a thing that moves (2fcd:012a), not yet
@@ -357,12 +358,81 @@ void RoomDrawer::cavernWall(const Tile& tile)
 
 void RoomDrawer::cavernKind23(const Tile& tile, int side)
 {
-    // 2c9e:080e (23) and 090c (24): a floor with a thing that moves (its
-    // state in the list of moving things, 1b52:2598: none yet)
+    // 2c9e:080e (23) and 090c (24): the two halves of a pit, a floor with
+    // its picture 0x91 in front (in the second pass behind too: only the
+    // right half here, the game's first pass draws the whole room) and its
+    // bubbles (the left half's are drawn by the right one), unless someone
+    // has just fallen in
+    const uint8_t* pool = cavernPool(tile.row, tile.col - side);
+    if (tile.layer == 0xb) {
+        if (side == 1)
+            cavernPoolParts(tile, side, pool);
+        return;
+    }
     Tile floor = tile;
     floor.mod.low = uint16_t((tile.mod.low & 0xff00) + side);
     if (tile.layer == 0 || tile.layer == 1 || tile.layer == 2 || tile.layer == 5)
         cavernFloor(floor);
+    const bool shown = pool && ((pool[0] & 0x80) == 0 || (pool[0] & 0x3f) > 2);
+    if (tile.layer == 2 && shown)
+        addFront(0, 0, tile.row, tile.col, 0x91, 0x17 + side);
+    else if (tile.layer == 5 && side == 1 && shown)
+        addBack2(0, 0, tile.row, tile.col, 0x91, 0x18);
+}
+
+const uint8_t* RoomDrawer::cavernPool(int row, int col) const
+{
+    // 2bda:0844: the pit whose left half is there, in the room drawn
+    if (!pools_)
+        return nullptr;
+    for (const CavernPool& pool : *pools_)
+        if (pool.tilepos == row * 10 + col && pool.room == room_)
+            return pool.bytes.data();
+    return nullptr;
+}
+
+void RoomDrawer::cavernPoolParts(const Tile& tile, int side, const uint8_t* pool)
+{
+    // 2c9e:0a04: the splash of someone falling in (0x92 + its step); the
+    // prince's other way of sinking (0x97 and the pictures of DS:15ea);
+    // its bubbles (DS:15f0: the pictures of each kind, + 0x7f) behind its
+    // picture 0x90 and in front of it
+    if (!pool)
+        return;
+    const List list = tile.layer == 2 ? List::Front : List::Back;
+    auto addPiece = [&](int image) {
+        if (list == List::Front)
+            addFront(0, 10, tile.row, tile.col, image, 0x17 + side);
+        else
+            addBack2(0, 10, tile.row, tile.col, image, 0x17 + side);
+    };
+    const int step = pool[0] & 0x3f;
+    const bool other = (pool[0] & 0x40) != 0;
+    if ((pool[0] & 0x80) != 0) {
+        addPiece(step + 0x92);
+        if (step < 3)
+            return;
+    }
+    if (other && step > 5 && step < 0xf)
+        addPlaced(list, 10, tile.row, tile.col, 0x97, step + 0x14 - side * 0x20, -8);
+    auto word = [&](int at) { return int16_t(pool[at] | pool[at + 1] << 8); };
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int i = 0; i < 10; ++i) {
+            const int at = 1 + i * 10;
+            if (word(at) == 0 || word(at + 8) == pass)
+                continue;
+            const int pictures = program_.word(0x15f0 + int8_t(pool[at + 3]) * 2);
+            const int image = program_.signedByte(pictures + int8_t(pool[at + 2])) + 0x7f;
+            addPlaced(list, 10, tile.row, tile.col, image, word(at + 6) - side * 0x20, word(at + 4));
+        }
+        if (pass == 0) {
+            addPiece(0x90);
+        } else if (other && step > 0xc && step < 0x18) {
+            const int at = 0x15ea + step * 6;
+            addPlaced(list, 10, tile.row, tile.col, program_.word(at), program_.word(at + 2) - side * 0x20,
+                      program_.word(at + 4));
+        }
+    }
 }
 
 void RoomDrawer::cavernKind33(const Tile& tile, int image, int piece)
@@ -413,9 +483,13 @@ void RoomDrawer::cavernKind34(const Tile& tile)
 
 void RoomDrawer::cavernKind36(const Tile& tile)
 {
-    // 2c9e:018a: a floor with one of three pictures in front
+    // 2c9e:018a: a floor with one of three pictures in front. The original
+    // keeps bit 1 (& 0x3f02), but that bit is also the hole's step while it
+    // shoots (0-6): the original draws the floor only with the room, at
+    // step 0; we draw the room every frame, so the floor is drawn as at
+    // rest, not changing while it shoots
     Tile floor = tile;
-    floor.mod.low &= 0x3f02;
+    floor.mod.low &= 0x3f00;
     cavernFloor(floor);
     if (tile.layer == 1)
         addFront3(0, 10, tile.row, tile.col, program_.word(kKind36 + (tile.byte4() & 0xf) * 2), 0x24);

@@ -281,13 +281,16 @@ void SDLCALL feedMusic(void*, SDL_AudioStream* stream, int additional, int)
     SDL_PutAudioStreamData(stream, musicBuffer.data(), frames * 4);
 }
 
+bool audioPaused = false;   // pauseAudio(true): nothing goes on
+
 void openMusicStream()
 {
     if (musicStream || !musicSource || musicRate <= 0 || !SDL_WasInit(SDL_INIT_AUDIO))
         return;
     SDL_AudioSpec spec{ SDL_AUDIO_S16, 2, musicRate };
     musicStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feedMusic, nullptr);
-    if (musicStream)
+    // (while everything is paused it waits, as the others)
+    if (musicStream && !audioPaused)
         SDL_ResumeAudioStreamDevice(musicStream);
     else
         SDL_Log("No music output: %s", SDL_GetError());
@@ -367,6 +370,7 @@ void stopMidi()
 
 void pauseAudio(bool paused)
 {
+    audioPaused = paused;
     for (SDL_AudioStream* stream : { samplesStream, musicStream }) {
         if (!stream)
             continue;

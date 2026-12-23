@@ -7,6 +7,7 @@
 // pieces (PIEC: a picture and where) in a list behind and one in front
 // (1170:0008), drawn one after the other (1790:13c2).
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -27,9 +28,43 @@ struct RoomPictures {
     const DatFile* area = nullptr; // the area's .DAT (its rooms' CUST)
 };
 
+// What the desert's room 1 shows of the game's state (overlay 3): the spot
+// with the mark (DS:2b6a, 1-5: column 2 more), the carving of the door and
+// the mark (DS:14a0, 0-2: CUST pictures 15 + it and 18 + it; 2 those of the
+// file)
+struct DesertSand {
+    int target = 0;
+    int variant = 2;
+};
+
+// A pit of the caverns (tiles 0x17 and 0x18 side by side, overlay 4) as
+// the game keeps it while its room shows (DS:2b6c: up to 4, 0x65 bytes
+// each): byte 0 its step (bits 0-5), 0x80 someone fell in, 0x40 the
+// prince's other way of sinking; then 10 bubbles of 10 bytes (a word: in
+// use, its step, its kind, the words y, x and whether it is behind)
+struct CavernPool {
+    int room = 0;
+    int tilepos = -1;   // of its tile 0x17; -1 a free place
+    std::array<uint8_t, 0x65> bytes{};
+};
+using CavernPools = std::array<CavernPool, 4>;
+
 class RoomDrawer {
 public:
     RoomDrawer(const Level& level, RoomPictures& pictures, const ProgramData& program);
+
+    // The desert's state the next rooms are drawn with
+    void setDesertSand(const DesertSand& sand) { sand_ = sand; }
+    // The caverns' pits the next rooms are drawn with (null: none)
+    void setCavernPools(const CavernPools* pools) { pools_ = pools; }
+    // The prince's rectangle of the last frame when he is in the air
+    // (empty: he is not): on the rooftops some of the rooms' own pictures
+    // in front go behind him then (3bda:0000)
+    void setKidInAir(const Rect& rect) { kidInAir_ = rect; }
+    // The prince's rectangle while he holds a gate of the caverns up
+    // (frames 0x108-0x10a; empty: he does not): over him, only the gate's
+    // bars are drawn again (1790:0984, 3c9e:0774)
+    void setKidHoldsGate(const Rect& rect) { kidHoldsGate_ = rect; }
 
     // Draws room `room` (1 to the level's rooms) on the canvas (its top 192
     // rows)
@@ -42,6 +77,11 @@ public:
     // Which of the area's rooms with their own pictures the last room drawn
     // is (its CUST header byte 1), or −1 if it has none
     int custId() const { return hasCust_ ? cust_.id : -1; }
+    // The picture of the room's own picture `index` (its SHAP of set 4), or
+    // null if it has none
+    const Shape* custShape(int index) const;
+    // The palette rows of CUST picture `picture` (0: the area's)
+    uint16_t custRows(int picture) const;
 
 private:
     // A tile as the area's functions get it (1790:03dc): the layer drawn,
@@ -64,10 +104,12 @@ private:
         uint8_t set = 0;
         int image = 0;
         int resource = 0;     // a CUST room's picture: its SHAP (1790:0bfc)
+        uint16_t rows = 0;    // its own palette rows (0: the set's)
         int x = 0, y = 0;
         Rect rect;
         uint8_t op = 0;       // 0 all its pixels, 10 not those of 0
         bool mirrored = false;
+        uint8_t order = 0;    // +1: the piece's first byte, a picture's kind (0 first: 1790:1ece)
     };
     enum class List { Back, Front };
 
@@ -111,6 +153,9 @@ private:
     bool addBack2(uint8_t mirrored, uint8_t op, int row, int col, int image, int piece);
     bool addFront(uint8_t mirrored, uint8_t op, int row, int col, int image, int piece);
     bool addFront3(uint8_t mirrored, uint8_t op, int row, int col, int image, int piece);
+    // As the piece 0x3b the caverns' pits fill in before adding it (part 1:
+    // their picture and where), behind (019c) or in front (0220)
+    bool addPlaced(List list, uint8_t op, int row, int col, int image, int dx, int dy);
     // Where a column's left side and a row's floor are (DS:0d26, 0d40; −1
     // the one before)
     int columnX(int col) const { return program_.word(0x0d26 + col * 2); }
@@ -160,6 +205,7 @@ private:
     void rooftopKind38(const Tile& tile);                // 2bda:0976
     void finalKind31(const Tile& tile);                  // 2bda:15e8
     void finalPiece(const Tile& tile, int pictures, int add, int places, int layers);   // 2bda:1898, 1aca
+    void cavernKind18(const Tile& tile);                 // 2fcd:012a (overlay 11)
     void cavernKind27(const Tile& tile);                 // 2fcd:06ee (overlay 11)
     void cavernKind44(const Tile& tile);                 // 2fcd:0610 (overlay 12)
     void templeKind43(const Tile& tile);                 // 2fcd:0486 (overlay 13)
@@ -192,6 +238,8 @@ private:
     void cavernKind19(const Tile& tile);            // 19: 12a8
     void cavernWall(const Tile& tile);              // 20: 0002
     void cavernKind23(const Tile& tile, int side);  // 23, 24: 080e, 090c
+    const uint8_t* cavernPool(int row, int col) const;   // 2bda:0844
+    void cavernPoolParts(const Tile& tile, int side, const uint8_t* pool);   // 2c9e:0a04
     void cavernKind33(const Tile& tile, int image, int piece);   // 33, 35: 029c, 033e
     void cavernKind34(const Tile& tile);            // 34: 0eb4
     void cavernKind36(const Tile& tile);            // 36: 018a
@@ -266,6 +314,10 @@ private:
     bool hasCust_ = false;       // the room's own pictures (DS:1ac)
     CustRoom cust_;
     std::vector<Item> back_, front_;
+    DesertSand sand_;
+    const CavernPools* pools_ = nullptr;
+    Rect kidInAir_;
+    Rect kidHoldsGate_;
 };
 
 } // namespace pop2dos
