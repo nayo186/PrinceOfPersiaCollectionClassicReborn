@@ -23,10 +23,10 @@ and
 | *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving; translated into Spanish, Portuguese, French, German and Russian |
 | *Prince of Persia* (1992) | Super Nintendo (USA and Japan) | **Playable from start to end**: the whole game, its story, bosses, passwords, best times and ending, with the console's own sound chip; in Spanish, Portuguese, French, German and Russian (American ROM) |
 | *Prince of Persia* (1992) | FM Towns (Japanese CD) | **Playable from start to end**: the whole game, its scenes, CD music and FM songs, menus, saved games and replays on a user disk; translated into English, Spanish, Portuguese, French, German and Russian |
-| *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS | Planned |
+| *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS 1.1, English | **In progress, playable in part**: it opens your copy (the game's folder or the image of its CD), plays its presentation with its music and voices and its demo, and the levels can be played (rooms, traps, potions, guards and skeletons with sword fights, sounds and music; level 1's escape on the ship and its scene). Still to come: some characters, the other scenes between levels, menus, saved games and the ending |
 
 These are the versions the collection will have: no other version of
-*Prince of Persia* is planned for now, and *Prince of Persia 2* will come in
+*Prince of Persia* is planned for now, and *Prince of Persia 2* comes in
 its DOS version.
 
 Each game and each version has its own engine code; what they share (window,
@@ -76,7 +76,9 @@ MIDI is not offered (AdLib/Sound Blaster plays the same songs).
 
 Your copy of the Super Nintendo ROM (`.sfc` or `.smc`) goes into
 `Game/Prince of Persia/Super Nintendo`, and the image of the FM Towns CD
-(a `.cue` or `.ccd` with its `.img`) into `Game/Prince of Persia/FM Towns`.
+into `Game/Prince of Persia/FM Towns`: a `.cue` with its `.bin` (one file, or
+one for each track; `.wav` audio tracks too), a `.ccd` with its `.img`, or an
+`.iso` (that one has no CD music: the game plays without it).
 
 The launcher offers each new version when it opens; your settings and saves
 are kept. If a translation of its version is missing (an update made by a
@@ -95,7 +97,7 @@ build. The programs are in `build\vs2026\src\<Config>\`: `Launcher.exe`
 (choose the game, its version and the folder of your copy, then Play),
 `PrinceOfPersia.exe`, the DOS version, with the `Languages` folder of the
 translations, `PrinceOfPersiaSNES.exe`, the Super Nintendo version, and
-`PrinceOfPersiaFMTowns.exe`, the FM Towns version. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
+`PrinceOfPersiaFMTowns.exe`, the FM Towns version, and `PrinceOfPersia2.exe`, *Prince of Persia 2*. SDL3 and Dear ImGui are in `ThirdParty/`: nothing else to
 download.
 
 **Linux** (GCC or Clang, CMake and Ninja, and SDL3's usual development
@@ -108,7 +110,7 @@ ninja -C build/linux
 ```
 
 The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia`,
-`PrinceOfPersiaSNES` and `PrinceOfPersiaFMTowns`.
+`PrinceOfPersiaSNES`, `PrinceOfPersiaFMTowns` and `PrinceOfPersia2`.
 
 **Translations.** The original exists only in English. Each language is a
 text file of ours in `languages/` (`pop1dos-<code>.txt`; the FM Towns
@@ -184,17 +186,20 @@ Each version is **a program of its own**, since their engines share nothing
 of their own: `PrinceOfPersia.exe` (DOS) is built from `core/pop1dos` and
 `app/pop1dos`, `PrinceOfPersiaSNES.exe` (Super Nintendo) from `core/pop1snes`
 and `app/pop1snes`, `PrinceOfPersiaFMTowns.exe` (FM Towns) from
-`core/pop1towns` and `app/pop1towns`; all on the common library `PopCommon`
+`core/pop1towns` and `app/pop1towns`, `PrinceOfPersia2.exe` (*Prince of Persia 2*, DOS) from
+`core/pop2dos` and `app/pop2dos`; all on the common library `PopCommon`
 (`util` and `platform`). A change in one version never touches the others.
 
 ```
 app/        the programs as the player sees them: start-up, menus, options
   ↓            app/pop1dos/   PrinceOfPersia.exe     app/pop1snes/  PrinceOfPersiaSNES.exe
                app/pop1towns/ PrinceOfPersiaFMTowns.exe
+               app/pop2dos/   PrinceOfPersia2.exe
 core/       the games: their file formats and their logic
   ↓            core/pop1dos/  Prince of Persia, DOS 1.3 and 1.0
                core/pop1snes/ Prince of Persia, Super Nintendo
                core/pop1towns/ Prince of Persia, FM Towns
+               core/pop2dos/  Prince of Persia 2, DOS 1.1
 platform/   window, drawing, sound, keyboard, controllers, UserData
   ↓
 util/       general support, nothing of the games

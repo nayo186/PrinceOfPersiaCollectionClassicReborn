@@ -40,6 +40,7 @@ struct HeldKeys {
     bool upRight = false;   // Page Up, keypad 9
     bool center = false;    // keypad 5
     bool shift = false;     // either Shift
+    bool ctrl = false;      // either Ctrl
 };
 
 // Starts SDL's video and opens a resizable window with this title and inner

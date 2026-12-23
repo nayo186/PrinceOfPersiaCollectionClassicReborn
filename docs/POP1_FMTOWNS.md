@@ -40,6 +40,28 @@ Nintendo. Aquí va lo aprendido de su CD y de su código (con direcciones).
   `TMENU.*`, `RUN386.EXE`, `T_OAK2.EXE` y diccionario (el sistema de
   Fujitsu), y **`PRI1.DAT`** (1.261.568 bytes).
 
+### Las formas de la imagen (`util/cdImage`)
+
+Los jugadores la tienen de varias formas; todas se leen igual:
+
+- `.ccd` con su `.img` (CloneCD, la del usuario): la tabla de pistas del
+  `.ccd`, todo en el `.img`.
+- `.cue` con un solo `.bin`/`.img`: cada pista desde su `INDEX 01`. El
+  `.cue` del usuario lo escribe `INDEX 1` (sin el cero): antes no se
+  entendía y, sin el `.ccd`, la música habría salido mal.
+- `.cue` con un archivo por pista (como las copias de Redump: «Track
+  01.bin», «Track 02.bin»…, cada pista de audio con 2 segundos de pausa
+  delante, `INDEX 00` e `INDEX 01 00:02:00`): cada pista se lee de su
+  archivo, desde su `INDEX 01`. También pistas en `.wav` (`FILE … WAVE`, si
+  son de CD: PCM, 2 canales de 16 bits a 44.100 Hz) y la de datos en una
+  `.iso` (`MODE1/2048`).
+- `.iso` sola: solo la pista de datos. El juego va entero, sin la música
+  del CD (el chip FM sí suena); el launcher lo avisa.
+
+Comprobado con las cuatro formas hechas de la imagen del usuario: el
+sonido de los dos primeros minutos, igual byte a byte que con el `.ccd`
+(salvo la `.iso` sola, sin música); el launcher las reconoce.
+
 ## PRI1.DAT: el «GAME DISK»
 
 Es la imagen de un disquete japonés de 1,2 MB (77 cilindros × 2 caras × 8

@@ -15,7 +15,7 @@ bool GameCd::open(const std::string& folder, std::string& error)
 {
     const std::vector<std::string> sheets = util::findCdSheets(folder);
     if (sheets.empty()) {
-        error = "No image of the FM Towns CD (a .cue or .ccd file with its .img) in " + folder;
+        error = "No image of the FM Towns CD (a .cue, a .ccd or an .iso) in " + folder;
         return false;
     }
     std::string reason;

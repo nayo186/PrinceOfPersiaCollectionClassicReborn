@@ -9,8 +9,9 @@ It configures its own build folder (build/release, build/release-linux, or
 $BUILD_DIR) without the development tools (POP1_DEV_TOOLS=OFF) and with the
 version (which the launcher uses to look for updates), builds Release and
 puts together:
-  Launcher, PrinceOfPersia (DOS), PrinceOfPersiaSNES (Super Nintendo) and
-  PrinceOfPersiaFMTowns (FM Towns), a program for each version (.exe on Windows); the C++ runtime inside them
+  Launcher, PrinceOfPersia (DOS), PrinceOfPersiaSNES (Super Nintendo),
+  PrinceOfPersiaFMTowns (FM Towns) and PrinceOfPersia2 (Prince of Persia 2,
+  DOS), a program for each version (.exe on Windows); the C++ runtime inside them
   (/MT on Windows, -static-libstdc++ on Linux): nothing else to install
   Languages/, the translations
   README.md, LICENSE and the licences of the libraries and the fonts
@@ -32,7 +33,7 @@ import tarfile
 import zipfile
 
 LINUX = sys.platform.startswith('linux')
-PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES', 'PrinceOfPersiaFMTowns')
+PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES', 'PrinceOfPersiaFMTowns', 'PrinceOfPersia2')
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 VS2026_CMAKE = r'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
@@ -70,10 +71,18 @@ Without it, choose the ROM's folder in the launcher with Browse...
 '''),
     (os.path.join('Game', 'Prince of Persia', 'FM Towns'),
      '''Optional: copy here the image of your Prince of Persia CD for the FM
-Towns (a .cue or .ccd file with its .img), and the launcher finds the game
-by itself the first time it starts, wherever the package is carried.
+Towns (a .cue with its .bin files, a .ccd with its .img, or an .iso, which
+has no CD music), and the launcher finds the game by itself the first time it starts, wherever the package is carried.
 
 Without it, choose the image's folder in the launcher with Browse...
+'''),
+    (os.path.join('Game', 'Prince of Persia 2', 'MS-DOS'),
+     '''Optional: copy here the files of your Prince of Persia 2 for DOS (1.1, in
+English: PRINCE.EXE and its .DAT files), or the image of its CD (.cue, .ccd
+or .iso), and the launcher finds the game by itself the first time it
+starts, wherever the package is carried.
+
+Without it, choose the game's folder in the launcher with Browse...
 '''),
 ]
 

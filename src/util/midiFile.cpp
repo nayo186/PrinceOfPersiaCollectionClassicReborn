@@ -39,6 +39,7 @@ struct TickEvent {
     int order = 0;          // keeps the file's order for events at the same tick
     bool tempo = false;
     uint32_t microsPerQuarter = 0;
+    bool cuePoint = false;
     MidiMessage message;
 };
 
@@ -74,6 +75,13 @@ bool readTrack(Reader& file, size_t end, int& order, std::vector<TickEvent>& eve
                 event.order = order++;
                 event.tempo = true;
                 event.microsPerQuarter = Reader{ track.data, end, track.at }.big(3);
+                events.push_back(event);
+            } else if (type == 0x07) {
+                TickEvent event;
+                event.tick = tick;
+                event.order = order++;
+                event.cuePoint = true;
+                event.message.sysex.assign(track.data + track.at, track.data + track.at + length);
                 events.push_back(event);
             }
             track.at += length;
@@ -185,6 +193,10 @@ bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string&
             tempoMs = toMs(event.tick);
             tempoTick = event.tick;
             microsPerTick = double(event.microsPerQuarter) / division;
+            continue;
+        }
+        if (event.cuePoint) {
+            song.cuePoints.push_back({toMs(event.tick), event.message.sysex});
             continue;
         }
         MidiMessage message = event.message;

@@ -21,13 +21,20 @@ struct MidiMessage {
     std::vector<uint8_t> sysex;
 };
 
+// A cue point (meta event 07): what a game reads to follow its song
+struct MidiCuePoint {
+    double timeMs = 0;
+    std::vector<uint8_t> text;
+};
+
 struct MidiSong {
     std::vector<MidiMessage> messages;  // in time order
+    std::vector<MidiCuePoint> cuePoints;  // in time order
     double lengthMs = 0;                // to the last event (end of track included)
 };
 
 // Reads a MIDI file from memory. Returns false if it is not one; `error` says
-// why. Meta events other than the tempo are skipped. With endWithFirstTrack
+// why. Meta events other than the tempo and the cue points are skipped. With endWithFirstTrack
 // the song ends where the first track does (its end-of-track event): the
 // events of the other tracks after it are left out.
 bool readMidiFile(const uint8_t* data, size_t size, MidiSong& song, std::string& error,

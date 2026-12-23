@@ -317,3 +317,194 @@ reubicaciones van detrás del mensaje «Packed file is corrupt» (16 grupos
 por segmento de 64 KB); el motor no las necesita porque lee la imagen sin
 reubicar, como la guarda un `.EXE` sin comprimir (`util/exepack.cpp`).
 
+
+## Prince of Persia 2 (DOS 1.1)
+
+Comprobado con `tools/pop2dat.py` (todas las sumas correctas en todos los
+archivos; los 1.904 dibujos se descomprimen y se ven bien) y con el código
+de `PRINCE.EXE` (ver `docs/POP2_EXE.md`).
+
+### Archivos `.DAT`
+
+Parecidos a los del primer juego, pero los recursos van agrupados por
+**tipo** (cuatro letras) además de por número:
+
+- Cabecera: posición de la tabla (4 bytes) y su tamaño (2 bytes). La tabla
+  está al final del archivo.
+- Tabla: número de tipos (2 bytes) y, por cada uno, 6 bytes: las 4 letras
+  **al revés** (`TLAP` es `PALT`) y dónde empieza su lista (2 bytes, desde el
+  principio de la tabla).
+- Lista de un tipo: número de recursos (2 bytes) y 11 bytes por cada uno:
+  número (2), posición (4), tamaño (2) y 3 bytes de banderas.
+- En su posición, cada recurso lleva un byte de suma y luego los datos: todos
+  los bytes juntos suman `0xFF`.
+- `CONFIG.DAT` y `SETUP.DAT` (32 bytes, lo que elige el programa de
+  instalación) no son contenedores.
+- Tipos vistos: `SHAP` (dibujos), `SHPL` (juegos de dibujos), `PALT`, `PALS`,
+  `PALC` (paletas), `FRAM`, `CUST`, `PIEC`, `FONT`, `TXT4`, `STRL` (textos),
+  `SCR` y `PSL` (guiones de animación, con un cero delante), `SND`, `SEQS`.
+
+### `PALT` (paleta)
+
+768 bytes: 256 colores RGB con valores de 0 a 63 (como la VGA). Algunas
+tienen 672 o 48 bytes (menos colores).
+
+### `SHPL` (juego de dibujos)
+
+El número del primer dibujo (2 bytes; es el del juego + 1), cuántos (2),
+y en el byte 6 cuántos colores trae (`0x10`, `0xa0`, `0xff` = 256); tras una
+cabecera de 10 bytes, los colores en RGB desde el 1. El dibujo *i* del juego
+*n* es el `SHAP` número *n* + *i*.
+
+### `SHAP` (dibujo)
+
+Alto (2 bytes), ancho (2) y banderas (2):
+
+- Bit 15: la profundidad (bits por punto) está en los bits 12-14 (+1); si
+  no, es 1.
+- Bits 8-11, el método: 0 sin comprimir, 1 RLE a lo ancho, 2 RLE a lo alto,
+  3 LZG a lo ancho, 4 LZG a lo alto (los mismos algoritmos del primer
+  juego). RLE para en medio de un tramo cuando se llena la banda.
+- **Clásico** (`flags & 0x7F == 0`, `2129:0b28`): el dibujo va en bandas de
+  filas, cada una comprimida aparte (ventana nueva): filas por banda =
+  mín(alto, límite / ancho), con límite `0xFA64` si ancho × alto < `0xFA65`,
+  si no `0xE380`.
+- **256 colores** (los demás; p. ej. banderas `0xF301`, `2129:0ed4`): filas
+  por banda = mín(alto, `0xE37E` / ((ancho + 1) × 2)); cada banda lleva su
+  tamaño (2 bytes) y luego lo comprimido, que da ese tamaño. Lo
+  descomprimido (`2129:122c`) va fila a fila: 2 bytes y luego tramos: con el
+  bit 7, (código & `0x7F`) + 1 veces el byte siguiente; sin él, ese número de
+  bytes tal cual. El 0 es transparente. (El juego cambia la mitad alta de
+  cada byte a las filas de paleta que le tocan; para nosotros, igual.)
+- Lo más común: `0xF000` con método 3 y bit bajo 1 (1.038 dibujos), y
+  `0xB000` con métodos 4, 2, 3, 0 y 1 (526, 173, 109, 23 y 21).
+
+### `STRL` (textos)
+
+Un byte con cuántos hay y luego cada texto terminado en un byte 0; `\r`
+parte la línea (`2129:8580`). En las escenas se dejan espacios al principio
+para la letra capital, que es un dibujo (p. ej. «    n ancient Persia...» con
+la «I» de `SHAP 25004`).
+
+### `FONT` (fuentes, en `PRINCE.DAT`)
+
+Como las del primer juego: primer y último carácter (un byte cada uno),
+altura sobre la línea base, debajo, espacio entre líneas y espacio tras cada
+letra (palabras; −2 en las de las escenas), y la posición de cada letra
+desde el principio. Cada letra: alto, ancho y una palabra de banderas, y sus
+filas de un bit por punto (el de la izquierda en el bit 7). La 10 es el
+cuerpo de las letras de las escenas y la 11 su brillo; la 12 y la 13, otras.
+La 100 (caracteres 0-222, 6 puntos sobre la línea y 1 debajo) es la de los
+mensajes de la barra de abajo durante el juego.
+
+### `SCR` (guion de animación)
+
+Lo toca `OVL0::03abc8` (ver `docs/POP2_EXE.md`, «Las animaciones»). Los
+primeros 8 bytes son el rectángulo de su ventana en la pantalla (arriba,
+izquierda, abajo, derecha; en la 25012, filas 83-199); las posiciones de los
+objetos se cuentan desde su esquina. Luego las órdenes, un byte y sus datos
+(palabras con signo):
+
+| Byte | Datos | Qué hace |
+|---|---|---|
+| `00` | | Fin, cuando el último cuadro ha tenido su tiempo. |
+| `01` | n, t | *n* cuadros, uno cada *t* ticks (dibujar y mover). |
+| `02` | t | Esperar *t* ticks (el cuadro siguiente también se retrasa). |
+| `03` | snd | Tocar un sonido con el cuadro siguiente. |
+| `04` | snd | Pararlo (0: todos). |
+| `05` | snd | Esperar mientras suene. |
+| `06` | m (byte) | Esperar a la marca *m* de la música (si aún no hubo ninguna, sigue). |
+| `07` | | Dibujar el cuadro ya. |
+| `10`-`13` | x | Llamar a la función de la escena con *x* (solo la primera existe). |
+| `14`-`17` | n, d | Bucle *k*: volver *n* veces a (aquí + 3 + *d*). |
+| `2k` | and, or | Banderas del objeto *k*: bits 0-3 cómo se dibuja (0 todos los puntos, otros sin los de color 0), 4-7 cada cuántos cuadros se mueve; 8-11 cada cuántos cambia de dibujo, bit 12 hacia atrás, bit 13 de ida y vuelta. |
+| `4k` | x, y | Mover el objeto. |
+| `6k` | x, y | Ponerlo en un sitio. |
+| `8k` | primero, último | Sus dibujos (del juego de la escena); 0: ninguno. |
+| `Ak` | vx, vy (4 bytes cada una) | Su velocidad, 16.16 bits. |
+| `Ck` | ax, ay (4 bytes) | Lo que cambia su velocidad en cada movimiento. |
+| `Ek` | b (byte) | Estamparlo: > 0 en la pantalla y bajo la ventana, < 0 solo bajo la ventana, 0 en este cuadro. |
+
+(*k* = los 5 bits bajos: hasta 32 objetos.) `PSL` con el mismo número: la
+lista de sonidos que se cargan antes (un número y los `SND`).
+
+### `SND` (sonido)
+
+El primer byte dice qué es (`2129:3339`): 0 para el altavoz, 1 digital,
+2 música MIDI.
+
+- **MIDI** (2): detrás, un archivo MIDI normal (formato 0, 480 por negra).
+  Sus **puntos de referencia** (evento meta `FF 07`, un byte: 0x61, 0x62...)
+  son las marcas que esperan las escenas (`DS:2087`). Sus mensajes de
+  sistema exclusivo `F0 00 00 34 <tarjeta> <orden> <dato> F7` son órdenes
+  para el reproductor del juego (callar canales, moverlos; ver
+  `docs/POP2_EXE.md`, «La música con el Sound Blaster Pro»).
+- **Digital** (1): velocidad (2 bytes, 11.000), un byte con cómo van las
+  muestras (`0xFF` comprimidas; 8 sin comprimir, con su número en el byte
+  4) y desde el byte 10 las muestras, de 8 bits sin signo (0x80 silencio).
+  Comprimidas (`2129:8466`): cuántas (2 bytes), la primera tal cual y luego
+  bits (del alto al bajo de cada byte). En modo orden se leen 3 bits: 7 suma
+  0x80 a la muestra y la escribe; los demás (*c*) pasan a leer diferencias
+  de *c* + 2 bits. Una diferencia igual a 2^(ancho−1) vuelve al modo orden;
+  las mayores son negativas (se completan con unos); las demás se suman a la
+  muestra anterior y se escriben.
+
+### Los niveles (`PRINCE.DAT`, recursos 2000-2013, 12.025 bytes)
+
+Se copian enteros a `DS:2bb8` (ver `docs/POP2_EXE.md`):
+
+- 0: las casillas, 30 por habitación (1-32): el tipo, un byte.
+- 0x3c0: los modificadores, 4 bytes por casilla (dos palabras). Bits 14-15
+  de la primera: en qué capa se dibuja la casilla cuando la habitación es
+  una pantalla dibujada (`CUST`); los demás, según el tipo. La segunda:
+  el fondo de la casilla (0: ninguno).
+- 0x17bc + h × 4: las vecinas de la habitación *h* (izquierda, derecha,
+  arriba, abajo).
+- 0x1840: cuántas habitaciones; 0x1845: la zona (1 desierto, 2 templo, 3
+  cavernas, 4 ruinas, 5 tejados, 6 final); 0x1847: el número del nivel.
+- 0x1848: 8 palabras, los grupos de dibujos de recambio que usa
+  (`SHAP 3700`...); 0x1860: la habitación de salida.
+
+### `PIEC` (piezas)
+
+`PIEC 3500` de cada zona: 19 bytes por pieza. Un byte (prioridad) y tres
+partes de 6 bytes (en 1, 7 y 13): dibujo, dx y dy (palabras). Las funciones
+de las casillas apuntan piezas por su número.
+
+### `CUST` (pantallas dibujadas)
+
+Número (habitación + 159) × 25 en el `.DAT` de la zona:
+
+- 0: cuántos dibujos (con signo); 1: cuál (el juego lo usa para cambiar
+  colores y para empezar la fila 2 en otro paso si no es 0x1f); 2: el
+  primer `SHAP`; 4: el índice más alto; 8 y 10: unos sonidos; 0xe: una
+  bandera.
+- Desde 0x1c, 25 bytes por dibujo: número (`SHAP` primero + número; −1
+  ninguno), y, x, capa (0, 5 u 11 atrás; 1 o 2 delante), modo (0 todos sus
+  puntos, 10 sin los del color 0), en 7-10 el recurso y su memoria
+  (rellenados al cargar), en 0xb-0x12 la parte visible (arriba, izquierda,
+  abajo, derecha, desde su esquina; toda si está vacía), en 0x14 si se
+  mueve (1-3).
+
+### `PALS` y `PALC` (paletas por partes)
+
+`PALC`: cuántas paletas (palabra); `PALS`: una tras otra, 3 bytes por color
+(0-63). `1790:2b1c(n, cuántos, desde, recurso)` copia la paleta *n* a los
+colores desde `desde`. `PALS 3500` de la zona: la paleta *n* de 160 colores
+(176 en los tejados, 192 en el final) desde el 64. `PALS 10` de
+`PRINCE.DAT`: los 16 colores propios del programa (fila 0; el 15, amarillo,
+es el de los mensajes de la barra).
+
+### `PRESETS.DEF` (instrumentos del chip FM)
+
+Los instrumentos del controlador del Sound Blaster Pro (`PRESET33.DEF`,
+copiado como `PRESETS.DEF`): un byte con cuántos (128) y 16 bytes por cada
+uno, el número de instrumento MIDI:
+
+- 0-1: la frecuencia fija de un instrumento de percusión (registros A y B).
+- 2: realimentación y conexión (registro C0; bit 0, aditivo).
+- 3-7: el modulador (registros 20, 40, 60, 80 y E0).
+- 8-12: el portador (los mismos).
+- 13: 0 melódico; 1-5 percusión (bombo, caja, tom, platillo, charles). En
+  `PRESET33.DEF` todos son melódicos.
+- 14-15: sin usar.

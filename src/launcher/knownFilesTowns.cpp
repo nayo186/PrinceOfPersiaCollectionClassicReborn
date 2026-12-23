@@ -38,6 +38,7 @@ FolderCheck checkTownsFolder(const std::string& folder)
         }
         check = FolderCheck();
         check.edition = Edition::TownsJapan;
+        check.noCdMusic = !image.hasAudio();
         for (const KnownFile& file : kFiles) {
             if (!image.readFile(file.name, data))
                 check.missing.push_back(file.name);

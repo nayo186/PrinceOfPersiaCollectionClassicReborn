@@ -1,7 +1,7 @@
 #pragma once
 
 // The player's FM Towns CD (Riverhill Soft, 1992, Japanese): the image in
-// the game's folder (a .cue or .ccd with its .img), told by the CRC-32 of
+// the game's folder (a .cue, a .ccd or an .iso: util/cdImage), told by the CRC-32 of
 // its MAIN.COM, and the files the game reads: those of the CD's data track
 // and those of its game disk (PRI1.DAT). Nothing of the CD is in the code.
 

@@ -142,6 +142,21 @@ Técnicas que funcionaron (o no) y que sirven para otros juegos.
   original (fondo, medio, delante, objetos en su casilla). El resultado es
   el mismo que el del original (las columnas y paredes tapan al personaje en
   los mismos sitios) sin depender de lo que quedó en pantalla.
+- **No funcionó: volver a dibujar solo lo de delante de la casilla del
+  personaje.** Quedaba encima de todo lo demás. El original vuelve a pintar,
+  recortado a su rectángulo, lo de delante de **todas** las casillas que
+  toca ese rectángulo. Leer la función entera (y las que llama con un
+  rectángulo) antes de simplificar.
+
+## Mirar el original en DOSBox-X sin molestar
+
+- **Funciona:** arrancar DOSBox-X minimizado y enseñar su ventana sin
+  activarla (`ShowWindow` con `SW_SHOWNOACTIVATE`), con `nosound=true`, la
+  carpeta montada de solo lectura (`mount c ... -ro`) y las teclas metidas
+  por el propio DOSBox-X (`autotype -w 25 -p 1 space`). Las capturas, de su
+  ventana con `PrintWindow`. Así se ve el original sin robar el foco.
+- Sirve para lo que no se puede leer fácil en el código: el color exacto de
+  un texto (después se busca ese color en las paletas de los `.DAT`).
 - Hay que volver a dibujar la habitación guardada cuando cambia una casilla
   (al recoger un objeto, cuando cae una baldosa).
 
@@ -858,3 +873,51 @@ la ROM ni copiar sus letras (*Prince of Persia* de Super Nintendo):
 - **Para otros proyectos**: el actualizador debe saber reponer todo lo que
   trae el paquete desde la primera versión; lo que no sepa, lo arrastrará
   hasta que haya otra forma de llegar (como el propio launcher nuevo).
+
+## Overlays de Microsoft C comprimidos: el propio código del juego en un emulador (2026-12-22)
+
+- **Qué pasó**: el `.EXE` de *Prince of Persia 2* tiene casi 100 KB detrás
+  de la imagen: código que el gestor de *overlays* de Microsoft C carga
+  cuando hace falta, y **comprimido** con un formato propio. Ghidra no lo
+  ve, y cargarlo tal cual daba reubicaciones sin sentido.
+- **Qué funcionó**: no reescribir el descompresor. Se ejecuta la función
+  del juego que descomprime (con unicorn, un emulador de x86 para Python):
+  se copia la imagen del `.EXE` a su memoria, se le dan los parámetros en
+  la pila con una dirección de vuelta falsa, se atienden sus lecturas de
+  archivo (`INT 21h`, `3Fh`) y se para al volver. Unas 100 líneas
+  (`tools/pop2exe.py`) y el resultado es exacto, porque es el mismo código.
+  Después se escribe un `.EXE` con todo sin comprimir, que es el que se
+  estudia.
+- **En Ghidra**: los overlays que comparten zona de memoria no caben en el
+  mismo sitio: van en **bloques overlay** (uno por cada uno, con sus
+  propias direcciones). Las reubicaciones se aplican a mano (+ el segmento
+  de carga). Los que se quedan siempre en memoria se escriben en los
+  bloques vacíos que Ghidra ya creó. Las entradas del gestor (llamada,
+  salto lejano, número) dicen dónde empieza cada función.
+- **Cuidado**: los scripts que suponen direcciones segmentadas fallan en
+  los bloques overlay (sus direcciones son planas); hay que saltarlos.
+- **Cuidado con la salida de Ghidra sin ventana**: cortarla con un `head`
+  mata el proceso a mitad de guardar y deja el proyecto bloqueado un rato.
+
+## Qué tapa a un personaje: el dibujo entero no es el del juego
+
+- Los juegos de esa época no redibujan la pantalla entera cada cuadro:
+  dibujan la habitación una vez y luego solo las casillas marcadas, encima
+  de lo que ya había. Qué piezas acaban **delante** del personaje sale de
+  eso, no de las listas del dibujo entero.
+- Imitarlo dibujando «fondo, personajes, todas las piezas de delante» lo
+  deja tapado por paredes y rocas vecinas (*Prince of Persia 2*: el príncipe
+  desaparecía al colgarse junto a una pared). Lo que hace el original: cada
+  personaje se apunta a **una** casilla (la suya; colgado o en el aire, la
+  de detrás) y solo las piezas de delante de esa casilla se vuelven a
+  dibujar sobre él, dentro de su rectángulo.
+- Para comprobarlo hay que leer la función del redibujo por casillas (sus
+  marcas por casilla), no solo la del dibujo entero.
+
+## La música de fondo que no aparece: buscar un sistema, no una canción (2026-12-22)
+
+- **Qué pasó**: en *Prince of Persia 2* la música de los niveles no salía entre las canciones que el código pide en momentos concretos, ni comparando el sonido de un vídeo con cada canción entera (por notas, «chroma»: todas daban parecido, ninguna clara). Se llegó a decir que no había música.
+- **Qué era**: piezas cortas encadenadas al azar según la casilla del jugador (un mapa en los datos del nivel) y según haya pelea o no. Una comparación con canciones enteras nunca la habría encontrado.
+- **Qué funcionó**: 1) mirar el **tipo** de cada recurso de sonido (en este formato, el bit 7 marca las que se repiten) y buscar quién las pide; 2) seguir las tablas de punteros de datos (una lista de funciones por tipo de habitación llevaba a una canción) y luego la función de sonido que se llama **cada cuadro** después de los efectos; 3) el espectrograma del vídeo: bloques de notas que se repiten cada pocos segundos delatan piezas encadenadas.
+- **Ojo con el emulador**: grabando el original con DOSBox-X, `mididevice=none` deja muda la música General MIDI aunque el resto suene; antes de concluir que algo no suena, comprobar qué tarjeta usa la copia y adónde va cada salida.
+- **Un fallo de orientación que parecía de inteligencia artificial**: el guardia «golpeando el aire» se debía a una bandera que el original pone a 1 al empezar cada nivel (darse la vuelta solo con la espada). Comparar cuadro a cuadro con el original (4 capturas por segundo) mostró que el príncipe se daba la vuelta; leer quién escribe esa variable lo explicó.

@@ -19,13 +19,17 @@ void CdMusic::play(int track, bool repeat)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     playing_ = false;
-    if (!image_ || !image_->sectorsRaw())
+    if (!image_)
         return;
     for (const util::CdTrack& t : image_->tracks()) {
         if (t.number != track || !t.audio || t.count == 0)
             continue;
-        if (!file_.is_open())
-            file_.open(std::filesystem::u8path(image_->imagePath()), std::ios::binary);
+        // Each track from its own file (one for the whole disc, or one each)
+        if (!file_.is_open() || t.file != track_.file) {
+            file_.close();
+            file_.clear();
+            file_.open(std::filesystem::u8path(t.file), std::ios::binary);
+        }
         if (!file_)
             return;
         track_ = t;
@@ -66,7 +70,8 @@ void CdMusic::fill(int16_t* stereo, int frames)
             }
             buffer_.resize(util::kCdAudioSectorBytes);
             file_.clear();
-            file_.seekg(std::streamoff(track_.first + sector_) * util::kCdAudioSectorBytes);
+            file_.seekg(std::streamoff(track_.start) +
+                        std::streamoff(track_.first + sector_) * util::kCdAudioSectorBytes);
             if (!file_.read(reinterpret_cast<char*>(buffer_.data()), std::streamsize(buffer_.size()))) {
                 playing_ = false;
                 break;

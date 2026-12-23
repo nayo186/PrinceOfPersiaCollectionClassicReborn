@@ -10,7 +10,7 @@
 // game's user disk) and UserData/launcher/ (the launcher's picture).
 //
 // Options:
-//   --game-folder <folder>   folder of the player's CD image (.cue or .ccd with its .img)
+//   --game-folder <folder>   folder of the player's CD image (.cue, .ccd or .iso)
 //   --title-picture          for the launcher: writes the title screen to
 //                            UserData/launcher/pop1towns-title.bmp and ends
 //   --from-launcher          started by the launcher: Esc goes back to it

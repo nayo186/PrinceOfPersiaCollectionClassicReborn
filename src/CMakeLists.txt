@@ -10,6 +10,7 @@
 #                        core/pop1snes + app/pop1snes
 #   PrinceOfPersiaFMTowns  Prince of Persia for the FM Towns:
 #                        core/pop1towns + app/pop1towns
+#   PrinceOfPersia2      Prince of Persia 2 for DOS: core/pop2dos + app/pop2dos
 # The launcher (launcher/, below) is a separate program on top of platform.
 
 # Every .cpp and .h of these folders
@@ -45,6 +46,10 @@ target_link_libraries(PrinceOfPersiaSNES PRIVATE PopCommon)
 pop_sources(TOWNS_SOURCES core/pop1towns app/pop1towns)
 add_executable(PrinceOfPersiaFMTowns WIN32 ${TOWNS_SOURCES} ${ICON_RESOURCE})
 target_link_libraries(PrinceOfPersiaFMTowns PRIVATE PopCommon NukedOPN2)
+
+pop_sources(POP2_SOURCES core/pop2dos app/pop2dos)
+add_executable(PrinceOfPersia2 WIN32 ${POP2_SOURCES} ${ICON_RESOURCE})
+target_link_libraries(PrinceOfPersia2 PRIVATE PopCommon NukedOPL3)
 
 # The translations (languages/ of the project) go next to the program, in
 # its Languages folder: copied on every build, so that a text changed
@@ -125,7 +130,7 @@ if(MSVC)
     target_compile_definitions(Launcher PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 # Building it builds the games next to it, so it always starts them as they are
-add_dependencies(Launcher PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns)
+add_dependencies(Launcher PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns PrinceOfPersia2)
 set_target_properties(Launcher PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Launcher>")
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Launcher)
 if(POP1_GAME_FOLDER)
@@ -137,6 +142,6 @@ if(POP1_DEV_TOOLS)
 else()
     set(DEV_TOOLS 0)
 endif()
-foreach(target PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns Launcher)
+foreach(target PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns PrinceOfPersia2 Launcher)
     target_compile_definitions(${target} PRIVATE POP1_DEV_TOOLS=${DEV_TOOLS})
 endforeach()

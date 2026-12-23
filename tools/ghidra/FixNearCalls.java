@@ -39,6 +39,9 @@ public class FixNearCalls extends GhidraScript {
         int fixed = 0;
         Set<Address> targets = new LinkedHashSet<>();
         for (Instruction ins : calls) {
+            // Overlay blocks (DosOverlays.java) have plain addresses: not here
+            if (!(ins.getAddress() instanceof SegmentedAddress))
+                continue;
             SegmentedAddress at = (SegmentedAddress) ins.getAddress();
             int rel = (short) ((ins.getByte(1) & 0xff) | ((ins.getByte(2) & 0xff) << 8));
             int offset = (at.getSegmentOffset() + 3 + rel) & 0xffff;

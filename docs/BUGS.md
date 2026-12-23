@@ -441,3 +441,69 @@ nada mientras suena.
 - **Comprobado**: con Espacio apretado medio segundo al elegir la opción,
   la ventana se queda delante, esperando el nombre (captura). La prueba
   con el teclado, del usuario.
+
+## FM Towns: la música del CD con un `.cue` de «INDEX 1» o de varios archivos (2026-12-22)
+
+- **Qué pasaba**: con solo el `.cue` (sin el `.ccd`) y escrito `INDEX 1`
+  en vez de `INDEX 01` (el del usuario), o con un `.bin` por pista, el
+  juego se reconocía y se jugaba, pero la música del CD no sabía dónde
+  empezaba cada pista o no la encontraba. Una `.iso` ni se reconocía.
+- **Por qué**: se buscaba el texto exacto `INDEX 01 `, y solo se leía el
+  primer archivo que nombraba el `.cue`; el launcher solo buscaba `.cue` y
+  `.ccd`.
+- **Arreglo**: el número del `INDEX` se lee como número; cada pista guarda
+  su archivo (y, si es `.wav`, dónde empieza su sonido) y la música la lee
+  de él; las `.iso` se aceptan, sin música, con aviso en el launcher.
+- **Comprobado**: imágenes hechas de la del usuario (`.cue` solo, un `.bin`
+  por pista con su pausa delante, `.iso` con pistas `.wav`, `.iso` sola):
+  dos minutos de sonido iguales byte a byte que con el `.ccd`; el launcher
+  las reconoce todas.
+
+## Prince of Persia 2: los cuerpos de los muertos encima de todo (2026-12-22)
+
+- **Qué pasaba**: en los tejados, el guardia muerto se quedaba dibujado en el suelo, y varios se amontonaban unos encima de otros y encima del borde.
+- **Por qué**: el original no dibuja el cuerpo de los muertos en los tejados (`12dc:15ae` con `12dc:1a64`: su rectángulo a cero; solo la espada); faltaba. Tampoco caían hacia atrás por el borde (`3e49:00fc`).
+- **Arreglo**: `Play::notSeen` y `Play::fallsBackDead` (secuencia 0xb9), como el original.
+- **Comprobado**: capturas de la demostración (el cuerpo desaparece, como en el vídeo del usuario).
+
+## Prince of Persia 2: el guardia golpeaba el aire para siempre al empezar el nivel 1 (2026-12-22)
+
+- **Qué pasaba**: si no se tocaba nada, el guardia golpeaba al príncipe por la espalda una vez y luego daba estocadas al aire sin parar; el príncipe se quedaba de espaldas con la espada sacada. En el original el príncipe se da la vuelta, recibe otro golpe y cae del tejado.
+- **Por qué**: la bandera `DS:5cc4` (con la espada, darse la vuelta solo hacia el rival de detrás) vale 1 al empezar cada nivel (`1e78:01a4`); la nuestra empezaba en 0 (la había tomado por «se dio la vuelta con Mayúsculas»).
+- **Arreglo**: `autoTurn_`, verdadera al empezar el nivel; Mayúsculas y atrás la cambian, como antes.
+- **Comprobado**: con el registro del nivel 1 sin teclas: el golpe, la vuelta (secuencia 127), el segundo golpe, la caída con su grito; cuadro a cuadro igual que el original en DOSBox-X.
+
+## Prince of Persia 2: no había música en los niveles (2026-12-22)
+
+- **Qué pasaba**: durante el juego no sonaba música de fondo; en el original sí, se pulse o no una tecla en la presentación.
+- **Por qué**: la música de los niveles no es una canción pedida en un momento concreto, sino piezas cortas encadenadas al azar según dónde está el príncipe (`1dee:03cc`, ver POP2_EXE.md). Se buscó primero entre las canciones pedidas con `1dee:01a8` y comparando el sonido de un vídeo con cada canción entera, y no apareció; se concluyó mal que la música del nivel era la de la presentación que seguía.
+- **Arreglo**: `Play::levelMusic` y lo que usa (`musicWanted`, `musicBlocked`, `musicFight`, `specialMusic`), con las tablas leídas del `PRINCE.EXE` del jugador; y las canciones que se repiten (bit 7 de su tipo) en `FmMusic`.
+- **Comprobado**: con el registro: en el nivel 1 la primera pieza empieza al aparecer el nivel (como en el vídeo: tras el silencio de después de la escena de la ventana); en las cavernas, las ruinas y el templo las piezas se suceden cada 5-8 segundos; en el nivel 10, habitación 3, la pieza cambia a la de pelea en cuanto ataca el guardia.
+
+## Prince of Persia 2: la música de los niveles se cortaba feo (2026-12-22)
+
+- **Qué pasaba**: algunas piezas de la música de fondo se cortaban antes de acabar o dejaban un silencio antes de la siguiente.
+- **Por qué**: el final de cada pieza se calculaba contando cuadros a 12 por segundo, pero con la espada sacada el juego va a 10 por segundo (cada cuadro dura 6 ticks): el final llegaba hasta un 20 % desplazado. El original no cuenta: mira si el controlador sigue tocando la canción (`DS:209e`, que pone a 0 al acabar).
+- **Arreglo**: para las canciones, `FmMusic::playing` (si el reproductor sigue con ella); para los sonidos digitales, ticks de 1/60 s. Las pruebas sin sonido hacen avanzar la música igual (`Game::tickSilentMusic`).
+- **Comprobado**: con el registro: en el nivel 3 cada pieza empieza justo cuando acaba la anterior (5, 390, 970, 1455...); las piezas de los tejados duran sus 24,5 s enteros.
+
+## Prince of Persia 2: la tormenta de la escena del barco no esperaba a su música (2026-12-22)
+
+- **Qué pasaba**: en la escena del barco (tras el nivel 1), la tormenta llegaba antes de tiempo y luego se quedaba quieta varios segundos; el relámpago no ponía la pantalla en blanco.
+- **Por qué**: al empezar una canción el original pone a 0 la marca de la música (`2129:3668`); el nuestro solo lo hacía al principio de cada escena, así que la tormenta (que espera las marcas 0x62, 99 y 100 de su canción) veía aún la marca 0x69 de la canción anterior y no esperaba. El destello (`2129:79a3`, colores 16-255 en blanco) faltaba.
+- **Arreglo**: `NisPlayer::playSound` pone la marca a 0 al empezar una canción; las tres esperas de marcas que faltaban y el destello, como en `OVL0 0371af`.
+- **Comprobado**: comparando cuadro a cuadro con el original en DOSBox-X (la escena 9 puesta en la presentación): mismos dibujos en el mismo orden y casi el mismo tiempo; en el original el dibujo del barco saliendo del puerto también está quieto (solo cambian sus colores al aparecer). Se ve con `--scene-after 1`.
+
+## Prince of Persia 2: el barco del nivel 1 no zarpaba ni se podía subir a él (2026-12-22)
+
+- **Qué pasaba**: en el puerto del nivel 1 el barco estaba quieto; no se podía saltar y agarrarse a él para escapar.
+- **Por qué**: lo hace el overlay de los tejados (ver POP2_EXE.md, «El barco del nivel 1»): el barco es una casilla que se mueve (0x26) cuyo paso (`2bda:08a2`) faltaba, y las reglas propias de los tejados para agarrarse a él, seguir colgado, subir con la secuencia 0x3b (que acaba el nivel) y moverse con él no estaban.
+- **Arreglo**: `Play::animateShip`, `hangsOnShip`, la parte de los tejados en `canGrab`, `controlHanging`, `climbUp` y `checkOnFloor`, y `Play::areaFrame` (el paso de la zona: el agua que cambia de color y el príncipe que va con el barco), con `areaSong`.
+- **Comprobado**: con pulsaciones de prueba desde la habitación 16: corre, salta, se agarra a la popa, el barco lo lleva, sube a la cubierta, suena la canción de la zona, acaba el nivel, la escena del barco y el nivel 2.
+
+## Prince of Persia 2: algunos guardias no gritaban al caer al vacío (2026-12-22)
+
+- **Qué pasaba**: en los tejados, los guardias que caían fuera de la habitación lo hacían en silencio.
+- **Por qué**: el original repite su grito (0x19) mientras caen fuera de las habitaciones y suena el golpe al llegar abajo (`12dc:0d1e`); faltaba. Y el grito del príncipe se decidía por el número de nivel (5) en lugar de por la zona (los tejados).
+- **Arreglo**: en `Play::playGuards`, la parte de los tejados de `12dc:0d1e`; en `doFall` y `exitRoom`, la zona y la habitación como en `1dee:0030`.
+- **Comprobado**: compila y los 14 niveles arrancan; el grito de un guardia empujado hay que oírlo jugando (la demostración no lo hace siempre).
