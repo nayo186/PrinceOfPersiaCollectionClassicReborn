@@ -23,7 +23,7 @@ and
 | *Prince of Persia* (1989) | DOS 1.3 and 1.0, English; DOS 1.0, Spanish | **Playable from start to end**: the whole game, the title sequence, cutscenes and ending, guards and sword fights, the original's keys, saving; translated into Spanish, Portuguese, French, German and Russian |
 | *Prince of Persia* (1992) | Super Nintendo (USA and Japan) | **Playable from start to end**: the whole game, its story, bosses, passwords, best times and ending, with the console's own sound chip; in Spanish, Portuguese, French, German and Russian (American ROM) |
 | *Prince of Persia* (1992) | FM Towns (Japanese CD) | **Playable from start to end**: the whole game, its scenes, CD music and FM songs, menus, saved games and replays on a user disk; translated into English, Spanish, Portuguese, French, German and Russian |
-| *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS 1.1, English | **In progress, playable in part**: it opens your copy (the game's folder or the image of its CD), plays its presentation with its music and voices and its demo, and the levels can be played (rooms, traps, potions, guards and skeletons with sword fights, sounds and music; level 1's escape on the ship and its scene). Still to come: some characters, the other scenes between levels, menus, saved games and the ending |
+| *Prince of Persia 2: The Shadow and the Flame* (1993) | DOS 1.1, English | **Playable from start to end**: from your copy (the game's folder or the image of its CD), the whole game, its presentation, scenes and ending with their music and voices, every area's traps and guards, sword fights, a menu with sound, video and controls; translated into Spanish, Portuguese, French, German and Russian |
 
 These are the versions the collection will have: no other version of
 *Prince of Persia* is planned for now, and *Prince of Persia 2* comes in
@@ -49,12 +49,16 @@ sound, controllers, launcher, languages, updates) is written once.
 - **Every graphics mode** of the original: VGA, EGA, CGA, Tandy and Hercules,
   chosen in the game's menu (Esc).
 - **Every sound card** of the original: AdLib and Sound Blaster (with an
-  emulated FM chip), MT-32, Tandy, Game Blaster and the PC speaker.
+  emulated FM chip), MT-32, Tandy, Game Blaster and the PC speaker; in
+  *Prince of Persia 2*, the Sound Blaster Pro, General MIDI and the PC
+  speaker, changed while you play.
 - **Translations** of the DOS version into Spanish, French, Portuguese,
-  German and Russian, of the Super Nintendo version into the same five, and
-  of the FM Towns version into English, Spanish, Portuguese, French, German
-  and Russian, the story's pages included, written with letters drawn in
-  the style of each game.
+  German and Russian, of the Super Nintendo version into the same five, of
+  the FM Towns version into English, Spanish, Portuguese, French, German
+  and Russian, and of *Prince of Persia 2* into Spanish, Portuguese, French,
+  German and Russian, the story's pages included, written with letters drawn
+  in the style of each game (in *Prince of Persia 2*, also in English as an
+  option).
 
 ## Download
 
@@ -64,15 +68,18 @@ sound, controllers, launcher, languages, updates) is written once.
 
 1. Unpack it anywhere: nothing is installed.
 2. Copy your *Prince of Persia* (DOS) into `Game\Prince of Persia\MS-DOS`,
-   or choose its folder in the launcher with **Browse...**.
+   and your *Prince of Persia 2* (DOS: its files, or the image of its CD,
+   `.cue`, `.ccd` or `.iso`) into `Game\Prince of Persia 2\MS-DOS`; or choose
+   each game's folder in the launcher with **Browse...**. The launcher finds
+   the games in those folders by itself the first time it starts.
 3. Start **`Launcher.exe`** and press **Play**.
 
 **Linux** (x64; any distribution from Ubuntu 24.04's time on): download
 `PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz`, unpack
 it (`tar -xzf ...`), put your game in the same `Game` folders and start
 **`./Launcher`**. The file names of the game may be in capitals or not. On
-Linux there is no system MIDI synthesizer, so the DOS version's General
-MIDI is not offered (AdLib/Sound Blaster plays the same songs).
+Linux there is no system MIDI synthesizer, so General MIDI is not offered
+(AdLib/Sound Blaster plays the same songs).
 
 Your copy of the Super Nintendo ROM (`.sfc` or `.smc`) goes into
 `Game/Prince of Persia/Super Nintendo`, and the image of the FM Towns CD
@@ -157,8 +164,9 @@ cmake -S . -B build\player -DPOP1_DEV_TOOLS=OFF
 `python tools/makeRelease.py <version>` makes the players' package,
 `release\PrinceOfPersiaCollectionClassicReborn-<version>-windows-x64.zip`
 (the programs, the translations, the licences; no file of the games). Its
-`Game\Prince of Persia\MS-DOS` folder may hold the game: the launcher finds
-it there by itself the first time. When a
+`Game` folders (`Game\Prince of Persia\MS-DOS`, `...\Super Nintendo`,
+`...\FM Towns`, `Game\Prince of Persia 2\MS-DOS`) may hold the games: the
+launcher finds them there by itself the first time. When a
 release is published on GitHub, the same package is built and attached to it
 (`.github/workflows/release.yml`). On Linux the same command makes
 `PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz` (the C++
