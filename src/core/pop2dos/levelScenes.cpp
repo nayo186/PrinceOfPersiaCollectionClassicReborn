@@ -478,6 +478,7 @@ void scene5(NisPlayer& nis)
 // The scene 11, the end (ovl0 039751): the Prince and the Princess
 void theEnd(NisPlayer& nis)
 {
+    constexpr Rect kTopStrip{0, 0, 8, 320};   // (DS:13c4: over the frame's top)
     constexpr int kSet = 30000;
     Canvas& screen = nis.screen();
     Canvas picture;
@@ -513,7 +514,9 @@ void theEnd(NisPlayer& nis)
         case 1: nis.startFade(7, third, 1); break;
         case 2: nis.startFade(0xFFF8, fourth, 2); break;
         case 3:
+            // (the frame's strip at the top, DS:13c4, black on the screen)
             draw(nis, animation.background(), kSet, 10, 8, 0, kOpaque);
+            fillRect(screen, kTopStrip, 0);
             draw(nis, screen, kSet, 10, 8, 0, kSeeThrough);
             nis.playSound(30020);
             nis.startFade(0xFFFF, fifth, 1);
@@ -557,7 +560,9 @@ void theEnd(NisPlayer& nis)
     nis.wait(0x5A);
     nis.waitMark(100);
     nis.fade(0xFFFF, kBlack, 3);
-    // The last picture over the whole screen; the captions over it
+    // The last picture over the whole screen (the strip at the top in the
+    // colour 0x30); the captions over it
+    fillRect(screen, kTopStrip, 0x30);
     draw(nis, screen, kSet, 8, 6, 0, kOpaque);
     under = screen;
     Animation last(nis, 30001, kSet);

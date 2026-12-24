@@ -335,7 +335,15 @@ void Game::run()
 {
     // The presentation (1000:01ca: scenes 7, 4 and 8): a key ends it and
     // the game begins (1000:00b2); at its end, a demonstration (1db8:0316),
-    // then again (the credits between them, 153b:225c and 1bea: later)
+    // then again, after the demonstration the hall of fame first (153b:1bea;
+    // the credits before it, 153b:225c: later)
+    if (hallNext_) {
+        hallNext_ = false;
+        if (showHallOfFame()) {
+            startPlay_ = true;
+            return;
+        }
+    }
     const struct {
         int number;
         void (*play)(NisPlayer&);
@@ -416,6 +424,16 @@ void Game::playLevelScene(int scene)
     // 1289:0274: the scene; its song goes on into the next level if no key
     // ends it (only the ship's has one)
     const std::string name = "Scene " + std::to_string(scene);
+    // 1000:00b2: after the end, the hall of fame with the minutes left
+    struct HallAfter {
+        Game& game;
+        int minutes;
+        void run() const
+        {
+            if (minutes >= 0)
+                game.enterHallOfFame(minutes);
+        }
+    } const hallAfter{*this, scene == 11 && play_ ? play_->remainingMinutes() : -1};
     try {
         if (scene == 9) {
             pop2dos::playShip(*player_);
@@ -465,6 +483,188 @@ void Game::playLevelScene(int scene)
         player_->setExtraSources({});
         log_.push_back(name + " stopped: " + missing.what + " is missing or damaged");
     }
+    hallAfter.run();
+}
+
+bool Game::hallScreenReady()
+{
+    if (hallScreenState_ == 0) {
+        hallScreenState_ = hallScreen_.load(prince_, program_) ? 1 : -1;
+        if (hallScreenState_ < 0)
+            log_.push_back("Hall of fame: PRINCE.DAT lacks its pictures or texts");
+    }
+    return hallScreenState_ > 0;
+}
+
+const DatFile* Game::gameSongs() const
+{
+    return speakerOn_ ? &ibmSnd_ : songsOn_ ? &songs_ : nullptr;
+}
+
+namespace {
+
+// Keys as KeyPress gives them (SDL's codes)
+constexpr int kKeypadEnter = 0x40000058;
+constexpr int kDelete = 0x7F;
+constexpr int kRight = 0x4000004F;
+constexpr int kLeft = 0x40000050;
+constexpr int kDown = 0x40000051;
+constexpr int kUp = 0x40000052;
+constexpr int kHome = 0x4000004A;
+constexpr int kPageUp = 0x4000004B;
+constexpr int kEnd = 0x4000004D;
+constexpr int kPageDown = 0x4000004E;
+
+// The first two rows of colours black (2129:79a3 with 32 colours, 153b:022e)
+NisPlayer::Palette firstRowsBlack(NisPlayer::Palette palette)
+{
+    std::fill(palette.begin(), palette.begin() + 32 * 3, uint8_t(0));
+    return palette;
+}
+
+// The letter a key types: with Shift, the capitals and the symbols above
+// the digits and the others of an American keyboard (the game's own
+// keyboard table)
+char typedCharacter(const platform::KeyPress& press)
+{
+    const int key = press.key;
+    if (!press.shift)
+        return char(key);
+    if (key >= 'a' && key <= 'z')
+        return char(key - 'a' + 'A');
+    static const char kPlain[] = "1234567890-=[];',./`\\";
+    static const char kShifted[] = "!@#$%^&*()_+{}:\"<>?~|";
+    for (int k = 0; kPlain[k] != 0; ++k)
+        if (key == kPlain[k])
+            return kShifted[k];
+    return char(key);
+}
+
+} // namespace
+
+void Game::enterHallOfFame(int minutes)
+{
+    // 153b:1684 (153b:1b1c inserts the game only with a minute or more)
+    if (minutes < 1 || !player_ || !hallScreenReady())
+        return;
+    HallOfFame hall = loadHallOfFame(files_);
+    const int row = hall.insert(minutes);
+    log_.push_back("Hall of fame: place " + std::to_string(row + 1) + " with " + std::to_string(minutes) +
+                   " minutes left");
+    // The screen with the new line empty, faded in (153b:022e: the first 32
+    // colours from black; a key does not stop it here)
+    Canvas& screen = player_->screen();
+    hallScreen_.draw(screen, hall);
+    NisPlayer::Palette target = player_->palette();
+    hallScreen_.putColours(target);
+    player_->keysOff();
+    player_->setPalette(firstRowsBlack(target));
+    player_->fade(0x0003, target);
+    // 153b:18fc: the name typed in its box, the cursor blinking every half
+    // second, until Enter with a name
+    std::string name;
+    int cursor = 0;
+    bool shown = true;
+    uint32_t blinked = player_->now();
+    typed_.clear();
+    typing_ = true;
+    bool done = false;
+    while (!done) {
+        hallScreen_.drawEditing(screen, row, name, cursor, shown);
+        player_->tick();
+        if (player_->now() - blinked > 30) {
+            shown = !shown;
+            blinked = player_->now();
+        }
+        std::vector<platform::KeyPress> keys;
+        keys.swap(typed_);
+        for (const platform::KeyPress& press : keys) {
+            // (2d9c:0236 and its keys; '<' and '>' are not taken: they are
+            // the font's quotes, 153b:18fc)
+            const int key = press.key;
+            shown = true;
+            blinked = player_->now();
+            if (key == '\r' || key == kKeypadEnter) {
+                done = !name.empty();
+                if (done)
+                    break;
+            } else if (key == '\b') {
+                if (cursor > 0)
+                    name.erase(size_t(--cursor), 1);
+            } else if (key == kDelete) {
+                if (cursor < int(name.size()))
+                    name.erase(size_t(cursor), 1);
+            } else if (key == kLeft) {
+                cursor = std::max(cursor - 1, 0);
+            } else if (key == kRight) {
+                cursor = std::min(cursor + 1, int(name.size()));
+            } else if (key == kHome || key == kUp || key == kPageUp) {
+                cursor = 0;
+            } else if (key == kEnd || key == kDown || key == kPageDown) {
+                cursor = int(name.size());
+            } else if (key >= ' ' && key < 0x7F && !press.ctrl && !press.alt) {
+                const char c = typedCharacter(press);
+                if (c != '<' && c != '>' && hallScreen_.fits(name, c))
+                    name.insert(size_t(cursor++), 1, c);
+            }
+        }
+    }
+    typing_ = false;
+    // The box gone, the name in its line, the hall of fame kept; then 15
+    // seconds (a key ends them) and the colours to black (153b:02b4)
+    hall.entries[size_t(row)].name = name;
+    hallScreen_.drawName(screen, row, name);
+    if (saveHallOfFame(hall))
+        log_.push_back("Hall of fame: \"" + name + "\" kept");
+    else
+        log_.push_back("Hall of fame: UserData/pop2dos/PRINCE.HOF cannot be written");
+    player_->keysOn();
+    try {
+        player_->wait(900);
+    } catch (const NisPlayer::Ended&) {
+    }
+    player_->keysOff();
+    player_->fade(0x0003, firstRowsBlack(player_->palette()));
+    player_->keysOn();
+}
+
+bool Game::showHallOfFame()
+{
+    // 153b:1bea with 0: only with names; its song (piece 0xfd), the screen
+    // faded in, 15 seconds, faded out; a key ends it (the screen black at
+    // once) and the game begins
+    if (!player_)
+        return false;
+    const HallOfFame hall = loadHallOfFame(files_);
+    if (hall.entries.empty() || !hallScreenReady())
+        return false;
+    log_.push_back("Presentation: the hall of fame");
+    player_->playGameSong(gameSongs(), 0xfd);
+    Canvas& screen = player_->screen();
+    hallScreen_.draw(screen, hall);
+    NisPlayer::Palette target = player_->palette();
+    hallScreen_.putColours(target);
+    player_->setPalette(firstRowsBlack(target));
+    bool key = false;
+    player_->keysOn();
+    try {
+        player_->fade(0x0003, target);
+        player_->wait(900);
+        player_->fade(0x0003, firstRowsBlack(target));
+    } catch (const NisPlayer::Ended&) {
+        key = true;
+        fillRect(screen, {0, 0, Canvas::kHeight, Canvas::kWidth}, 0);
+        log_.push_back("Presentation: the hall of fame ended by a key");
+    }
+    player_->stopSound(10000 + 0xfd);
+    player_->keysOn();
+    return key;
+}
+
+void Game::typedKey(const platform::KeyPress& press)
+{
+    if (typing_)
+        typed_.push_back(press);
 }
 
 void Game::playVisionScene(const VisionPrince& prince)
@@ -580,6 +780,7 @@ void Game::tick()
                 log_.push_back("Demonstration over");
                 if (player_)
                     player_->stopSound(0);
+                hallNext_ = true;
             }
             return;
         }

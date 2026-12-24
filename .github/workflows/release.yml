@@ -1,11 +1,13 @@
 # Builds the players' package when a release is published and attaches it to
 # the release: the same steps as tools/makeRelease.py on a PC and on Linux
 # (Release build without the development tools, the translations and the
-# licences in the package), for Windows and Linux.
+# licences in the package), for Windows, Linux, macOS (Apple Silicon and
+# Intel in one package) and Android (the app, signed with the project's key).
 #
 # To publish a version: create a release on GitHub with a tag like v0.1.0;
-# PrinceOfPersiaCollectionClassicReborn-0.1.0-windows-x64.zip and
-# -linux-x64.tar.gz appear in it when the builds end. It can also be run by hand: with an existing tag it
+# PrinceOfPersiaCollectionClassicReborn-0.1.0-windows-x64.zip,
+# -linux-x64.tar.gz, -macos.tar.gz and -android.apk appear in it when the
+# builds end. It can also be run by hand: with an existing tag it
 # builds that tag and attaches the package to its release; without one it
 # builds the branch chosen and only keeps the package as the run's artifact
 # (a test), as a push to the release-test branch does.
@@ -91,3 +93,76 @@ jobs:
       - name: Attach the package to the release
         if: env.TAG != ''
         run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-linux-x64.tar.gz" --clobber
+
+  # macOS 11 or newer, Apple Silicon and Intel in one package
+  macos:
+    runs-on: macos-15
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - name: Install the build tools
+        run: brew install ninja
+
+      - name: Build and pack
+        run: |
+          version="${TAG#v}"
+          python3 tools/makeRelease.py "${version:-0.0.0-test}"
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: release/*-macos.tar.gz
+
+      - name: Attach the package to the release
+        if: env.TAG != ''
+        run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-macos.tar.gz" --clobber
+
+  # Android 7 or newer, 64-bit phones. Signed with the project's key (secrets
+  # ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD): Android only
+  # updates the app with one signed with the same key
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the NDK and CMake of the project
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/classicreborn.jks"
+          export CLASSIC_REBORN_KEYSTORE="$RUNNER_TEMP/classicreborn.jks"
+          export CLASSIC_REBORN_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          export CLASSIC_REBORN_KEY_ALIAS=classicreborn
+          export CLASSIC_REBORN_KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          version="${TAG#v}"
+          status=0
+          python3 tools/makeRelease.py "${version:-0.0.0-test}" --android || status=$?
+          rm -f "$RUNNER_TEMP/classicreborn.jks"
+          exit $status
+
+      - name: Keep the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: release/*-android.apk
+
+      - name: Attach the app to the release
+        if: env.TAG != ''
+        run: gh release upload "$TAG" "release/PrinceOfPersiaCollectionClassicReborn-${TAG#v}-android.apk" --clobber

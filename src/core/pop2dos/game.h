@@ -16,6 +16,7 @@
 #include "core/pop2dos/font.h"
 #include "core/pop2dos/gameFiles.h"
 #include "core/pop2dos/gameMenu.h"
+#include "core/pop2dos/hallOfFame.h"
 #include "core/pop2dos/levelScenes.h"
 #include "core/pop2dos/levelView.h"
 #include "core/pop2dos/nisPlayer.h"
@@ -70,6 +71,11 @@ public:
     // or a scene between levels ends; while playing, the space bar shows
     // the time left
     void keyPressed(bool space = false);
+
+    // The hall of fame asks a name (after the end): the keys are typed
+    // into it with typedKey(), not given to keyPressed()
+    bool typing() const { return typing_; }
+    void typedKey(const platform::KeyPress& press);
 
     // The player's options: the sound's device (the song playing goes on by
     // it) and the volumes
@@ -127,6 +133,17 @@ private:
     void playLevelScene(int scene);
     // The scene 6 in level 8 (OVL14 2fcd:007c; in the scenes' task)
     void playVisionScene(const VisionPrince& prince);
+    // The hall of fame's screen loaded (false if PRINCE.DAT lacks it)
+    bool hallScreenReady();
+    // The game's songs by the device playing (MIDISND.DAT, or IBMSND.DAT
+    // for the speaker), or none
+    const DatFile* gameSongs() const;
+    // After the end, with that many minutes left (153b:1684; in the scenes'
+    // task): the place in the hall of fame, the name typed, kept
+    void enterHallOfFame(int minutes);
+    // In the presentation (153b:1bea with 0; in the scenes' task): the hall
+    // of fame for 15 seconds, if it has names. True if a key ended it
+    bool showHallOfFame();
     // After it (or with none): the next level begins
     void beginNextLevel();
     bool beginPlay(int level, std::string& error);
@@ -182,6 +199,14 @@ private:
     DatFile kidFile_, caverns_, ruins_, final_;
     std::vector<const DatFile*> sceneFiles_;
     bool demoNext_ = false;    // the presentation ended by itself: a demonstration
+    // A demonstration ended by itself: the next presentation begins with the
+    // hall of fame (1000:01ca: not the first one, DS:00ec, nor after a key
+    // in a demonstration, DS:2baa)
+    bool hallNext_ = false;
+    HallOfFameScreen hallScreen_;
+    int hallScreenState_ = 0;  // 0 not loaded yet, 1 ready, -1 missing
+    bool typing_ = false;      // a name is typed in the hall of fame
+    std::vector<platform::KeyPress> typed_;   // the keys typed, not yet taken
     bool demoKey_ = false;     // a key in the demonstration: the game begins
     int demoNumber_ = 0;       // DS:2ad8 the last recording played (25-27)
     HeldControls held_;

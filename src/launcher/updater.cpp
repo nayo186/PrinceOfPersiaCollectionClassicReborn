@@ -21,6 +21,9 @@
 #define NOMINMAX
 #include <windows.h>
 #endif
+#if defined(__ANDROID__)
+#include "androidJava.h"
+#endif
 
 namespace fs = std::filesystem;
 
@@ -43,6 +46,11 @@ const char* const kPackageStart = "PrinceOfPersiaCollectionClassicReborn-";
 const char* const kPackageEnd = "-windows-x64.zip";
 const char* const kLauncherFile = "Launcher.exe";
 const char* const kGameFile = "PrinceOfPersia.exe";
+#elif defined(__ANDROID__)
+// The app itself, handed to Android's installer (androidJava.h)
+const char* const kPackageEnd = "-android.apk";
+const char* const kLauncherFile = "Launcher";
+const char* const kGameFile = "PrinceOfPersia";
 #elif defined(__APPLE__)
 // One package for Apple Silicon and Intel; a .tar.gz, as on Linux
 const char* const kPackageEnd = "-macos.tar.gz";
@@ -66,8 +74,14 @@ std::string s_latestVersion;  // under s_mutex
 // The folder of the programs (Launcher.exe and the games), ending in a separator
 std::string programFolder()
 {
+#if defined(__ANDROID__)
+    // The app's own folder on the phone's storage (as platform/userData)
+    const char* base = SDL_GetAndroidExternalStoragePath();
+    return base ? std::string(base) + "/" : "";
+#else
     const char* base = SDL_GetBasePath();
     return base ? base : "";
+#endif
 }
 
 fs::path updateFolder()
@@ -166,6 +180,9 @@ int runTool(const char* tool, const std::vector<std::string>& args)
 
 bool download(const std::string& url, const fs::path& file, int seconds)
 {
+#if defined(__ANDROID__)
+    return androidDownload(url, file.u8string(), seconds);
+#endif
     return runTool("curl", { "-fsSL", "--max-time", std::to_string(seconds), "-o", file.u8string(), url }) == 0;
 }
 
@@ -319,6 +336,13 @@ void installThread(std::string version)
     fs::remove_all(unpacked, ec);
     fs::create_directories(unpacked, ec);
     bool ok = download(kDownloadUrl + std::string("v") + version + "/" + packageName(version), package, 600);
+#if defined(__ANDROID__)
+    // Android installs the app itself, once the player confirms
+    if (ok)
+        ok = androidInstallPackage(package.u8string());
+    s_state = int(ok ? UpdateState::Installed : UpdateState::InstallFailed);
+    return;
+#endif
     if (ok)
         ok = runTool("tar", { "-xf", package.u8string(), "-C", unpacked.u8string() }) == 0;
     fs::path root;
@@ -424,6 +448,10 @@ bool updaterFilesMissing()
 {
     if (!updatesEnabled())
         return false;
+#if defined(__ANDROID__)
+    // The app puts its translations back itself each time it starts
+    return false;
+#endif
     const fs::path folder = fs::u8path(programFolder()) / kOurFolders[0];
     std::stringstream names(POP_LANGUAGE_FILES);
     std::string name;

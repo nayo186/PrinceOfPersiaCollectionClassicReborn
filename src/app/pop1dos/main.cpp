@@ -51,7 +51,14 @@
 //   --test-shots <n>         with --test-steps: also a capture every n ticks,
 //                            <name>_0001.bmp, <name>_0002.bmp...
 
+#if defined(__ANDROID__)
+// Android runs one program per app: this game is a part of it, started by
+// src/android/androidMain.cpp
+#define main pop1dosMain
+#include <SDL3/SDL.h>
+#else
 #include <SDL3/SDL_main.h>
+#endif
 #include <SDL3/SDL_timer.h>
 
 #include <algorithm>
@@ -357,7 +364,7 @@ private:
 // --language: the translation's file (Languages/pop1dos-<code>.txt next to
 // the program); English, the original's, needs none. Returns what happened,
 // for the play log.
-std::string loadTranslation(const std::string& language)
+static std::string loadTranslation(const std::string& language)
 {
     if (language.empty() || language == "en")
         return std::string();

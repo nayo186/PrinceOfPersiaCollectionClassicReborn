@@ -14,6 +14,11 @@ oneSecondLeft = NOCH 1 SEKUNDE
 timeExpired = DIE ZEIT IST UM!
 pressButton = WEITER MIT EINER TASTE
 
+# The hall of fame (TXT4 8009, 8010, 8012 of PRINCE.DAT): "Hall Of Fame", "Name", "Time"
+hof.title = Ruhmeshalle
+hof.name = Name
+hof.time = Zeit
+
 # Our menu (Esc)
 menu.continue = WEITER
 menu.options = OPTIONEN

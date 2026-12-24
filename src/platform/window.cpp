@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "platform/gamepad.h"
+#include "platform/touchControls.h"
 #include "platform/windowIcon.h"
 #include "util/pictureFilter.h"
 
@@ -144,6 +145,12 @@ bool openWindow(const char* title, int width, int height, bool hidden)
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
     if (hidden)
         flags |= SDL_WINDOW_HIDDEN;
+#if defined(__ANDROID__)
+    // The whole screen; the back key as Esc (pumpWindowEvents)
+    flags |= SDL_WINDOW_FULLSCREEN;
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     if (!SDL_CreateWindowAndRenderer(title, width, height, flags, &window, &renderer)) {
         SDL_Log("SDL_CreateWindowAndRenderer failed: %s", SDL_GetError());
         SDL_Quit();
@@ -232,6 +239,15 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys)
         if (event.type == SDL_EVENT_QUIT)
             return false;
         cursorFollowsInput(event);
+        touchControlsEvent(event);
+        if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+            event.button.which == SDL_TOUCH_MOUSEID && renderer) {
+            // A finger on the pad of the screen is not a click on the picture
+            SDL_Event at = event;
+            SDL_ConvertEventToRenderCoordinates(renderer, &at);
+            if (touchControlsAt(at.button.x, at.button.y))
+                continue;
+        }
         int padKey = 0;
         int padButton = -1;
         if (gamepadEvent(event, padKey, padButton)) {
@@ -262,6 +278,11 @@ bool pumpWindowEvents(std::vector<KeyPress>& keys)
             KeyPress press;
             press.key = int(event.key.key);
             press.scancode = int(event.key.scancode);
+            // Android's back key as Esc
+            if (event.key.key == SDLK_AC_BACK) {
+                press.key = int(SDLK_ESCAPE);
+                press.scancode = int(SDL_SCANCODE_ESCAPE);
+            }
             // The keypad's +, - and Enter as the main ones
             if (event.key.key == SDLK_KP_PLUS)
                 press.key = '+';
@@ -370,6 +391,9 @@ void setFullscreen(bool fullscreen)
 {
     if (!window)
         return;
+#if defined(__ANDROID__)
+    fullscreen = true;   // a phone has no windows: always the whole screen
+#endif
     // No display mode given: borderless, at the desktop's own size
     SDL_SetWindowFullscreenMode(window, nullptr);
     SDL_SetWindowFullscreen(window, fullscreen);
@@ -486,6 +510,7 @@ void presentFrameTexture()
         }
         capturePath.clear();
     }
+    drawTouchControls(renderer);
     SDL_RenderPresent(renderer);
 }
 } // namespace
@@ -549,6 +574,7 @@ void closeWindow()
     renderer = nullptr;
     window = nullptr;
     sharpScale = 0;
+    closeGamepads();   // (Android starts the next program in this one: nothing left open)
     SDL_Quit();
 }
 

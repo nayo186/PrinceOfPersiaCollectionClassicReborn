@@ -551,6 +551,56 @@ void NisPlayer::playSound(int id)
     }
 }
 
+void NisPlayer::playGameSong(const DatFile* songs, int piece)
+{
+    const int id = 10000 + piece;
+    if (songs == nullptr)
+        return;
+    // (kept apart from the scenes' songs: by a negative number)
+    auto found = songs_.find(-id);
+    if (found == songs_.end()) {
+        // its kind (the top bit: it loops), then a standard MIDI file; or
+        // the speaker's
+        const std::vector<uint8_t> data = songs->resource("\0SND", id);
+        std::unique_ptr<util::MidiSong> song;
+        std::string why;
+        if (data.size() > 1 && (data[0] & 0x7F) == kMidiSound) {
+            song = std::make_unique<util::MidiSong>();
+            if (!util::readMidiFile(data.data() + 1, data.size() - 1, *song, why))
+                song.reset();
+        } else if (speaker_ != nullptr) {
+            auto tune = std::make_unique<SpeakerTune>();
+            if (readSpeakerTune(data, *tune)) {
+                song = std::make_unique<util::MidiSong>(tune->timeline);
+                tunes_[-id] = std::move(tune);
+            }
+        }
+        found = songs_.emplace(-id, std::move(song)).first;
+    }
+    if (song_ != nullptr)
+        stopSongOut();
+    song_ = nullptr;
+    tune_ = nullptr;
+    songId_ = 0;
+    if (!found->second)
+        return;
+    song_ = found->second.get();
+    songId_ = id;
+    songStart_ = now_;
+    nextCue_ = 0;
+    mark_ = 0;
+    const auto tune = tunes_.find(-id);
+    tune_ = tune != tunes_.end() ? tune->second.get() : nullptr;
+    if (speaker_ != nullptr && tune_ != nullptr) {
+        speaker_->play(tune_, speakerVolume_);
+    } else if (fm_ != nullptr) {
+        fm_->play(song_);
+    } else {
+        platform::stopMidi();
+        platform::playMidi(*song_);
+    }
+}
+
 void NisPlayer::stopSongOut()
 {
     if (speaker_ != nullptr)

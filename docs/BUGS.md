@@ -563,3 +563,10 @@ nada mientras suena.
 - **Por qué**: el agujero guarda su paso del disparo (0-6) en los 4 bits bajos de su modificador, y su suelo (`2c9e:018a`) toma el bit 1 de ese mismo byte para elegir uno de los cuatro suelos. El original dibuja el fondo solo al entrar en la habitación (con el paso a 0); nosotros dibujamos la habitación entera cada cuadro.
 - **Arreglo**: el suelo de esa casilla se dibuja siempre como en reposo (sin el bit 1).
 - **Comprobado**: `--level 3 --room 16 --tile 10` corriendo a la derecha: el fondo de la casilla ya no cambia mientras dispara.
+
+## Prince of Persia 2: una franja del marco sobre la última parte del final (2026-12-24)
+
+- **Qué pasaba**: en la escena 11 (el final), sobre el caballo volador, la bruja y la última imagen quedaba arriba una franja de 8 filas del marco de las escenas (dibujo 1 del juego 25000), que no tenía nada que ver con la imagen.
+- **Por qué**: el original la tapa y nuestro código no lo hacía. En `OVL0 039cec` (marca 3, la bruja) rellena `DS:13c4` = (0, 0, 8, 320) con el color 0 antes de dibujar el dibujo 10, y en `039751`, antes de la última imagen (dibujo 8 en la fila 6), con el color 0x30 (`2129:6632`).
+- **Arreglo**: los dos rellenos en `theEnd` (`levelScenes.cpp`).
+- **Comprobado**: capturas de toda la escena con `--scene-after 14 --minutes 30`: la franja ya no sale; las pruebas de siempre pasan.

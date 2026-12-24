@@ -11,6 +11,10 @@ writes
     src/platform/windowIcon.inc     the 64x64 picture for the window's icon
                                     where the program has to set it itself
                                     (Linux, macOS)
+    android/app/src/main/res/mipmap-*/ic_launcher.png and
+    ic_launcher_foreground.png      the app's icon on Android (the arches
+                                    alone in the foreground of the adaptive
+                                    icon, its background the dark blue)
 """
 import io
 import math
@@ -49,6 +53,22 @@ def stroke(draw_mask, cx, base, half, h, r, width):
     """A gold arch of the given width, as a filled ring (an even stroke)"""
     draw_mask.polygon(arch(cx, base, half, h, r, 0), fill=255)
     draw_mask.polygon(arch(cx, base, half, h, r, width), fill=0)
+
+
+def arches():
+    """The two arches alone, on nothing"""
+    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    outer = Image.new('L', (N, N), 0)
+    stroke(ImageDraw.Draw(outer), C, 1720, 555, 600, 888, 140)
+    img.paste(GOLD, (0, 0), outer)
+    inner = Image.new('L', (N, N), 0)
+    stroke(ImageDraw.Draw(inner), C, 1720, 320, 460, 512, 80)
+    img.paste(GOLD_DARK, (0, 0), inner)
+    return img
+
+
+# Android's densities: the icon (48 dp) and the adaptive icon's layer (108 dp)
+ANDROID_DENSITIES = [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]
 
 
 def picture(small):
@@ -100,6 +120,18 @@ def main():
         f.write('constexpr int kWindowIconSize = 64;\n')
         f.write('constexpr unsigned char kWindowIcon[] = {\n')
         f.write('\n'.join(lines) + '\n};\n')
+    # Android: the whole icon, and the arches in the middle 66 of the 108 dp
+    # of the adaptive icon (what every launcher's mask keeps)
+    layer = arches()
+    for name, density in ANDROID_DENSITIES:
+        folder = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'mipmap-' + name)
+        os.makedirs(folder, exist_ok=True)
+        scaled(big, int(48 * density)).save(os.path.join(folder, 'ic_launcher.png'))
+        side = int(108 * density)
+        inside = int(66 * density)
+        foreground = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+        foreground.paste(scaled(layer, inside), ((side - inside) // 2, (side - inside) // 2))
+        foreground.save(os.path.join(folder, 'ic_launcher_foreground.png'))
     print(ico, os.path.getsize(ico), 'bytes;', inc)
 
 

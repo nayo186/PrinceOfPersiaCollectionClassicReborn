@@ -27,6 +27,8 @@
 //   --test-press <n> <key>   with --test-shot: at tick n that key pressed (esc,
 //                            enter, left, right, up, down), as the window gives it;
 //                            may be given several times (the menu's tests)
+//   --test-type <n> <text>   with --test-shot: from tick n the text typed, a
+//                            letter a tick ('|' is Enter): the hall of fame's name
 //   --test-hold <from> <to> <keys>  with --test-shot: keys held down from tick
 //                            <from> to <to> (letters: u d l r s c = up, down,
 //                            left, right, Shift, Ctrl); may be given several times
@@ -52,7 +54,14 @@
 //                            midi, speaker)
 
 #include <SDL3/SDL_keycode.h>
+#if defined(__ANDROID__)
+// Android runs one program per app: this game is a part of it, started by
+// src/android/androidMain.cpp
+#define main pop2dosMain
+#include <SDL3/SDL.h>
+#else
 #include <SDL3/SDL_main.h>
+#endif
 #include <SDL3/SDL_timer.h>
 
 #include <cctype>
@@ -106,6 +115,7 @@ struct Options {
     struct Press {
         int tick = 0;
         int key = 0;
+        bool shift = false;
     };
     std::vector<Press> presses;
     bool titlePicture = false;
@@ -170,6 +180,15 @@ Options readOptions(int argc, char* argv[])
                         : name == "down"  ? int(SDLK_DOWN)
                                           : 0;
             options.presses.push_back(press);
+        } else if (std::strcmp(arg, "--test-type") == 0 && i + 2 < argc) {
+            int tick = std::atoi(argv[++i]);
+            for (const char c : std::string(argv[++i])) {
+                Options::Press press;
+                press.tick = tick++;
+                press.key = c == '|' ? int('\r') : std::tolower(static_cast<unsigned char>(c));
+                press.shift = std::isupper(static_cast<unsigned char>(c)) != 0;
+                options.presses.push_back(press);
+            }
         } else if (std::strcmp(arg, "--test-hold") == 0 && i + 3 < argc) {
             Options::Hold hold;
             hold.from = std::atoi(argv[++i]);
@@ -248,7 +267,7 @@ void writeLog(const std::string& line)
 // --language: the translation's file (Languages/pop2dos-<code>.txt next to
 // the program); English, the original's, needs none. Returns what happened,
 // for the play log.
-std::string loadTranslation(const std::string& language)
+static std::string loadTranslation(const std::string& language)
 {
     if (language.empty() || language == "en")
         return std::string();
@@ -304,7 +323,7 @@ int main(int argc, char* argv[])
     // The player's options (the tests keep the defaults, and write none)
     pop2dos::Settings settings;
     if (!testing) {
-        settings = loadOptions();
+        settings = loadPop2Options();
         platform::setFullscreen(settings.fullscreen);
     } else if (!options.testSound.empty() || options.testOwnLetters) {
         settings.ownLetters = options.testOwnLetters;
@@ -345,10 +364,13 @@ int main(int argc, char* argv[])
                     continue;
                 platform::KeyPress key;
                 key.key = press.key;
+                key.shift = press.shift;
                 if (game.menuOpen())
                     game.menuKey(key);
                 else if (press.key == SDLK_ESCAPE)
                     game.openMenu();
+                else if (game.typing())
+                    game.typedKey(key);
             }
             game.setHeld(testHeld(options, tick));
             game.tick();
@@ -385,7 +407,7 @@ int main(int argc, char* argv[])
                 settings.fullscreen = !settings.fullscreen;
                 game.setSettings(settings);
                 platform::setFullscreen(settings.fullscreen);
-                saveOptions(settings);
+                savePop2Options(settings);
             } else if (game.menuOpen()) {
                 game.menuKey(press);
             } else if (press.key == SDLK_ESCAPE) {
@@ -397,6 +419,10 @@ int main(int argc, char* argv[])
                                    : press.key == SDLK_RIGHT ? 1
                                    : press.key == SDLK_UP    ? 2
                                                              : 3);
+            } else if (game.typing()) {
+                // The hall of fame's name
+                if (!press.pad && !press.click)
+                    game.typedKey(press);
             } else if (!press.click) {
                 // Any other key or button ends the presentation's scene
                 game.keyPressed(press.key == ' ');
@@ -407,7 +433,7 @@ int main(int argc, char* argv[])
             settings = game.settings();
             platform::setFullscreen(settings.fullscreen);
             platform::setPadKeys(padKeysFor(settings));
-            saveOptions(settings);
+            savePop2Options(settings);
         }
         if (game.wantsQuit()) {
             backToLauncher = options.fromLauncher;

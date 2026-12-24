@@ -6,7 +6,7 @@
 #include "core/pop2dos/settings.h"
 
 // Reads the options; the defaults if there is no file.
-pop2dos::Settings loadOptions();
+pop2dos::Settings loadPop2Options();
 
 // Writes the options. False if the file cannot be written.
-bool saveOptions(const pop2dos::Settings& settings);
+bool savePop2Options(const pop2dos::Settings& settings);

@@ -51,7 +51,14 @@
 
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
+#if defined(__ANDROID__)
+// Android runs one program per app: this game is a part of it, started by
+// src/android/androidMain.cpp
+#define main pop1townsMain
+#include <SDL3/SDL.h>
+#else
 #include <SDL3/SDL_main.h>
+#endif
 #include <SDL3/SDL_timer.h>
 
 #include <algorithm>
@@ -320,7 +327,7 @@ void writeLog(const std::string& line)
 // --language: the translation's file (Languages/pop1towns-<code>.txt next
 // to the program); Japanese, the original's, needs none. What happened, for
 // the play log.
-std::string loadTranslation(const std::string& language, pop1towns::Game& game)
+static std::string loadTranslation(const std::string& language, pop1towns::Game& game)
 {
     if (language.empty() || language == "ja")
         return std::string();

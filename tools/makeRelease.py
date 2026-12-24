@@ -4,9 +4,17 @@ play:
   Linux x64:   PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz
                (run on Linux, or in WSL; a .tar.gz keeps the programs'
                "executable" mark, which a .zip loses)
+  macOS:       PrinceOfPersiaCollectionClassicReborn-<version>-macos.tar.gz
+               (run on a Mac: one program for Apple Silicon and Intel,
+               macOS 11 or newer)
+  Android:     PrinceOfPersiaCollectionClassicReborn-<version>-android.apk
+               (--android: Gradle's release build of android/, for 64-bit
+               ARM phones, Android 7 or newer, signed with the project's key:
+               CLASSIC_REBORN_KEYSTORE, CLASSIC_REBORN_KEYSTORE_PASSWORD,
+               CLASSIC_REBORN_KEY_ALIAS and CLASSIC_REBORN_KEY_PASSWORD)
 
-It configures its own build folder (build/release, build/release-linux, or
-$BUILD_DIR) without the development tools (POP1_DEV_TOOLS=OFF) and with the
+It configures its own build folder (build/release, build/release-linux,
+build/release-macos or $BUILD_DIR) without the development tools (POP1_DEV_TOOLS=OFF) and with the
 version (which the launcher uses to look for updates), builds Release and
 puts together:
   Launcher, PrinceOfPersia (DOS), PrinceOfPersiaSNES (Super Nintendo),
@@ -22,6 +30,7 @@ No file of the games goes into it: each player uses their own copy.
 
 Usage:
   python tools/makeRelease.py <version> [--cmake <cmake.exe>]
+  python tools/makeRelease.py <version> --android
   In WSL, a build folder on Linux's own disk is much faster:
   BUILD_DIR=~/build/pop-release python3 tools/makeRelease.py <version>
 """
@@ -33,6 +42,9 @@ import tarfile
 import zipfile
 
 LINUX = sys.platform.startswith('linux')
+MACOS = sys.platform == 'darwin'
+# Linux and macOS: Ninja and a .tar.gz
+UNIX = LINUX or MACOS
 PROGRAMS = ('Launcher', 'PrinceOfPersia', 'PrinceOfPersiaSNES', 'PrinceOfPersiaFMTowns', 'PrinceOfPersia2')
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -112,19 +124,57 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
+def make_android(version):
+    """The app for Android, signed, into release/"""
+    if not os.path.isfile(os.environ.get('CLASSIC_REBORN_KEYSTORE', '')):
+        print("The project's signing key is missing (CLASSIC_REBORN_KEYSTORE)")
+        return 1
+    project = os.path.join(ROOT, 'android')
+    # The licences and the translations inside the app (its assets), as in
+    # the other packages
+    assets = os.path.join(project, 'app', 'build', 'packageAssets')
+    shutil.rmtree(assets, ignore_errors=True)
+    os.makedirs(os.path.join(assets, 'licenses'))
+    shutil.copy2(os.path.join(ROOT, 'LICENSE'), os.path.join(assets, 'licenses', 'LICENSE.txt'))
+    for source, target in LICENSES:
+        shutil.copy2(os.path.join(ROOT, source), os.path.join(assets, 'licenses', target))
+    gradle = os.path.join(project, 'gradlew.bat' if os.name == 'nt' else 'gradlew')
+    subprocess.run([gradle, 'assembleRelease', '--no-daemon', '-PpopVersion=' + version],
+                   cwd=project, check=True)
+    apk = os.path.join(project, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')
+    if not os.path.isfile(apk):
+        print('No signed app was made (' + apk + ')')
+        return 1
+    out = os.path.join(ROOT, 'release')
+    os.makedirs(out, exist_ok=True)
+    package = os.path.join(out, '%s-%s-android.apk' % (NAME, version))
+    shutil.copy2(apk, package)
+    print(package, os.path.getsize(package) // 1024, 'KB')
+    return 0
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         print(__doc__)
         return 1
-    if not LINUX and not sys.platform.startswith('win'):
-        print('The package is made on Windows or on Linux.')
-        return 1
     version = sys.argv[1]
+    if '--android' in sys.argv:
+        return make_android(version)
+    if not UNIX and not sys.platform.startswith('win'):
+        print('The package is made on Windows, Linux or macOS.')
+        return 1
     cmake = sys.argv[sys.argv.index('--cmake') + 1] if '--cmake' in sys.argv else (
         VS2026_CMAKE if os.path.exists(VS2026_CMAKE) else 'cmake')
     build = os.path.expanduser(os.environ.get('BUILD_DIR') or
-                               os.path.join(ROOT, 'build', 'release-linux' if LINUX else 'release'))
-    if LINUX:
+                               os.path.join(ROOT, 'build', 'release-linux' if LINUX else
+                                            'release-macos' if MACOS else 'release'))
+    if MACOS:
+        # Both kinds of Mac in each program; the C++ runtime is macOS's own
+        run(cmake, '-G', 'Ninja', '-S', ROOT, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+            '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=',
+            '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64', '-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0')
+        run(cmake, '--build', build, '--target', 'Launcher')
+    elif LINUX:
         run(cmake, '-G', 'Ninja', '-S', ROOT, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
             '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=',
             '-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc')
@@ -135,8 +185,8 @@ def main():
             '-DPOP1_DEV_TOOLS=OFF', '-DPOP_VERSION=' + version, '-DPOP1_GAME_FOLDER=')
         run(cmake, '--build', build, '--config', 'Release', '--target', 'Launcher')
 
-    name = '%s-%s-%s' % (NAME, version, 'linux-x64' if LINUX else 'windows-x64')
-    newline = '\n' if LINUX else '\r\n'
+    name = '%s-%s-%s' % (NAME, version, 'linux-x64' if LINUX else 'macos' if MACOS else 'windows-x64')
+    newline = '\n' if UNIX else '\r\n'
     staging = os.path.join(build, 'package', name)
     shutil.rmtree(staging, ignore_errors=True)
     os.makedirs(os.path.join(staging, 'licenses'))
@@ -144,9 +194,9 @@ def main():
         os.makedirs(os.path.join(staging, folder))
         with open(os.path.join(staging, folder, 'Put the game here (optional).txt'), 'w', newline=newline) as f:
             f.write(note)
-    binaries = os.path.join(build, 'src') if LINUX else os.path.join(build, 'src', 'Release')
+    binaries = os.path.join(build, 'src') if UNIX else os.path.join(build, 'src', 'Release')
     for program in PROGRAMS:
-        shutil.copy2(os.path.join(binaries, program if LINUX else program + '.exe'), staging)
+        shutil.copy2(os.path.join(binaries, program if UNIX else program + '.exe'), staging)
     shutil.copytree(os.path.join(ROOT, 'languages'), os.path.join(staging, 'Languages'))
     shutil.copy2(os.path.join(ROOT, 'README.md'), staging)
     shutil.copy2(os.path.join(ROOT, 'LICENSE'), staging)
@@ -155,7 +205,7 @@ def main():
 
     out = os.path.join(ROOT, 'release')
     os.makedirs(out, exist_ok=True)
-    if LINUX:
+    if UNIX:
         # In a folder of its name; the programs executable, owned by nobody
         package = os.path.join(out, name + '.tar.gz')
 

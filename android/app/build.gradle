@@ -1,0 +1,96 @@
+// The app: the launcher and the four games (../../CMakeLists.txt) as
+// libmain.so, which SDL's Java side (ThirdParty/SDL/android-project) loads
+// and starts
+plugins {
+    id 'com.android.application'
+}
+
+// The version (the release tag without its v, -PpopVersion=0.1.0; "dev"
+// builds never look for updates, launcher/updater.h) and Android's number
+// for it, which must grow with each release: 0.1.0 -> 100
+def popVersion = project.findProperty("popVersion") ?: "dev"
+def versionNumber = { String version ->
+    def parts = version.tokenize('.-')
+    if (parts.size() < 3 || !parts[0].isInteger() || !parts[1].isInteger() || !parts[2].isInteger())
+        return 1
+    return Math.max(1, parts[0].toInteger() * 10000 + parts[1].toInteger() * 100 + parts[2].toInteger())
+}
+// The development tools (--level, the tests...): -PpopDevTools=ON
+def devTools = project.findProperty("popDevTools") ?: "OFF"
+// The phones' processor; -PpopAbis=x86_64 for Android's emulator on a PC
+def abis = (project.findProperty("popAbis") ?: "arm64-v8a").split(',')
+
+// The project's signing key: Android only updates an app with a new one
+// signed with the same key. Given by the release workflow (a GitHub secret)
+// or on the PC that builds it; without it, Android's debug key
+def keystore = System.getenv("CLASSIC_REBORN_KEYSTORE")
+
+android {
+    namespace = "com.classicreborn.princeofpersia"
+    compileSdkVersion 35
+    ndkVersion "27.2.12479018"
+    defaultConfig {
+        applicationId "com.classicreborn.princeofpersia"
+        minSdkVersion 24
+        targetSdkVersion 35
+        versionCode versionNumber(popVersion)
+        versionName popVersion
+        externalNativeBuild {
+            cmake {
+                // Pages of 16 KB too, as Android 15 and newer phones may have
+                arguments "-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                          "-DPOP1_DEV_TOOLS=" + devTools, "-DPOP_VERSION=" + popVersion
+                targets "PopAndroid"
+                abiFilters(*abis)
+            }
+        }
+    }
+    signingConfigs {
+        project {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv("CLASSIC_REBORN_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("CLASSIC_REBORN_KEY_ALIAS")
+                keyPassword System.getenv("CLASSIC_REBORN_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore)
+                signingConfig signingConfigs.project
+        }
+        debug {
+            // The same key as the releases on the PC that has it, so a test
+            // build and a release update each other
+            if (keystore)
+                signingConfig signingConfigs.project
+        }
+    }
+    sourceSets.main {
+        // SDL's Java classes, used as they come
+        java.srcDirs += ['../../ThirdParty/SDL/android-project/app/src/main/java']
+        // The translations (assets/Languages), copied to the app's folder
+        // when it starts (src/android/androidMain.cpp)
+        assets.srcDirs += ['build/languageAssets']
+        // The licences (assets/licenses), put there by tools/makeRelease.py --android
+        assets.srcDirs += ['build/packageAssets']
+    }
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}
+
+// languages/ of the project as the app's assets/Languages, on every build
+tasks.register('copyLanguages', Copy) {
+    from '../../languages'
+    into 'build/languageAssets/Languages'
+}
+preBuild.dependsOn copyLanguages

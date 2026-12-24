@@ -23,13 +23,24 @@
 #include "launcherAssets.h"
 #include "launcherText.h"
 #include "updater.h"
+#if defined(__ANDROID__)
+#include "androidJava.h"
+#include "launcherMain.h"
+#endif
 
 #include "platform/launcherLink.h"
 #include "platform/userData.h"
 #include "platform/windowIcon.h"
 
 #include <SDL3/SDL.h>
+#if defined(__ANDROID__)
+// Android runs one program per app: the launcher is a part of it, started by
+// src/android/androidMain.cpp
+#define main launcherMain
+#include <SDL3/SDL.h>
+#else
 #include <SDL3/SDL_main.h>
+#endif
 
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -435,13 +446,41 @@ const char* const kPop2Program = "PrinceOfPersia2";
 // Starts the chosen version's program with those arguments; waits for it to
 // end if asked (its exit code in `exitCode`), or keeps it in `running`. False
 // if it could not be started
+const char* programOf(const Launcher& l)
+{
+    return l.version == VersionId::Snes      ? kSnesProgram
+           : l.version == VersionId::FmTowns ? kTownsProgram
+           : l.version == VersionId::Pop2Dos ? kPop2Program
+                                             : kDosProgram;
+}
+
+#if defined(__ANDROID__)
+// Android: the games are parts of this program (launcherMain.h)
+GameRunner s_gameRunner = nullptr;
+std::string s_playProgram;
+std::vector<std::string> s_playArgs;
+bool s_playAsked = false;
+#endif
+
 bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait, int* exitCode = nullptr,
              SDL_Process** running = nullptr)
 {
-    const std::string program = programFolder() + (l.version == VersionId::Snes      ? kSnesProgram
-                                                   : l.version == VersionId::FmTowns ? kTownsProgram
-                                                   : l.version == VersionId::Pop2Dos ? kPop2Program
-                                                                                     : kDosProgram);
+#if defined(__ANDROID__)
+    // Waited for (the title pictures): run here, now. Played: when the
+    // launcher has ended (play)
+    (void)running;
+    if (!wait) {
+        s_playProgram = programOf(l);
+        s_playArgs = args;
+        s_playAsked = true;
+        return true;
+    }
+    const int code = s_gameRunner ? s_gameRunner(programOf(l), args) : -1;
+    if (exitCode)
+        *exitCode = code;
+    return code != -1;
+#else
+    const std::string program = programFolder() + programOf(l);
     std::vector<const char*> argv = {program.c_str()};
     for (const std::string& arg : args)
         argv.push_back(arg.c_str());
@@ -468,6 +507,7 @@ bool runGame(const Launcher& l, const std::vector<std::string>& args, bool wait,
     }
     SDL_DestroyProcess(process);  // if not waited for, it keeps running
     return true;
+#endif
 }
 
 // The game asked to draw the chosen version's title screen (nullptr: none)
@@ -575,6 +615,11 @@ void play(Launcher& l)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, text(l, LauncherText::NotStarted), nullptr);
         return;
     }
+#if defined(__ANDROID__)
+    // Android: the launcher ends and the game runs after it (launcherMain.h)
+    l.quit = true;
+    return;
+#endif
     // The launcher hides and waits (waitForGame): the game's menu can bring
     // it back, to choose another
 }
@@ -610,10 +655,19 @@ bool waitForGame(Launcher& l, SDL_Window* window)
 // --- Drawing, in units of the design (U) -------------------------------------------
 
 float s_scale = 1;
+// Where the design starts in the window: in the middle of a screen of another
+// shape (a phone's)
+float s_left = 0, s_top = 0;
 
 ImVec2 U(float x, float y)
 {
-    return ImVec2(x * s_scale, y * s_scale);
+    return ImVec2(s_left + x * s_scale, s_top + y * s_scale);
+}
+
+// A size of the design, in the window's pixels
+ImVec2 sizeU(float w, float h)
+{
+    return ImVec2(w * s_scale, h * s_scale);
 }
 
 ImDrawList* draw()
@@ -663,7 +717,7 @@ bool pressArea(const char* id, float x0, float y0, float x1, float y1, bool enab
         return false;
     ImGui::SetCursorScreenPos(U(x0, y0));
     ImGui::PushID(id);
-    const bool pressed = ImGui::InvisibleButton("b", U(x1 - x0, y1 - y0)) && enabled;
+    const bool pressed = ImGui::InvisibleButton("b", sizeU(x1 - x0, y1 - y0)) && enabled;
     if (hovered)
         *hovered = ImGui::IsItemHovered() && enabled;
     if (ImGui::IsItemHovered() && enabled)
@@ -766,8 +820,54 @@ void useFolder(Launcher& l, VersionId version, const std::string& chosen, SDL_Re
         checkFolder(l, renderer);
 }
 
+#if defined(__ANDROID__)
+// Android: the game copied from a folder of the phone into the version's
+// folder of the app (androidJava.h), for that version; the main loop
+// follows it (followImport)
+bool s_importing = false;
+bool s_importFailed = false;
+VersionId s_importFor = VersionId::Dos;
+
+std::string importFolderOf(VersionId version)
+{
+    return programFolder() + versionOf(version).folder + "/";
+}
+
+void followImport(Launcher& l, SDL_Renderer* renderer)
+{
+    if (!s_importing)
+        return;
+    const ImportProgress progress = androidImportProgress();
+    if (progress.state == ImportState::Done) {
+        s_importing = false;
+        std::string folder = importFolderOf(s_importFor);
+        folder.pop_back();
+        useFolder(l, s_importFor, std::filesystem::u8path(folder).make_preferred().u8string(), renderer);
+    } else if (progress.state == ImportState::Failed) {
+        s_importing = false;
+        s_importFailed = true;
+    } else if (progress.state == ImportState::Cancelled || progress.state == ImportState::Idle) {
+        s_importing = false;
+    }
+}
+
+// While it copies: a line over everything, with how far it is
+void drawImport(Launcher& l, const Fonts& f);
+#endif
+
 void chooseFolder(Launcher& l, SDL_Window* window, SDL_Renderer* renderer)
 {
+#if defined(__ANDROID__)
+    (void)window;
+    (void)renderer;
+    if (!s_importing) {
+        s_importing = true;
+        s_importFailed = false;
+        s_importFor = l.version;
+        androidImportStart(importFolderOf(l.version));
+    }
+    return;
+#endif
     std::string chosen;
     if (chooseFolderNative(window, folderOf(l), text(l, LauncherText::ChooseFolderTitle), chosen)) {
         useFolder(l, l.version, chosen, renderer);
@@ -1142,6 +1242,35 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     }
 }
 
+#if defined(__ANDROID__)
+void drawImport(Launcher& l, const Fonts& f)
+{
+    static Uint64 failedSince = 0;
+    if (s_importFailed && failedSince == 0)
+        failedSince = SDL_GetTicks();
+    if (s_importFailed && SDL_GetTicks() - failedSince > 5000) {
+        s_importFailed = false;
+        failedSince = 0;
+    }
+    if (!s_importing && !s_importFailed)
+        return;
+    const ImportProgress progress = androidImportProgress();
+    if (s_importing && progress.state != ImportState::Copying)
+        return;   // the picker is open
+    panelBox(300, 300, 800, 400);
+    char line[160];
+    if (s_importFailed)
+        std::snprintf(line, sizeof(line), "%s", text(l, LauncherText::ImportFailed));
+    else if (progress.total > 0)
+        std::snprintf(line, sizeof(line), "%s %d %%", text(l, LauncherText::Importing),
+                      int(progress.copied * 100 / progress.total));
+    else
+        std::snprintf(line, sizeof(line), "%s", text(l, LauncherText::Importing));
+    const float w = textWidth(f.bold, line);
+    textAt(f.bold, 550 - w / 2, 342, kText, line);
+}
+#endif
+
 void drawPanels(Launcher& l, const Fonts& f)
 {
     if (l.panel == Panel::Warning) {
@@ -1282,6 +1411,23 @@ bool saveShot(SDL_Renderer* renderer, const std::string& name)
 
 } // namespace
 
+#if defined(__ANDROID__)
+void setGameRunner(GameRunner runner)
+{
+    s_gameRunner = runner;
+}
+
+bool takePlayRequest(std::string& program, std::vector<std::string>& args)
+{
+    if (!s_playAsked)
+        return false;
+    s_playAsked = false;
+    program = s_playProgram;
+    args = s_playArgs;
+    return true;
+}
+#endif
+
 int main(int argc, char* argv[])
 {
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -1336,10 +1482,23 @@ int main(int argc, char* argv[])
     else if (testPanel == "warning")
         l.panel = Panel::Warning;
 
+#if defined(__ANDROID__)
+    // The whole screen, its design as big as it fits (the back key as Esc)
+    // (lying down, as the games: the screen's long side across)
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
+    const float screenWidth = mode ? float(std::max(mode->w, mode->h)) : kWidth;
+    const float screenHeight = mode ? float(std::min(mode->w, mode->h)) : kHeight;
+    const float scale = std::min(screenWidth / kWidth, screenHeight / kHeight);
+    SDL_Window* window = SDL_CreateWindow(kWindowTitle, int(screenWidth), int(screenHeight), SDL_WINDOW_FULLSCREEN);
+    s_scale = scale;
+#else
     const float scale = std::max(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()), 1.0f);
     s_scale = scale;
     SDL_Window* window =
         SDL_CreateWindow(kWindowTitle, int(kWidth * scale), int(kHeight * scale), testing ? SDL_WINDOW_HIDDEN : 0);
+#endif
     platform::setWindowIcon(window);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (!renderer) {
@@ -1413,7 +1572,8 @@ int main(int argc, char* argv[])
                 ImGui_ImplSDL3_ProcessEvent(&event);
                 if (event.type == SDL_EVENT_QUIT)
                     l.quit = true;
-                if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
+                if (event.type == SDL_EVENT_KEY_DOWN &&
+                    (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK)) {
                     const UpdateState update = updaterState();
                     if (update == UpdateState::Installing)
                         ;  // it waits for the updater
@@ -1431,9 +1591,14 @@ int main(int argc, char* argv[])
             versionChosen(l, renderer);
         }
         takeChosenFolder(l, renderer);
+#if defined(__ANDROID__)
+        followImport(l, renderer);
+#endif
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+        s_left = std::max(0.0f, (io.DisplaySize.x - kWidth * s_scale) / 2);
+        s_top = std::max(0.0f, (io.DisplaySize.y - kHeight * s_scale) / 2);
         ImGui::SetNextWindowPos(ImVec2(0, 0));
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
@@ -1451,6 +1616,9 @@ int main(int argc, char* argv[])
         drawLanguageRow(l, fonts);
         drawMain(l, fonts, window, renderer);
         drawPanels(l, fonts);
+#if defined(__ANDROID__)
+        drawImport(l, fonts);
+#endif
         ImGui::End();
         ImGui::PopStyleVar();
         ImGui::Render();

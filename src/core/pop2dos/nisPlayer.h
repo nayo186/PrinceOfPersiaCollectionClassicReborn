@@ -177,6 +177,11 @@ public:
     // place of the one playing, or a digital sound in place of the one
     // playing; if there is none, nothing plays
     void playSound(int id);
+    // A song of the game's music, `songs` (MIDISND.DAT, or the speaker's
+    // IBMSND.DAT), as 1dee:053c starts piece `piece` (its SND 10000 +
+    // piece): the hall of fame's and the credits'. stopSound(10000 + piece)
+    // stops it
+    void playGameSong(const DatFile* songs, int piece);
     // The sound `id` is playing, or any if it is 0 (2129:8426, 2129:33ce)
     bool soundPlaying(int id) const
     {

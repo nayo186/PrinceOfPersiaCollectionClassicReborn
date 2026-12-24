@@ -1,0 +1,3 @@
+// The collection for Android: the same C++ engines and launcher
+// (../CMakeLists.txt, built as libmain.so) and SDL's Java side
+include ':app'

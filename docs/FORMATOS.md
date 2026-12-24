@@ -344,6 +344,25 @@ Parecidos a los del primer juego, pero los recursos van agrupados por
   `PALC` (paletas), `FRAM`, `CUST`, `PIEC`, `FONT`, `TXT4`, `STRL` (textos),
   `SCR` y `PSL` (guiones de animación, con un cero delante), `SND`, `SEQS`.
 
+### `TXT4` (textos comprimidos de `PRINCE.DAT`, `2f2e:0050` → `2129:8652`)
+
+Una palabra, cuántas letras; después, bits desde el tercero (bit 5) del
+byte siguiente, el más alto primero. De 4 en 4: un número del 1 al 15 es una
+letra de la tabla `DS:2500` de `PRINCE.EXE` (las más usadas: espacio, a, e,
+t, o, n...); un 0 dice que la siguiente se lee con más bits: tantos como
+los 2 bits altos de ese primer byte + 5; con 8 es la letra misma, con menos
+otra vez un número de la tabla. Varios textos seguidos van separados por un
+0. Los 8000-8016 son los de las ventanas de partidas y del salón de la fama
+(«Saved Games», «Hall Of Fame», «Name», «Time»...); los 1000-1012, los
+créditos; los 1020-1026, los textos tras el final («THE END», «NOT!»...).
+
+### `PRINCE.HOF` (el salón de la fama)
+
+Una palabra, cuántos (hasta 5), y 29 bytes cada uno: el nombre (27 bytes,
+acabado en 0; se escriben 24 letras como mucho) y una palabra, los minutos
+que quedaban; el mejor primero. Nuestro motor lo guarda en
+`UserData\pop2dos\PRINCE.HOF` (y, mientras no exista, lee el de la copia).
+
 ### `PALT` (paleta)
 
 768 bytes: 256 colores RGB con valores de 0 a 63 (como la VGA). Algunas

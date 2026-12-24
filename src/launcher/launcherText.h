@@ -18,6 +18,7 @@ enum class LauncherText {
     AboutText, WarningTitle, WarningText, PlayAnyway, Cancel, NotStarted,
     HeroDosYear, HeroDosText, HeroSnesYear, HeroSnesText, HeroFmtYear, HeroFmtText,
     HeroPop2Year, HeroPop2Text, PictureLater, PictureSoon, PictureLoading,
+    Importing, ImportFailed,
     Count
 };
 

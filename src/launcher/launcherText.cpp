@@ -158,6 +158,11 @@ const Texts kTexts[] = {
      "Cette version viendra plus tard"},
     {LauncherText::PictureLoading, "Loading its title screen\xE2\x80\xA6",
      "Cargando su pantalla de t\xC3\xADtulo\xE2\x80\xA6", "Chargement de son \xC3\xA9" "cran titre\xE2\x80\xA6"},
+    {LauncherText::Importing, "Copying the game into the app\xE2\x80\xA6", "Copiando el juego a la app\xE2\x80\xA6",
+     "Copie du jeu dans l'application\xE2\x80\xA6"},
+    {LauncherText::ImportFailed, "The folder could not be copied (is it empty?).",
+     "No se pudo copiar la carpeta (\xC2\xBF" "est\xC3\xA1 vac\xC3\xAD" "a?).",
+     "Le dossier n'a pas pu \xC3\xAAtre copi\xC3\xA9 (est-il vide\xC2\xA0?)."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
 
@@ -273,6 +278,9 @@ const MoreTexts kMoreTexts[] = {
      "Здесь появится титульный экран, когда вы выберете папку"},
     {LauncherText::PictureSoon, "Esta versão virá mais tarde", "Эта версия появится позже"},
     {LauncherText::PictureLoading, "Carregando a tela de título…", "Загрузка титульного экрана…"},
+    {LauncherText::Importing, "Copiando o jogo para o aplicativo…", "Игра копируется в приложение…"},
+    {LauncherText::ImportFailed, "Não foi possível copiar a pasta (está vazia?).",
+     "Не удалось скопировать папку (она пуста?)."},
 };
 
 static_assert(sizeof(kMoreTexts) / sizeof(kMoreTexts[0]) == size_t(LauncherText::Count), "one entry for each text");
@@ -364,6 +372,8 @@ const GermanText kGermanTexts[] = {
     {LauncherText::PictureLater, "Hier erscheint der Titelbildschirm, sobald du den Ordner wählst"},
     {LauncherText::PictureSoon, "Diese Version kommt später"},
     {LauncherText::PictureLoading, "Titelbildschirm wird geladen…"},
+    {LauncherText::Importing, "Das Spiel wird in die App kopiert…"},
+    {LauncherText::ImportFailed, "Der Ordner konnte nicht kopiert werden (ist er leer?)."},
 };
 
 static_assert(sizeof(kGermanTexts) / sizeof(kGermanTexts[0]) == size_t(LauncherText::Count), "one entry for each text");

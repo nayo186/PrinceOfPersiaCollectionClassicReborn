@@ -14,6 +14,11 @@ oneSecondLeft = IL RESTE 1 SECONDE
 timeExpired = LE TEMPS EST ÉCOULÉ !
 pressButton = APPUYEZ SUR UN BOUTON POUR CONTINUER
 
+# The hall of fame (TXT4 8009, 8010, 8012 of PRINCE.DAT): "Hall Of Fame", "Name", "Time"
+hof.title = Panthéon
+hof.name = Nom
+hof.time = Temps
+
 # Our menu (Esc)
 menu.continue = CONTINUER
 menu.options = OPTIONS

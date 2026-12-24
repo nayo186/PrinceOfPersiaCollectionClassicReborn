@@ -36,7 +36,7 @@ int volume(const std::string& value, int fallback)
 }
 } // namespace
 
-pop2dos::Settings loadOptions()
+pop2dos::Settings loadPop2Options()
 {
     pop2dos::Settings settings;
     const std::string path = optionsPath();
@@ -80,7 +80,7 @@ pop2dos::Settings loadOptions()
     return settings;
 }
 
-bool saveOptions(const pop2dos::Settings& settings)
+bool savePop2Options(const pop2dos::Settings& settings)
 {
     const std::string path = optionsPath();
     std::FILE* file = path.empty() ? nullptr : std::fopen(path.c_str(), "w");

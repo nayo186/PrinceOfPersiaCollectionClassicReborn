@@ -1,5 +1,7 @@
 #include "platform/gamepad.h"
 
+#include "platform/touchControls.h"
+
 #include <SDL3/SDL.h>
 
 namespace platform {
@@ -59,6 +61,7 @@ bool openGamepads()
 {
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         return false;
+    openTouchControls();   // (only on touch screens)
     openFirstPad();
     return true;
 }
@@ -206,6 +209,7 @@ void closeGamepads()
         SDL_CloseGamepad(pad);
     pad = nullptr;
     padId = 0;
+    closeTouchControls();
 }
 
 } // namespace platform

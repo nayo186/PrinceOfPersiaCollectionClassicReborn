@@ -87,6 +87,32 @@ into `Game/Prince of Persia/FM Towns`: a `.cue` with its `.bin` (one file, or
 one for each track; `.wav` audio tracks too), a `.ccd` with its `.img`, or an
 `.iso` (that one has no CD music: the game plays without it).
 
+**macOS** (11 or newer, Apple Silicon or Intel; experimental): download
+`PrinceOfPersiaCollectionClassicReborn-<version>-macos.tar.gz`, unpack it
+(double-click it) and put your games in the same `Game` folders. **The first
+time**, macOS stops the programs, because they are not signed with a paid
+Apple developer account: open **Terminal**, type
+`xattr -dr com.apple.quarantine ` (with a space at the end), drag the
+unpacked folder onto the Terminal window and press Return (only once). Then
+start **`Launcher`**.
+
+**Android** (7 or newer, 64-bit phones and tablets; experimental): download
+`PrinceOfPersiaCollectionClassicReborn-<version>-android.apk` on the phone
+and open it to install it (Android asks to allow installing apps from your
+browser or file manager).
+
+1. Copy the folder of your game (as for the PC: the DOS files, the ROM, or
+   the image of the CD) anywhere on the phone, with a cable or a memory card.
+2. Open the app, choose the game and its version and press **Browse...**:
+   choose that folder, and the app copies it into its own (only once).
+3. Press **Play**. The controls on the screen are those of a controller (the
+   D-pad on the left, A B X Y on the right, LB, RB, Back and Start at the
+   top), with the buttons each game gives them in its controls menu; a
+   controller connected to the phone hides them. The back key is Esc.
+
+What the app writes (settings, saves, `play.log`) is in
+`Android/data/com.classicreborn.princeofpersia/files/UserData`.
+
 The launcher offers each new version when it opens; your settings and saves
 are kept. If a translation of its version is missing (an update made by a
 launcher older than 0.0.5 left them out), it puts them back by itself.
@@ -118,6 +144,27 @@ ninja -C build/linux
 
 The programs are in `build/linux/src/`: `Launcher`, `PrinceOfPersia`,
 `PrinceOfPersiaSNES`, `PrinceOfPersiaFMTowns` and `PrinceOfPersia2`.
+
+**macOS** (Xcode or its Command Line Tools, CMake, Ninja and Python 3):
+`python3 tools/makeRelease.py <version>` builds the programs for both kinds
+of Mac (macOS 11 or newer) and makes the package in `release/`. On GitHub,
+`.github/workflows/macos-check.yml` builds and checks the Mac version on a
+Mac without the games.
+
+**Android** (Android's SDK with platform 35 and CMake 3.22.1, NDK r27c,
+JDK 17):
+
+```
+cd android
+gradlew assembleDebug
+```
+
+The launcher and the four games are one library (`libmain.so`, entry in
+`src/android/`) in one app: the launcher runs first and Play goes on into
+the game. `python tools/makeRelease.py <version> --android` builds the signed
+`.apk` for players (the key is given with the environment variables
+`CLASSIC_REBORN_KEYSTORE`, `CLASSIC_REBORN_KEYSTORE_PASSWORD`,
+`CLASSIC_REBORN_KEY_ALIAS` and `CLASSIC_REBORN_KEY_PASSWORD`).
 
 **Translations.** The original exists only in English. Each language is a
 text file of ours in `languages/` (`pop1dos-<code>.txt`; the FM Towns
@@ -168,9 +215,10 @@ cmake -S . -B build\player -DPOP1_DEV_TOOLS=OFF
 `...\FM Towns`, `Game\Prince of Persia 2\MS-DOS`) may hold the games: the
 launcher finds them there by itself the first time. When a
 release is published on GitHub, the same package is built and attached to it
-(`.github/workflows/release.yml`). On Linux the same command makes
+(`.github/workflows/release.yml`), with those of Linux, macOS and Android. On
+Linux the same command makes
 `PrinceOfPersiaCollectionClassicReborn-<version>-linux-x64.tar.gz` (the C++
-runtime inside the programs, as on Windows).
+runtime inside the programs, as on Windows), and on a Mac `-macos.tar.gz`.
 
 For tests, `--test-shot <name>` plays with the window hidden and saves the
 screen to `UserData\shots\<name>.bmp`: first the keys of `--test-keys`,

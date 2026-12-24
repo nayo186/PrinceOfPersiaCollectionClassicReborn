@@ -147,3 +147,22 @@ endif()
 foreach(target PrinceOfPersia PrinceOfPersiaSNES PrinceOfPersiaFMTowns PrinceOfPersia2 Launcher)
     target_compile_definitions(${target} PRIVATE POP1_DEV_TOOLS=${DEV_TOOLS})
 endforeach()
+
+# Android: an app is one program, libmain.so (SDL's Java side starts it), so
+# the launcher and the four games go into one library with android/ as its
+# entry (android/androidMain.cpp; each main.cpp renames its main there).
+# android/app/build.gradle builds only this target
+if(ANDROID)
+    file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/android/*.cpp")
+    add_library(PopAndroid SHARED ${ANDROID_SOURCES} ${DOS_SOURCES} ${SNES_SOURCES} ${TOWNS_SOURCES} ${POP2_SOURCES}
+        ${LAUNCHER_SOURCES} "${LAUNCHER_ASSET_CODE}"
+        "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_draw.cpp" "${IMGUI_DIR}/imgui_tables.cpp"
+        "${IMGUI_DIR}/imgui_widgets.cpp" "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
+        "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
+    set_target_properties(PopAndroid PROPERTIES OUTPUT_NAME main)
+    target_include_directories(PopAndroid PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${LAUNCHER_DIR}" "${IMGUI_DIR}"
+        "${IMGUI_DIR}/backends")
+    target_link_libraries(PopAndroid PRIVATE PopCommon NukedOPL3 NukedOPN2 android log)
+    target_compile_definitions(PopAndroid PRIVATE POP_VERSION="${POP_VERSION}"
+        POP_LANGUAGE_FILES="${POP_LANGUAGE_FILES}" POP1_DEV_TOOLS=${DEV_TOOLS})
+endif()

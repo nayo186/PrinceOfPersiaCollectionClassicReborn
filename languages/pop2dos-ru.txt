@@ -14,6 +14,11 @@ oneSecondLeft = ОСТАЛАСЬ 1 СЕКУНДА
 timeExpired = ВРЕМЯ ВЫШЛО!
 pressButton = НАЖМИТЕ КНОПКУ, ЧТОБЫ ПРОДОЛЖИТЬ
 
+# The hall of fame (TXT4 8009, 8010, 8012 of PRINCE.DAT): "Hall Of Fame", "Name", "Time"
+hof.title = Зал славы
+hof.name = Имя
+hof.time = Время
+
 # Our menu (Esc)
 menu.continue = ПРОДОЛЖИТЬ
 menu.options = НАСТРОЙКИ

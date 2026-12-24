@@ -17,3 +17,10 @@
 *.EXE
 *.exe
 __pycache__/
+
+# Android: Gradle's and the NDK's builds, and the SDK's place on this PC
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties

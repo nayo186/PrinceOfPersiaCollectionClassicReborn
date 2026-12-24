@@ -60,7 +60,14 @@
 //                            controls' page), as <name>_window.bmp
 
 #include <SDL3/SDL_keycode.h>
+#if defined(__ANDROID__)
+// Android runs one program per app: this game is a part of it, started by
+// src/android/androidMain.cpp
+#define main pop1snesMain
+#include <SDL3/SDL.h>
+#else
 #include <SDL3/SDL_main.h>
+#endif
 #include <SDL3/SDL_timer.h>
 
 #include <algorithm>
