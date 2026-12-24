@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "core/pop2dos/translation.h"
 #include "platform/gamepad.h"
 #include "platform/padPicture.h"
 
@@ -38,6 +39,12 @@ constexpr int kWaitTicks = 3 * 60;          // for a pad's new button
 constexpr int kPadLines = 10;               // the pad's page: its buttons' lines
 constexpr int kPadPictureScale = 4;         // the overlay's pixels in each of the game's
 
+// A text of the menu, translated (the key's "menu." in the file)
+std::string tr(const char* key, const char* english)
+{
+    return translatedText(std::string("menu.") + key, english);
+}
+
 int next(int value, int count, int step)
 {
     return (value + step + count) % count;
@@ -57,7 +64,7 @@ void frame(Canvas& canvas, int left, int top, int right, int bottom, uint8_t col
 }
 
 // The text with its baseline at `baseline`
-void text(const Font& font, Canvas& canvas, const std::string& line, int x, int baseline, uint8_t colour)
+void text(const TextFont& font, Canvas& canvas, const std::string& line, int x, int baseline, uint8_t colour)
 {
     font.draw(canvas, line, baseline - font.above(), x, colour);
 }
@@ -69,7 +76,7 @@ void pointer(Canvas& canvas, int x, int middle, uint8_t colour)
         fill(canvas, x + i, middle - 3 + i, x + i + 1, middle + 4 - i, colour);
 }
 
-int lineHeight(const Font& font)
+int lineHeight(const TextFont& font)
 {
     return font.above() + font.below() + 6;
 }
@@ -107,12 +114,12 @@ void GameMenu::givePadAction(int button, int action)
 std::string GameMenu::padActionName(int action)
 {
     switch (PadAction(action)) {
-    case PadAction::Action: return "ACTION";
-    case PadAction::Sword: return "SWORD";
-    case PadAction::Jump: return "JUMP";
-    case PadAction::Crouch: return "CROUCH";
-    case PadAction::Time: return "TIME";
-    case PadAction::Menu: return "MENU";
+    case PadAction::Action: return tr("action", "ACTION");
+    case PadAction::Sword: return tr("sword", "SWORD");
+    case PadAction::Jump: return tr("jump", "JUMP");
+    case PadAction::Crouch: return tr("crouch", "CROUCH");
+    case PadAction::Time: return tr("time", "TIME");
+    case PadAction::Menu: return tr("menu", "MENU");
     }
     return "-";
 }
@@ -121,7 +128,9 @@ const std::vector<GameMenu::Item>& GameMenu::items() const
 {
     static const std::vector<Item> main = {Item::Continue, Item::OptionsPage, Item::Quit};
     static const std::vector<Item> options = {Item::SoundPage, Item::VideoPage, Item::ControlsPage, Item::Back};
-    static const std::vector<Item> video = {Item::Screen, Item::Back};
+    // (our letters can be chosen in English: a translation always has them)
+    static const std::vector<Item> video = {Item::Screen, Item::Letters, Item::Back};
+    static const std::vector<Item> videoTranslated = {Item::Screen, Item::Back};
     static const std::vector<Item> sound = {Item::Device, Item::MusicVolume, Item::EffectsVolume, Item::Back};
     static const std::vector<Item> controls = {Item::KeyboardPage, Item::PadPage, Item::Back};
     static const std::vector<Item> keyboard = {Item::Back};
@@ -130,7 +139,7 @@ const std::vector<GameMenu::Item>& GameMenu::items() const
                                           Item::PadButton, Item::PadButton, Item::RestorePad, Item::Back};
     switch (page_) {
     case Page::Options: return options;
-    case Page::Video: return video;
+    case Page::Video: return translated() ? videoTranslated : video;
     case Page::Sound: return sound;
     case Page::Controls: return controls;
     case Page::Keyboard: return keyboard;
@@ -142,21 +151,22 @@ const std::vector<GameMenu::Item>& GameMenu::items() const
 std::string GameMenu::label(Item item) const
 {
     switch (item) {
-    case Item::Continue: return "CONTINUE";
-    case Item::OptionsPage: return "OPTIONS";
-    case Item::Quit: return fromLauncher_ ? "BACK TO LAUNCHER" : "QUIT GAME";
-    case Item::SoundPage: return "SOUND";
-    case Item::VideoPage: return "VIDEO";
-    case Item::ControlsPage: return "CONTROLS";
-    case Item::Screen: return "SCREEN";
-    case Item::Device: return "DEVICE";
-    case Item::MusicVolume: return "MUSIC VOLUME";
-    case Item::EffectsVolume: return "EFFECTS VOLUME";
-    case Item::KeyboardPage: return "KEYBOARD";
-    case Item::PadPage: return "PAD";
-    case Item::RestorePad: return "RESTORE BUTTONS";
+    case Item::Continue: return tr("continue", "CONTINUE");
+    case Item::OptionsPage: return tr("options", "OPTIONS");
+    case Item::Quit: return fromLauncher_ ? tr("launcher", "BACK TO LAUNCHER") : tr("quit", "QUIT GAME");
+    case Item::SoundPage: return tr("sound", "SOUND");
+    case Item::VideoPage: return tr("video", "VIDEO");
+    case Item::ControlsPage: return tr("controls", "CONTROLS");
+    case Item::Screen: return tr("screen", "SCREEN");
+    case Item::Letters: return "LETTERS";
+    case Item::Device: return tr("device", "DEVICE");
+    case Item::MusicVolume: return tr("musicVolume", "MUSIC VOLUME");
+    case Item::EffectsVolume: return tr("effectsVolume", "EFFECTS VOLUME");
+    case Item::KeyboardPage: return tr("keyboard", "KEYBOARD");
+    case Item::PadPage: return tr("pad", "PAD");
+    case Item::RestorePad: return tr("restorePad", "RESTORE BUTTONS");
     case Item::PadButton: return std::string();
-    case Item::Back: return "BACK";
+    case Item::Back: return tr("back", "BACK");
     }
     return std::string();
 }
@@ -165,12 +175,14 @@ std::string GameMenu::value(Item item) const
 {
     switch (item) {
     case Item::Screen:
-        return settings_.fullscreen ? "FULL SCREEN" : "WINDOW";
+        return settings_.fullscreen ? tr("fullScreen", "FULL SCREEN") : tr("window", "WINDOW");
+    case Item::Letters:
+        return settings_.ownLetters ? "OURS" : "ORIGINAL";
     case Item::Device:
         switch (settings_.sound) {
         case SoundDevice::SoundBlaster: return "SOUND BLASTER PRO";
         case SoundDevice::GeneralMidi: return "GENERAL MIDI";
-        case SoundDevice::Speaker: return "PC SPEAKER";
+        case SoundDevice::Speaker: return tr("speaker", "PC SPEAKER");
         }
         break;
     case Item::MusicVolume:
@@ -188,6 +200,9 @@ GameMenu::Action GameMenu::change(Item item, int step)
     switch (item) {
     case Item::Screen:
         settings_.fullscreen = !settings_.fullscreen;
+        return Action::Changed;
+    case Item::Letters:
+        settings_.ownLetters = !settings_.ownLetters;
         return Action::Changed;
     case Item::Device: {
         // The next one that can be used
@@ -365,7 +380,7 @@ GameMenu::Action GameMenu::tick(const HeldControls& held)
     return action;
 }
 
-void GameMenu::draw(const Font& font, const platform::IndexedFrame& background, platform::IndexedFrame& out) const
+void GameMenu::draw(const TextFont& font, const platform::IndexedFrame& background, platform::IndexedFrame& out) const
 {
     out = background;
     // The game behind, darker; its pixels of the menu's colours take the
@@ -407,7 +422,7 @@ void GameMenu::draw(const Font& font, const platform::IndexedFrame& background, 
     out.pixels = canvas.pixels;
 }
 
-void GameMenu::drawList(const Font& font, Canvas& canvas) const
+void GameMenu::drawList(const TextFont& font, Canvas& canvas) const
 {
     // The box: black, with a double golden frame
     const std::vector<Item>& list = items();
@@ -424,10 +439,10 @@ void GameMenu::drawList(const Font& font, Canvas& canvas) const
     // The title, in the middle
     std::string title = "PRINCE OF PERSIA 2";
     switch (page_) {
-    case Page::Options: title = "OPTIONS"; break;
-    case Page::Video: title = "VIDEO"; break;
-    case Page::Sound: title = "SOUND"; break;
-    case Page::Controls: title = "CONTROLS"; break;
+    case Page::Options: title = tr("options", "OPTIONS"); break;
+    case Page::Video: title = tr("video", "VIDEO"); break;
+    case Page::Sound: title = tr("sound", "SOUND"); break;
+    case Page::Controls: title = tr("controls", "CONTROLS"); break;
     default: break;
     }
     int baseline = top + 11 + above;
@@ -450,7 +465,7 @@ void GameMenu::drawList(const Font& font, Canvas& canvas) const
 
 namespace {
 // The whole screen's box, with its title; the baseline under the title
-int pageBox(const Font& font, Canvas& canvas, const std::string& title)
+int pageBox(const TextFont& font, Canvas& canvas, const std::string& title)
 {
     fill(canvas, 4, 4, Canvas::kWidth - 4, Canvas::kHeight - 4, kBlack);
     frame(canvas, 4, 4, Canvas::kWidth - 4, Canvas::kHeight - 4, kGold);
@@ -461,43 +476,43 @@ int pageBox(const Font& font, Canvas& canvas, const std::string& title)
 }
 } // namespace
 
-void GameMenu::drawKeyboard(const Font& font, Canvas& canvas) const
+void GameMenu::drawKeyboard(const TextFont& font, Canvas& canvas) const
 {
     // The game's keys (1000:02be) and ours
-    static const char* const kLines[][2] = {
-        {"ARROWS", "RUN, JUMP, CROUCH"},
-        {"KEYPAD 7, 9", "JUMP LEFT, RIGHT"},
-        {"SHIFT", "GRAB, PICK UP, DRINK"},
-        {"SHIFT+ARROW", "CAREFUL STEP"},
-        {"CTRL", "SWORD: DRAW, STRIKE"},
-        {"UP, DOWN", "WITH THE SWORD: PARRY, PUT AWAY"},
-        {"SPACE", "TIME LEFT"},
-        {"ESC", "THIS MENU"},
-        {"ALT+ENTER", "FULL SCREEN"},
+    static const char* const kLines[][4] = {
+        {"keyArrows", "ARROWS", "doArrows", "RUN, JUMP, CROUCH"},
+        {"keyKeypad", "KEYPAD 7, 9", "doKeypad", "JUMP LEFT, RIGHT"},
+        {"keyShift", "SHIFT", "doShift", "GRAB, PICK UP, DRINK"},
+        {"keyShiftArrow", "SHIFT+ARROW", "doShiftArrow", "CAREFUL STEP"},
+        {"keyCtrl", "CTRL", "doCtrl", "SWORD: DRAW, STRIKE"},
+        {"keyUpDown", "UP, DOWN", "doUpDown", "WITH THE SWORD: PARRY, PUT AWAY"},
+        {"keySpace", "SPACE", "doSpace", "TIME LEFT"},
+        {"keyEsc", "ESC", "doEsc", "THIS MENU"},
+        {"keyAltEnter", "ALT+ENTER", "fullScreen", "FULL SCREEN"},
     };
     const int above = font.above();
     const int step = above + font.below() + 4;
-    int baseline = pageBox(font, canvas, "KEYBOARD") + step + 6;
+    int baseline = pageBox(font, canvas, tr("keyboard", "KEYBOARD")) + step + 6;
     int keyWidth = 0;
     for (const auto& line : kLines)
-        keyWidth = std::max(keyWidth, font.width(line[0]));
+        keyWidth = std::max(keyWidth, font.width(tr(line[0], line[1])));
     for (const auto& line : kLines) {
-        text(font, canvas, line[0], 20, baseline, kGold);
-        text(font, canvas, line[1], 20 + keyWidth + 12, baseline, kGrey);
+        text(font, canvas, tr(line[0], line[1]), 20, baseline, kGold);
+        text(font, canvas, tr(line[2], line[3]), 20 + keyWidth + 12, baseline, kGrey);
         baseline += step;
     }
     baseline += 6;
-    const std::string back = "BACK";
+    const std::string back = tr("back", "BACK");
     pointer(canvas, 20, baseline - above / 2, kRed);
     text(font, canvas, back, 30, baseline, kWhite);
     hits_.push_back({0, 14, baseline - above - 3, 42 + font.width(back), baseline + 4});
 }
 
-void GameMenu::drawPad(const Font& font, Canvas& canvas) const
+void GameMenu::drawPad(const TextFont& font, Canvas& canvas) const
 {
     using platform::PadButton;
     const int above = font.above();
-    pageBox(font, canvas, "PAD");
+    pageBox(font, canvas, tr("pad", "PAD"));
 
     // The picture, in the middle: drawn with its lines in the overlay, finer
     // than the game's pixels (made again when the line chosen changes)
@@ -564,7 +579,7 @@ void GameMenu::drawPad(const Font& font, Canvas& canvas) const
     // Left: LT, LB, Back and the moves (the left stick and the directional pad)
     for (int line = 0; line < 3; ++line)
         buttonLine(line, line, 4, false);
-    drawLabel(-1, 3, 4, false, {int(PadButton::LeftStick), platform::kPadPictureDpad}, std::string(), "MOVE");
+    drawLabel(-1, 3, 4, false, {int(PadButton::LeftStick), platform::kPadPictureDpad}, std::string(), tr("move", "MOVE"));
     // Right: RT, RB, Y, X, B, A, Start
     for (int line = 3; line < kPadLines; ++line)
         buttonLine(line, line - 3, 7, true);
@@ -572,7 +587,7 @@ void GameMenu::drawPad(const Font& font, Canvas& canvas) const
     // Under it: restore, back; and what to do while a button waits
     int baseline = pictureTop + pictureHeight + 22 + above;
     for (int line = kPadLines; line < kPadLines + 2; ++line) {
-        const std::string shown = line == kPadLines ? "RESTORE BUTTONS" : "BACK";
+        const std::string shown = line == kPadLines ? tr("restorePad", "RESTORE BUTTONS") : tr("back", "BACK");
         const bool selected = line == cursor_;
         const int x = (Canvas::kWidth - font.width(shown)) / 2;
         if (selected)
@@ -582,7 +597,7 @@ void GameMenu::drawPad(const Font& font, Canvas& canvas) const
         baseline += lineHeight(font);
     }
     if (waitingButton_ >= 0) {
-        const std::string hint = "PRESS THE NEW BUTTON";
+        const std::string hint = tr("pressNewButton", "PRESS THE NEW BUTTON");
         text(font, canvas, hint, (Canvas::kWidth - font.width(hint)) / 2, baseline + 2, kYellow);
     }
 }

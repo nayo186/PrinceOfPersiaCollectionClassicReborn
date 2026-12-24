@@ -10,6 +10,9 @@
 //
 // Options:
 //   --game-folder <folder>   the game's folder, or the folder of an image of its CD
+//   --language <code>        the game's language, chosen in the launcher: "en"
+//                            (the original's) or a translation of ours
+//                            (Languages/pop2dos-<code>.txt next to the program)
 //   --title-picture          for the launcher: writes the picture shown to
 //                            UserData/launcher/pop2dos-title.bmp and ends
 //   --from-launcher          started by the launcher: the menu goes back to it
@@ -22,7 +25,7 @@
 //                            UserData/shots/<name>_<tick>.bmp
 //   --test-key <n>           with --test-shot: a key pressed at tick n
 //   --test-press <n> <key>   with --test-shot: at tick n that key pressed (esc,
-//                            enter, left, right), as the window gives it;
+//                            enter, left, right, up, down), as the window gives it;
 //                            may be given several times (the menu's tests)
 //   --test-hold <from> <to> <keys>  with --test-shot: keys held down from tick
 //                            <from> to <to> (letters: u d l r s c = up, down,
@@ -44,6 +47,7 @@
 //                            and ends (silent)
 //   --test-speaker <n>       the same with sound n of the PC speaker (NISIBM.DAT
 //                            or IBMSND.DAT)
+//   --test-own-letters       with --test-shot: our letters in English
 //   --test-sound <device>    with --test-shot: the sound's device (soundblaster,
 //                            midi, speaker)
 
@@ -51,6 +55,7 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_timer.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <array>
@@ -60,6 +65,7 @@
 
 #include "app/pop2dos/optionsFile.h"
 #include "core/pop2dos/game.h"
+#include "core/pop2dos/translation.h"
 #include "platform/audio.h"
 #include "platform/frameFile.h"
 #include "platform/gamepad.h"
@@ -84,6 +90,7 @@ struct Options {
     int testMusic = -1;
     int testSpeaker = -1;
     std::string testSound;
+    bool testOwnLetters = false;
     int level = 0;
     int room = 0;
     int tile = 0;
@@ -103,6 +110,7 @@ struct Options {
     std::vector<Press> presses;
     bool titlePicture = false;
     bool fromLauncher = false;
+    std::string language = "en";
 };
 
 Options readOptions(int argc, char* argv[])
@@ -113,6 +121,8 @@ Options readOptions(int argc, char* argv[])
         const bool hasValue = i + 1 < argc;
         if (std::strcmp(arg, "--game-folder") == 0 && hasValue)
             options.gameFolder = argv[++i];
+        else if (std::strcmp(arg, "--language") == 0 && hasValue)
+            options.language = argv[++i];
         else if (std::strcmp(arg, "--title-picture") == 0)
             options.titlePicture = true;
         else if (std::strcmp(arg, platform::kFromLauncherArgument) == 0)
@@ -130,6 +140,8 @@ Options readOptions(int argc, char* argv[])
             options.testMusic = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--test-speaker") == 0 && hasValue)
             options.testSpeaker = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--test-own-letters") == 0)
+            options.testOwnLetters = true;
         else if (std::strcmp(arg, "--test-sound") == 0 && hasValue)
             options.testSound = argv[++i];
         else if (std::strcmp(arg, "--scene-after") == 0 && hasValue)
@@ -154,6 +166,8 @@ Options readOptions(int argc, char* argv[])
                         : name == "enter" ? int('\r')
                         : name == "left"  ? int(SDLK_LEFT)
                         : name == "right" ? int(SDLK_RIGHT)
+                        : name == "up"    ? int(SDLK_UP)
+                        : name == "down"  ? int(SDLK_DOWN)
                                           : 0;
             options.presses.push_back(press);
         } else if (std::strcmp(arg, "--test-hold") == 0 && i + 3 < argc) {
@@ -231,9 +245,28 @@ void writeLog(const std::string& line)
 }
 } // namespace
 
+// --language: the translation's file (Languages/pop2dos-<code>.txt next to
+// the program); English, the original's, needs none. Returns what happened,
+// for the play log.
+std::string loadTranslation(const std::string& language)
+{
+    if (language.empty() || language == "en")
+        return std::string();
+    for (const char c : language)
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_')
+            return "unknown language " + language + ", the game is in English";
+    util::Translation translation;
+    std::string error;
+    if (!translation.load(platform::programFolder() + "Languages/pop2dos-" + language + ".txt", error))
+        return error + ", the game is in English";
+    pop2dos::setTranslation(translation);
+    return "translation: " + translation.name();
+}
+
 int main(int argc, char* argv[])
 {
     const Options options = readOptions(argc, argv);
+    const std::string translationNote = loadTranslation(options.language);
     pop2dos::Game game;
     std::string error;
     if (options.titlePicture) {
@@ -273,7 +306,8 @@ int main(int argc, char* argv[])
     if (!testing) {
         settings = loadOptions();
         platform::setFullscreen(settings.fullscreen);
-    } else if (!options.testSound.empty()) {
+    } else if (!options.testSound.empty() || options.testOwnLetters) {
+        settings.ownLetters = options.testOwnLetters;
         static const char* const kNames[] = {"soundblaster", "midi", "speaker"};
         for (int d = 0; d < pop2dos::kSoundDevices; ++d)
             if (options.testSound == kNames[d])
@@ -336,7 +370,8 @@ int main(int argc, char* argv[])
 
     char crc[16];
     std::snprintf(crc, sizeof(crc), "%08X", unsigned(game.files().programCrc()));
-    writeLog(std::string(kWindowTitle) + "\nGame: " + game.files().place() + " (PRINCE.EXE CRC " + crc + ")");
+    writeLog(std::string(kWindowTitle) + "\nGame: " + game.files().place() + " (PRINCE.EXE CRC " + crc + ")" +
+             (translationNote.empty() ? std::string() : "\n" + translationNote));
     bool backToLauncher = false;
     // A tick every 1/60 s
     constexpr Uint64 kTickNs = SDL_NS_PER_SECOND / 60;

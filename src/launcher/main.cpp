@@ -144,6 +144,8 @@ struct Launcher {
     std::vector<GameLanguage> snesLanguages;    // its translations (Languages/pop1snes-<code>.txt, for the American ROM)
     std::string townsLanguage = "ja"; // the FM Towns version's: "ja" its own Japanese, or a translation's code
     std::vector<GameLanguage> townsLanguages;   // its translations (Languages/pop1towns-<code>.txt)
+    std::string pop2Language = "en";  // Prince of Persia 2's: "en" (the original) or a translation's code
+    std::vector<GameLanguage> pop2Languages;    // its translations (Languages/pop2dos-<code>.txt)
     FolderCheck check;                // of the chosen version's folder
     FolderCheck dosCheck;             // each version's folder, as last checked
     FolderCheck snesCheck;
@@ -307,6 +309,9 @@ void findAllLanguages(Launcher& l, bool forget)
     l.townsLanguages = findLanguages("pop1towns");
     if (forget && !known(l.townsLanguages, l.townsLanguage))
         l.townsLanguage = "ja";
+    l.pop2Languages = findLanguages("pop2dos");
+    if (forget && !known(l.pop2Languages, l.pop2Language))
+        l.pop2Language = "en";
 }
 
 // --- launcher.ini -------------------------------------------------------------
@@ -385,6 +390,8 @@ void loadSettings(Launcher& l)
             l.snesLanguage = value;
         else if (key == "pop1.fmtowns.language")
             l.townsLanguage = value;
+        else if (key == "pop2.language")
+            l.pop2Language = value;
         else if (key == "repaired")
             l.repairedVersion = value;
     }
@@ -404,7 +411,8 @@ void saveSettings(const Launcher& l)
         << "pop2.dos.folder=" << savedFolder(l.pop2Folder) << "\n"
         << "pop1.language=" << l.pop1Language << "\n"
         << "pop1.snes.language=" << l.snesLanguage << "\n"
-        << "pop1.fmtowns.language=" << l.townsLanguage << "\n";
+        << "pop1.fmtowns.language=" << l.townsLanguage << "\n"
+        << "pop2.language=" << l.pop2Language << "\n";
     if (!l.repairedVersion.empty())
         out << "repaired=" << l.repairedVersion << "\n";
 }
@@ -561,6 +569,8 @@ void play(Launcher& l)
         args.insert(args.end(), {"--language", l.snesLanguage});
     else if (l.version == VersionId::FmTowns && l.townsLanguage != "ja")
         args.insert(args.end(), {"--language", l.townsLanguage});
+    else if (l.version == VersionId::Pop2Dos && l.pop2Language != "en")
+        args.insert(args.end(), {"--language", l.pop2Language});
     if (!runGame(l, args, false, nullptr, &l.playing)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, text(l, LauncherText::NotStarted), nullptr);
         return;
@@ -1044,21 +1054,24 @@ void drawMain(Launcher& l, const Fonts& f, SDL_Window* window, SDL_Renderer* ren
     ImGui::SetCursorScreenPos(U(lx, 472));
     ImGui::SetNextItemWidth(260 * s_scale);
     // Each version its own translations: the DOS texts' files, the Super
-    // Nintendo's (for the American ROM only), the FM Towns ones
+    // Nintendo's (for the American ROM only), the FM Towns ones, Prince of
+    // Persia 2's
     const bool snesChoice = snes && l.check.edition == Edition::SnesUsa;
-    // Prince of Persia 2: in its English only, for now
     const bool pop2 = l.version == VersionId::Pop2Dos;
-    ImGui::BeginDisabled(!free || (snes && !snesChoice) || pop2);
+    ImGui::BeginDisabled(!free || (snes && !snesChoice));
     ImGui::PushFont(f.normal);
-    std::string& chosen = snes ? l.snesLanguage : towns ? l.townsLanguage : l.pop1Language;
-    const std::vector<GameLanguage>& languages = snes ? l.snesLanguages : towns ? l.townsLanguages : l.pop1Languages;
+    std::string& chosen = snes ? l.snesLanguage : towns ? l.townsLanguage : pop2 ? l.pop2Language : l.pop1Language;
+    const std::vector<GameLanguage>& languages = snes    ? l.snesLanguages
+                                                 : towns ? l.townsLanguages
+                                                 : pop2  ? l.pop2Languages
+                                                         : l.pop1Languages;
     // No translation: the copy's own language (the Spanish 1.0's is Spanish,
     // the Japanese ROM's Japanese)
     const LauncherText original = l.check.edition == Edition::Dos10Es                ? LauncherText::GameLanguageSpanish
                                   : l.check.edition == Edition::SnesJapan || towns ? LauncherText::GameLanguageJapanese
                                                                                    : LauncherText::GameLanguageEnglish;
     std::string shown = text(l, original);
-    const std::string& current = (snes && !snesChoice) || pop2 ? std::string("en") : chosen;
+    const std::string& current = snes && !snesChoice ? std::string("en") : chosen;
     for (const GameLanguage& language : languages) {
         if (language.code == current)
             shown = language.name;
@@ -1301,7 +1314,7 @@ int main(int argc, char* argv[])
                 if (value == languageCode(LauncherLanguage(n)))
                     l.language = LauncherLanguage(n);
         } else if (testing && option == "--test-game-language") {
-            l.pop1Language = l.snesLanguage = l.townsLanguage = value;
+            l.pop1Language = l.snesLanguage = l.townsLanguage = l.pop2Language = value;
         } else if (testing && option == "--test-game") {
             l.game = value == "pop2" ? GameId::Pop2 : GameId::Pop1;
             l.version = l.game == GameId::Pop1 ? VersionId::Dos : VersionId::Pop2Dos;

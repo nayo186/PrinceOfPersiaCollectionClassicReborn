@@ -27,6 +27,7 @@ constexpr std::array<int, kPadMapped> kDefaultPadActions = {0, 1, -1, -1, -1, -1
 
 struct Settings {
     bool fullscreen = false;    // the desktop's size, without changing its resolution
+    bool ownLetters = false;    // ours: the texts with our letters in English (a translation has them always)
     SoundDevice sound = SoundDevice::SoundBlaster;
     int musicVolume = 100;      // 0 to 100
     int effectsVolume = 100;    // all the sounds that are not music

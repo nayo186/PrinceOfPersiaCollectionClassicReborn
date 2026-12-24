@@ -4,8 +4,10 @@
 
 #include <algorithm>
 
+#include "core/pop2dos/ownFont.h"
 #include "core/pop2dos/storyScene.h"
 #include "core/pop2dos/titleScene.h"
+#include "core/pop2dos/translation.h"
 #include "platform/audio.h"
 
 namespace pop2dos {
@@ -97,6 +99,7 @@ void Game::setSettings(const Settings& settings)
 {
     const bool deviceChanged = settings.sound != settings_.sound || !soundApplied_;
     settings_ = settings;
+    setOwnLettersInEnglish(settings_.ownLetters);
     if (deviceChanged)
         applySound();
     else
@@ -675,7 +678,10 @@ const platform::IndexedFrame& Game::frame()
     const platform::IndexedFrame& shown = gameFrame();
     if (!menu_.isOpen())
         return shown;
-    menu_.draw(menuFont_, shown, menuFrame_);
+    if (ownLetters())
+        menu_.draw(barFont(), shown, menuFrame_);
+    else
+        menu_.draw(menuFont_, shown, menuFrame_);
     return menuFrame_;
 }
 

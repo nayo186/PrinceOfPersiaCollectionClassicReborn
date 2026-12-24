@@ -203,6 +203,12 @@ public:
 private:
     std::string text(int number, int strings) const;
     void drawCaptionText(const std::string& text, uint8_t letters, uint8_t highlight, const Rect& bar);
+    // Ours: the text `number` of `strings`, translated, for our letters
+    std::string ownWords(int number, int strings) const;
+    // Ours: the same with our letters (ownFont.h); with the page's big first
+    // letter when one is waiting (its picture if it is the original's, else
+    // ours)
+    void drawOwnCaption(const std::string& words, uint8_t letters, uint8_t highlight, const Rect& bar, bool withCap);
     void advanceMusic();
     void playDigital(int id);
 

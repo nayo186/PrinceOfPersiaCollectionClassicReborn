@@ -12,21 +12,34 @@
 
 namespace pop2dos {
 
-class Font {
+// What writes a text: the game's font or ours (ownFont.h)
+class TextFont {
+public:
+    virtual ~TextFont() = default;
+    // Its height above the baseline, below it, and the space between lines
+    virtual int above() const = 0;
+    virtual int below() const = 0;
+    virtual int lineSpace() const = 0;
+    // The width of the text, each letter with the space after it
+    virtual int width(const std::string& text) const = 0;
+    // Draws the text from (left, top) in `colour`
+    virtual void draw(Canvas& canvas, const std::string& text, int top, int left, uint8_t colour) const = 0;
+};
+
+class Font : public TextFont {
 public:
     // Reads a FONT resource; false if it is damaged
     bool load(const std::vector<uint8_t>& data);
 
-    // Its height above the baseline, below it, and the space between lines
-    int above() const { return above_; }
-    int below() const { return below_; }
-    int lineSpace() const { return lineSpace_; }
+    int above() const override { return above_; }
+    int below() const override { return below_; }
+    int lineSpace() const override { return lineSpace_; }
     // The width of the text, each letter with the space after it (2129:53e2);
     // characters the font lacks count nothing
-    int width(const std::string& text) const;
+    int width(const std::string& text) const override;
     // Draws the text from (left, top): each letter's set bits in `colour`
     // (2129:4cd2 with the baseline at top + above())
-    void draw(Canvas& canvas, const std::string& text, int top, int left, uint8_t colour) const;
+    void draw(Canvas& canvas, const std::string& text, int top, int left, uint8_t colour) const override;
 
 private:
     struct Letter {

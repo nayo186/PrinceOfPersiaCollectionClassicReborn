@@ -1,0 +1,196 @@
+# Prince of Persia 2 (DOS): Russian translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# Written with our own letters in the style of the original's. The scenes'
+# texts are "s<STRL>.<n>" (the English one in the comment above each); the
+# first letter of s27000.1, s27000.17, s28000.1, s29000.1 and s30000.1 is the
+# page's big one: the original's picture if it is that letter (O, I, T, M,
+# W), else ours. Each text fits in two lines of the scenes' bar.
+name = Русский
+
+# The game's bar
+minutesLeft = ОСТАЛОСЬ МИНУТ: %d
+secondsLeft = ОСТАЛОСЬ СЕКУНД: %d
+oneSecondLeft = ОСТАЛАСЬ 1 СЕКУНДА
+timeExpired = ВРЕМЯ ВЫШЛО!
+pressButton = НАЖМИТЕ КНОПКУ, ЧТОБЫ ПРОДОЛЖИТЬ
+
+# Our menu (Esc)
+menu.continue = ПРОДОЛЖИТЬ
+menu.options = НАСТРОЙКИ
+menu.launcher = НАЗАД В ЛАУНЧЕР
+menu.quit = ВЫЙТИ ИЗ ИГРЫ
+menu.sound = ЗВУК
+menu.video = ВИДЕО
+menu.controls = УПРАВЛЕНИЕ
+menu.screen = ЭКРАН
+menu.fullScreen = ВО ВЕСЬ ЭКРАН
+menu.window = ОКНО
+menu.device = УСТРОЙСТВО
+menu.speaker = ДИНАМИК ПК
+menu.musicVolume = ГРОМКОСТЬ МУЗЫКИ
+menu.effectsVolume = ГРОМКОСТЬ ЭФФЕКТОВ
+menu.keyboard = КЛАВИАТУРА
+menu.pad = ГЕЙМПАД
+menu.restorePad = СБРОСИТЬ КНОПКИ
+menu.back = НАЗАД
+menu.action = ДЕЙСТВИЕ
+menu.sword = МЕЧ
+menu.jump = ПРЫЖОК
+menu.crouch = ПРИСЕСТЬ
+menu.time = ВРЕМЯ
+menu.menu = МЕНЮ
+menu.move = ДВИЖЕНИЕ
+menu.pressNewButton = НАЖМИТЕ НОВУЮ КНОПКУ
+menu.keyArrows = СТРЕЛКИ
+menu.doArrows = БЕГ, ПРЫЖОК, ПРИСЕСТЬ
+menu.keyKeypad = ЦИФР. БЛОК 7, 9
+menu.doKeypad = ПРЫЖОК ВЛЕВО, ВПРАВО
+menu.keyShift = SHIFT
+menu.doShift = ХВАТАТЬСЯ, БРАТЬ, ПИТЬ
+menu.keyShiftArrow = SHIFT+СТРЕЛКА
+menu.doShiftArrow = ОСТОРОЖНЫЙ ШАГ
+menu.keyCtrl = CTRL
+menu.doCtrl = МЕЧ: ДОСТАТЬ, УДАРИТЬ
+menu.keyUpDown = ВВЕРХ, ВНИЗ
+menu.doUpDown = С МЕЧОМ: ОТБИТЬ, УБРАТЬ
+menu.keySpace = ПРОБЕЛ
+menu.doSpace = ОСТАВШЕЕСЯ ВРЕМЯ
+menu.keyEsc = ESC
+menu.doEsc = ЭТО МЕНЮ
+menu.keyAltEnter = ALT+ENTER
+
+# The princess's vision (scene 6, before the final level)
+# "Prince, / your bride is dying.
+s26000.1 = «Принц,|твоя невеста умирает.
+# "Waste no more time.
+s26000.2 = «Не теряй больше времени.
+# "Come to me!"
+s26000.3 = «Приди ко мне!»
+
+# The story (scene 7) and the throne room (scene 8)
+# In ancient Persia...
+s27000.1 = В древней Персии...
+# ...there lived a Sultan / who had an only daughter...
+s27000.2 = ...жил-был султан, у которого|была единственная дочь...
+# ...whose beauty was / like moonrise in a clear heaven.
+s27000.3 = ...чья красота была подобна|восходу луны в ясном небе.
+# Now it happened that / the Sultan left his kingdom...
+s27000.4 = Случилось так, что|султан покинул своё царство...
+# ...to fight in a foreign land.
+s27000.5 = ...чтобы воевать в чужих краях.
+# In his absence, the Princess / fell in love with a young traveller...
+s27000.6 = В его отсутствие принцесса|полюбила юного странника...
+# ...who climbed / the palace wall to see her.
+s27000.7 = ...который взобрался на стену|дворца, чтобы увидеть её.
+# This did not please / the Sultan's Grand Vizier Jaffar...
+s27000.8 = Это не понравилось великому|визирю султана Джафару...
+# ...who meant to / marry the Princess himself.
+s27000.9 = ...который сам хотел|жениться на принцессе.
+# Seizing power, Jaffar had his / rival thrown into the dungeons...
+s27000.10 = Захватив власть, Джафар бросил|соперника в темницу...
+# ...but the young man escaped / and struck down the evil magician.
+s27000.11 = ...но юноша бежал|и сразил злого колдуна.
+# When he learned / of his Vizier's treachery,...
+s27000.12 = Узнав|о предательстве визиря...
+# ...the grateful / Sultan offered riches...
+s27000.13 = ...благодарный султан|предложил богатства...
+# ...but the stranger / requested just one reward.
+s27000.14 = ...но чужеземец попросил|лишь одной награды.
+# And so the young lovers / were wed and they lived happily...
+s27000.15 = И вот влюблённые|поженились и жили счастливо...
+# ...well, for eleven days.
+s27000.16 = ...ну, одиннадцать дней.
+# One morning...
+s27000.17 = Однажды утром...
+# ...as the Prince stands before / the doors of the throne room...
+s27000.18 = ...когда принц стоит|у дверей тронного зала...
+# ...a coldness like / a shadow passes over him.
+s27000.19 = ...холод, словно тень,|проходит над ним.
+# As he approaches the throne...
+s27000.20 = Когда он подходит к трону...
+# ...he feels the / eyes of the court upon him.
+s27000.21 = ...он чувствует на себе|взгляды придворных.
+# The Princess and / Sultan stare at him.
+s27000.22 = Принцесса и султан|пристально смотрят на него.
+# "Princess, why do you / look at me so strangely?"
+s27000.23 = «Принцесса, почему ты|смотришь на меня так странно?»
+# "How dare you / speak to the Princess?
+s27000.24 = «Как ты смеешь|говорить с принцессой?
+# "Guards!  Seize him! / Seize him!!"
+s27000.25 = «Стража! Схватить его!|Схватить его!!»
+# "Don't hurt him!
+s27000.26 = «Не трогайте его!
+# "He's just a poor mad beggar."
+s27000.27 = «Это всего лишь бедный|безумный нищий.»
+# "After him! / Don't let him get away!"
+s27000.28 = «За ним!|Не дайте ему уйти!»
+# "Don't worry, my dear.
+s27000.29 = «Не беспокойся, дорогая.
+# "He won't get far."
+s27000.30 = «Далеко он не уйдёт.»
+
+# The ship (scene 9)
+# The Prince leaves / Persia as he arrived...
+s28000.1 = Принц покидает Персию|так же, как прибыл...
+# ...a stowaway / on a merchant ship...
+s28000.2 = ...безбилетником|на торговом корабле...
+# ...known to / no one, scorned by all.
+s28000.3 = ...никому не известный,|всеми презираемый.
+# "Come to me!"
+s28000.4 = «Приди ко мне!»
+
+# The princess's letter (scene 10, after level 3)
+# Meanwhile...
+s29000.1 = Тем временем...
+# The Sultan's enemies / are marching against Persia.
+s29000.2 = Враги султана|идут войной на Персию.
+# No sooner has / the Sultan left for battle...
+s29000.3 = Едва султан|отправляется на битву...
+# ...than the new / "Prince" seizes power.
+s29000.4 = ...как новый|«принц» захватывает власть.
+# "Dear Father: / My heart is broken.
+s29000.5 = «Дорогой отец,|моё сердце разбито.
+# "The Prince has / betrayed your trust.
+s29000.6 = «Принц|предал твоё доверие.
+# " You must return with your / army and take back your throne."
+s29000.7 = «Ты должен вернуться с войском|и вернуть свой трон.»
+# "Oh no!!"
+s29000.8 = «О нет!!»
+# News of the Princess's / sudden illness stuns the kingdom.
+s29000.9 = Внезапная болезнь принцессы|потрясает царство.
+# Amid growing unrest, the / "Prince" declares martial law...
+s29000.10 = Среди волнений «принц»|вводит военное положение...
+# ...and a reign of / terror is loosed upon the land.
+s29000.11 = ...и на страну обрушивается|царство террора.
+
+# The ending (scene 11)
+# With the sorcerer's / death, his spell was shattered.
+s30000.1 = Со смертью колдуна|его чары рассеялись.
+# The Princess / looked upon the Prince...
+s30000.2 = Принцесса|взглянула на принца...
+# ...and saw once / again the man she loved.
+s30000.3 = ...и вновь увидела|человека, которого любила.
+# This time the / Prince took no chances.
+s30000.4 = На этот раз принц|не стал рисковать.
+# He ordered Jaffar's / ashes scattered to the winds.
+s30000.5 = Он велел развеять по ветру|прах Джафара.
+# The people rejoiced...
+s30000.6 = Народ ликовал...
+# ...and the Prince and Princess / dwelt together in joy and serenity...
+s30000.7 = ...и принц с принцессой жили|вместе в радости и покое...
+# ...and lived happily ever after.
+s30000.8 = ...и жили долго и счастливо.
+
+# The mother's vision (level 8, the sword's room)
+# Once this was a great city, / ruled by a son of kings.
+s31000.1 = Когда-то это был великий город,|которым правил сын царей.
+# He was slain and his palace laid waste by the armies of darkness.
+s31000.2 = Его убили, а дворец разорили|армии тьмы.
+# I died at his side.
+s31000.3 = Я умерла рядом с ним.
+# You alone were spared my son. / I gave you up that you might live.
+s31000.4 = Лишь тебя пощадили, сын мой.|Я отдала тебя, чтобы ты жил.
+# This was your father's sword.
+s31000.5 = Это был меч твоего отца.
+# Avenge us. Avenge us.
+s31000.6 = Отомсти за нас. Отомсти за нас.

@@ -1,0 +1,196 @@
+# Prince of Persia 2 (DOS): French translation.
+# Lines of "key = value" (UTF-8); '#' starts a comment, '|' a new line.
+# Written with our own letters in the style of the original's. The scenes'
+# texts are "s<STRL>.<n>" (the English one in the comment above each); the
+# first letter of s27000.1, s27000.17, s28000.1, s29000.1 and s30000.1 is the
+# page's big one: the original's picture if it is that letter (O, I, T, M,
+# W), else ours. Each text fits in two lines of the scenes' bar.
+name = Français
+
+# The game's bar
+minutesLeft = IL RESTE %d MINUTES
+secondsLeft = IL RESTE %d SECONDES
+oneSecondLeft = IL RESTE 1 SECONDE
+timeExpired = LE TEMPS EST ÉCOULÉ !
+pressButton = APPUYEZ SUR UN BOUTON POUR CONTINUER
+
+# Our menu (Esc)
+menu.continue = CONTINUER
+menu.options = OPTIONS
+menu.launcher = RETOUR AU LANCEUR
+menu.quit = QUITTER LE JEU
+menu.sound = SON
+menu.video = VIDÉO
+menu.controls = COMMANDES
+menu.screen = ÉCRAN
+menu.fullScreen = PLEIN ÉCRAN
+menu.window = FENÊTRE
+menu.device = PÉRIPHÉRIQUE
+menu.speaker = HAUT-PARLEUR DU PC
+menu.musicVolume = VOLUME DE LA MUSIQUE
+menu.effectsVolume = VOLUME DES EFFETS
+menu.keyboard = CLAVIER
+menu.pad = MANETTE
+menu.restorePad = BOUTONS PAR DÉFAUT
+menu.back = RETOUR
+menu.action = ACTION
+menu.sword = ÉPÉE
+menu.jump = SAUTER
+menu.crouch = S'ACCROUPIR
+menu.time = TEMPS
+menu.menu = MENU
+menu.move = BOUGER
+menu.pressNewButton = APPUYEZ SUR LE NOUVEAU BOUTON
+menu.keyArrows = FLÈCHES
+menu.doArrows = COURIR, SAUTER, S'ACCROUPIR
+menu.keyKeypad = PAVÉ NUM. 7, 9
+menu.doKeypad = SAUTER À GAUCHE, À DROITE
+menu.keyShift = MAJ
+menu.doShift = S'AGRIPPER, PRENDRE, BOIRE
+menu.keyShiftArrow = MAJ+FLÈCHE
+menu.doShiftArrow = PAS PRUDENT
+menu.keyCtrl = CTRL
+menu.doCtrl = ÉPÉE : SORTIR, FRAPPER
+menu.keyUpDown = HAUT, BAS
+menu.doUpDown = AVEC L'ÉPÉE : PARER, RENGAINER
+menu.keySpace = ESPACE
+menu.doSpace = TEMPS RESTANT
+menu.keyEsc = ÉCHAP
+menu.doEsc = CE MENU
+menu.keyAltEnter = ALT+ENTRÉE
+
+# The princess's vision (scene 6, before the final level)
+# "Prince, / your bride is dying.
+s26000.1 = « Prince,|ton épouse se meurt.
+# "Waste no more time.
+s26000.2 = « Ne perds plus de temps.
+# "Come to me!"
+s26000.3 = « Viens à moi ! »
+
+# The story (scene 7) and the throne room (scene 8)
+# In ancient Persia...
+s27000.1 = Dans la Perse antique...
+# ...there lived a Sultan / who had an only daughter...
+s27000.2 = ...vivait un sultan|qui avait une fille unique...
+# ...whose beauty was / like moonrise in a clear heaven.
+s27000.3 = ...dont la beauté était comme la|lune se levant dans un ciel clair.
+# Now it happened that / the Sultan left his kingdom...
+s27000.4 = Or il advint que le sultan|quitta son royaume...
+# ...to fight in a foreign land.
+s27000.5 = ...pour combattre au loin.
+# In his absence, the Princess / fell in love with a young traveller...
+s27000.6 = En son absence, la princesse|s'éprit d'un jeune voyageur...
+# ...who climbed / the palace wall to see her.
+s27000.7 = ...qui escalada le mur|du palais pour la voir.
+# This did not please / the Sultan's Grand Vizier Jaffar...
+s27000.8 = Cela ne plut guère|au grand vizir du sultan, Jaffar...
+# ...who meant to / marry the Princess himself.
+s27000.9 = ...qui comptait épouser|lui-même la princesse.
+# Seizing power, Jaffar had his / rival thrown into the dungeons...
+s27000.10 = Prenant le pouvoir, Jaffar jeta|son rival dans les cachots...
+# ...but the young man escaped / and struck down the evil magician.
+s27000.11 = ...mais le jeune homme s'évada|et terrassa le sorcier maléfique.
+# When he learned / of his Vizier's treachery,...
+s27000.12 = Apprenant|la trahison de son vizir...
+# ...the grateful / Sultan offered riches...
+s27000.13 = ...le sultan reconnaissant|offrit des richesses...
+# ...but the stranger / requested just one reward.
+s27000.14 = ...mais l'étranger ne demanda|qu'une seule récompense.
+# And so the young lovers / were wed and they lived happily...
+s27000.15 = Ainsi les amants se marièrent|et vécurent heureux...
+# ...well, for eleven days.
+s27000.16 = ...enfin, pendant onze jours.
+# One morning...
+s27000.17 = Un matin...
+# ...as the Prince stands before / the doors of the throne room...
+s27000.18 = ...alors que le prince se tient|devant la salle du trône...
+# ...a coldness like / a shadow passes over him.
+s27000.19 = ...un froid tel|une ombre passe sur lui.
+# As he approaches the throne...
+s27000.20 = Comme il approche du trône...
+# ...he feels the / eyes of the court upon him.
+s27000.21 = ...il sent sur lui|les regards de la cour.
+# The Princess and / Sultan stare at him.
+s27000.22 = La princesse et|le sultan le fixent.
+# "Princess, why do you / look at me so strangely?"
+s27000.23 = « Princesse, pourquoi|me regardes-tu si étrangement ? »
+# "How dare you / speak to the Princess?
+s27000.24 = « Comment oses-tu|parler à la princesse ?
+# "Guards!  Seize him! / Seize him!!"
+s27000.25 = « Gardes ! Saisissez-le !|Saisissez-le !! »
+# "Don't hurt him!
+s27000.26 = « Ne lui faites pas de mal !
+# "He's just a poor mad beggar."
+s27000.27 = « Ce n'est qu'un pauvre|mendiant fou. »
+# "After him! / Don't let him get away!"
+s27000.28 = « Rattrapez-le !|Qu'il ne s'échappe pas ! »
+# "Don't worry, my dear.
+s27000.29 = « Ne t'inquiète pas, ma chère.
+# "He won't get far."
+s27000.30 = « Il n'ira pas loin. »
+
+# The ship (scene 9)
+# The Prince leaves / Persia as he arrived...
+s28000.1 = Le prince quitte la Perse|comme il y était arrivé...
+# ...a stowaway / on a merchant ship...
+s28000.2 = ...passager clandestin|d'un navire marchand...
+# ...known to / no one, scorned by all.
+s28000.3 = ...inconnu de tous,|méprisé par tous.
+# "Come to me!"
+s28000.4 = « Viens à moi ! »
+
+# The princess's letter (scene 10, after level 3)
+# Meanwhile...
+s29000.1 = Pendant ce temps...
+# The Sultan's enemies / are marching against Persia.
+s29000.2 = Les ennemis du sultan|marchent sur la Perse.
+# No sooner has / the Sultan left for battle...
+s29000.3 = À peine le sultan|parti pour la bataille...
+# ...than the new / "Prince" seizes power.
+s29000.4 = ...que le nouveau|« prince » s'empare du pouvoir.
+# "Dear Father: / My heart is broken.
+s29000.5 = « Cher père,|j'ai le cœur brisé.
+# "The Prince has / betrayed your trust.
+s29000.6 = « Le prince a|trahi ta confiance.
+# " You must return with your / army and take back your throne."
+s29000.7 = « Tu dois revenir avec ton armée|et reprendre ton trône. »
+# "Oh no!!"
+s29000.8 = « Oh non !! »
+# News of the Princess's / sudden illness stuns the kingdom.
+s29000.9 = La maladie soudaine de la|princesse bouleverse le royaume.
+# Amid growing unrest, the / "Prince" declares martial law...
+s29000.10 = Face à la colère, le « prince »|décrète la loi martiale...
+# ...and a reign of / terror is loosed upon the land.
+s29000.11 = ...et un règne de terreur|s'abat sur le pays.
+
+# The ending (scene 11)
+# With the sorcerer's / death, his spell was shattered.
+s30000.1 = Avec la mort du sorcier,|son sortilège fut brisé.
+# The Princess / looked upon the Prince...
+s30000.2 = La princesse|regarda le prince...
+# ...and saw once / again the man she loved.
+s30000.3 = ...et revit|l'homme qu'elle aimait.
+# This time the / Prince took no chances.
+s30000.4 = Cette fois, le prince|ne prit aucun risque.
+# He ordered Jaffar's / ashes scattered to the winds.
+s30000.5 = Il fit disperser aux vents|les cendres de Jaffar.
+# The people rejoiced...
+s30000.6 = Le peuple se réjouit...
+# ...and the Prince and Princess / dwelt together in joy and serenity...
+s30000.7 = ...et le prince et la princesse|vécurent dans la joie et la paix...
+# ...and lived happily ever after.
+s30000.8 = ...heureux pour toujours.
+
+# The mother's vision (level 8, the sword's room)
+# Once this was a great city, / ruled by a son of kings.
+s31000.1 = Ce fut jadis une grande cité,|gouvernée par un fils de rois.
+# He was slain and his palace laid waste by the armies of darkness.
+s31000.2 = Il fut tué et son palais dévasté|par les armées des ténèbres.
+# I died at his side.
+s31000.3 = Je suis morte à ses côtés.
+# You alone were spared my son. / I gave you up that you might live.
+s31000.4 = Toi seul fus épargné, mon fils.|Je t'ai confié pour que tu vives.
+# This was your father's sword.
+s31000.5 = C'était l'épée de ton père.
+# Avenge us. Avenge us.
+s31000.6 = Venge-nous. Venge-nous.

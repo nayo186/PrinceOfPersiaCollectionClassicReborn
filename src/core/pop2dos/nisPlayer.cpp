@@ -4,7 +4,10 @@
 
 #include <algorithm>
 
+#include "core/pop2dos/ownFont.h"
+#include "core/pop2dos/translation.h"
 #include "platform/audio.h"
+#include "util/utf8.h"
 
 namespace pop2dos {
 
@@ -295,18 +298,28 @@ void NisPlayer::dropCap(int set, int index, int top, int left)
 
 void NisPlayer::caption(int number, int strings)
 {
-    const std::string words = number == 0 ? std::string() : text(number, strings);
+    const bool own = ownLetters();
+    const std::string words = number == 0 ? std::string() : own ? ownWords(number, strings) : text(number, strings);
     if (topUnder_) {
         const Rect saved = screen_.clip;
         screen_.clip = kTopCaption;
         copyRect(*topUnder_, screen_, kTopCaption);
-        drawCaptionText(words, kLetterColour, kHighlightColour, kTopCaption);
+        if (own)
+            drawOwnCaption(words, kLetterColour, kHighlightColour, kTopCaption, false);
+        else
+            drawCaptionText(words, kLetterColour, kHighlightColour, kTopCaption);
         screen_.clip = saved;
         return;
     }
     const Rect saved = screen_.clip;
     screen_.clip = kCaptionBar;
     drawShape(screen_, shape(kBarSet, kBarPicture), kCaptionBar.top, 0, false);
+    if (own) {
+        drawOwnCaption(words, kLetterColour, kHighlightColour, kCaptionBar, dropCap_.pending && number != 0);
+        dropCap_.pending = false;
+        screen_.clip = saved;
+        return;
+    }
     if (dropCap_.pending) {
         drawShape(screen_, shape(dropCap_.set, dropCap_.index), dropCap_.top, dropCap_.left, false);
         dropCap_.pending = false;
@@ -317,12 +330,131 @@ void NisPlayer::caption(int number, int strings)
 
 void NisPlayer::captionOver(int number, int strings, const Canvas& under)
 {
-    const std::string words = number == 0 ? std::string() : text(number, strings);
+    const bool own = ownLetters();
+    const std::string words = number == 0 ? std::string() : own ? ownWords(number, strings) : text(number, strings);
     const Rect saved = screen_.clip;
     screen_.clip = kCaptionBar;
     copyRect(under, screen_, kCaptionBar);
-    drawCaptionText(words, kOverLetterColour, kOverHighlightColour, kCaptionBar);
+    if (own)
+        drawOwnCaption(words, kOverLetterColour, kOverHighlightColour, kCaptionBar, false);
+    else
+        drawCaptionText(words, kOverLetterColour, kOverHighlightColour, kCaptionBar);
     screen_.clip = saved;
+}
+
+std::string NisPlayer::ownWords(int number, int strings) const
+{
+    // The original's text as our letters write it: '<' and '"' are its
+    // opening and closing quotes; the room left for the big first letter
+    // (spaces at the start) goes, the letter's own is put back (the
+    // pictures 3-7 of the frame's set: O, I, T, M, W)
+    std::string english;
+    const std::string original = text(number, strings);
+    size_t at = 0;
+    if (dropCap_.pending && !original.empty() && original[0] == ' ') {
+        static const char kCapLetters[] = {'O', 'I', 'T', 'M', 'W'};
+        if (dropCap_.index >= 3 && dropCap_.index <= 7)
+            english += kCapLetters[dropCap_.index - 3];
+        while (at < original.size() && original[at] == ' ')
+            ++at;
+    }
+    for (; at < original.size(); ++at) {
+        const char c = original[at];
+        if (c == '<')
+            english += "\xE2\x80\x9C";   // the opening quote
+        else if (c == '"')
+            english += "\xE2\x80\x9D";   // the closing one
+        else
+            english += c;
+    }
+    return translatedText("s" + std::to_string(strings) + "." + std::to_string(number), english);
+}
+
+void NisPlayer::drawOwnCaption(const std::string& words, uint8_t letters, uint8_t highlight, const Rect& bar,
+                               bool withCap)
+{
+    const OwnFont& font = sceneFont();
+    const Rect box = {bar.top + kCaptionDown, bar.left, bar.bottom, bar.right};
+    const int boxWidth = box.right - box.left;
+    const int boxHeight = box.bottom - box.top;
+    // The big first letter: the original's picture if it is that letter,
+    // else ours; without either, it stays in the text
+    const std::vector<char32_t> all = util::decodeUtf8(words);
+    std::string body = words;
+    int capWidth = 0;
+    const Shape* capPicture = nullptr;
+    char32_t cap = 0;
+    if (withCap && !all.empty()) {
+        cap = util::upperCase(all[0]);
+        // (a Cyrillic letter of the same shape as a picture's: О, Т)
+        const char32_t latin = util::latinTwin(cap) != 0 ? util::latinTwin(cap) : cap;
+        static const char32_t kCapLetters[] = {U'O', U'I', U'T', U'M', U'W'};
+        for (int k = 0; k < 5; ++k)
+            if (kCapLetters[k] == latin)
+                capPicture = &shape(dropCap_.set, 3 + k);
+        capWidth = capPicture != nullptr ? capPicture->width : capitalFont().capitalWidth(cap);
+        if (capWidth > 0)
+            body = words.substr(util::encodeUtf8(all[0]).size());
+        else
+            cap = 0;
+    }
+    const int capIndent = cap != 0 ? capWidth + 1 : 0;
+    // The lines: up to a new line, or what fits, cut at a space; the first
+    // after the big letter
+    std::vector<std::string> lines;
+    std::vector<std::string> paragraphs(1);
+    for (const char c : body) {
+        if (c == '\r' || c == '\n')
+            paragraphs.emplace_back();
+        else
+            paragraphs.back() += c;
+    }
+    for (const std::string& paragraph : paragraphs) {
+        std::string line;
+        size_t at = 0;
+        while (at <= paragraph.size()) {
+            size_t end = paragraph.find(' ', at);
+            if (end == std::string::npos)
+                end = paragraph.size();
+            const std::string word = paragraph.substr(at, end - at);
+            at = end + 1;
+            if (word.empty())
+                continue;
+            const std::string longer = line.empty() ? word : line + " " + word;
+            const int indent = lines.empty() ? capIndent : 0;
+            if (!line.empty() && font.width(longer) + indent > boxWidth) {
+                lines.push_back(line);
+                line = word;
+            } else {
+                line = longer;
+            }
+        }
+        lines.push_back(line);
+    }
+    const int lineHeight = font.above() + font.below() + font.lineSpace();
+    const int total = lineHeight * int(lines.size()) - font.lineSpace();
+    const int top = box.top + (boxHeight >> 1) + (boxHeight & 1) - (total >> 1) - (total & 1);
+    // Three times, as the original: the shadow one point to the right, the
+    // letters, their highlight; then the big letter
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t k = 0; k < lines.size(); ++k) {
+            const int indent = k == 0 ? capIndent : 0;
+            const int width = font.width(lines[k]) + indent;
+            const int left = box.left + (boxWidth >> 1) - (width >> 1);
+            const int y = top + int(k) * lineHeight;
+            if (pass == 0)
+                font.draw(screen_, lines[k], y, left + indent + 1, kShadowColour);
+            else if (pass == 1)
+                font.draw(screen_, lines[k], y, left + indent, letters);
+            else
+                font.drawHighlight(screen_, lines[k], y, left + indent, highlight);
+            if (pass == 2 && k == 0 && cap != 0) {
+                if (capPicture != nullptr)
+                    drawShape(screen_, *capPicture, dropCap_.top, left, false);
+                else
+                    capitalFont().drawCapital(screen_, cap, dropCap_.top, left);
+            }
+        }
 }
 
 void NisPlayer::drawCaptionText(const std::string& words, uint8_t letters, uint8_t highlight, const Rect& bar)

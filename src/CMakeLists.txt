@@ -61,6 +61,8 @@ add_custom_target(CopyLanguages
     COMMENT "Copying the translations")
 add_dependencies(PrinceOfPersia CopyLanguages)
 add_dependencies(PrinceOfPersiaSNES CopyLanguages)
+add_dependencies(PrinceOfPersia2 CopyLanguages)
+add_dependencies(PrinceOfPersiaFMTowns CopyLanguages)
 
 # Tools for development: the tests (--test-...) of the game and the
 # launcher, and starting the game at any level, room or place (--level,

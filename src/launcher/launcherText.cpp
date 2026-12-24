@@ -145,12 +145,12 @@ const Texts kTexts[] = {
     {LauncherText::HeroPop2Year, "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC", "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC",
      "1993 \xC2\xB7 Br\xC3\xB8" "derbund \xC2\xB7 PC"},
     {LauncherText::HeroPop2Text,
-     "The Shadow and the Flame. Under way: for now it shows the start of its presentation. It will be played "
-     "with your own copy (the game's folder or the image of its CD).",
-     "The Shadow and the Flame. En camino: por ahora muestra el principio de su presentaci\xC3\xB3n. Se jugar\xC3\xA1 "
-     "con tu propia copia (la carpeta del juego o la imagen de su CD).",
-     "The Shadow and the Flame. En cours : pour l'instant, il montre le d\xC3\xA9" "but de sa pr\xC3\xA9sentation. Il se "
-     "jouera avec votre propre copie (le dossier du jeu ou l'image de son CD)."},
+     "The Shadow and the Flame: the whole game, from the presentation to the ending. It is played with your own "
+     "copy (the game's folder or the image of its CD).",
+     "The Shadow and the Flame: el juego entero, de la presentaci\xC3\xB3n al final. Se juega con tu propia copia "
+     "(la carpeta del juego o la imagen de su CD).",
+     "The Shadow and the Flame : le jeu complet, de la pr\xC3\xA9sentation \xC3\xA0 la fin. Il se joue avec votre propre "
+     "copie (le dossier du jeu ou l'image de son CD)."},
     {LauncherText::PictureLater, "Its title screen will show here once you choose the folder",
      "Aqu\xC3\xAD saldr\xC3\xA1 su pantalla de t\xC3\xADtulo cuando elijas la carpeta",
      "Son \xC3\xA9" "cran titre s'affichera ici quand vous choisirez le dossier"},
@@ -265,10 +265,10 @@ const MoreTexts kMoreTexts[] = {
      "Своя версия, со своей графикой и музыкой. Играть — с вашей копией."},
     {LauncherText::HeroPop2Year, "1993 · Brøderbund · PC", "1993 · Brøderbund · PC"},
     {LauncherText::HeroPop2Text,
-     "The Shadow and the Flame. Em andamento: por enquanto mostra o início da sua apresentação. Será jogado com "
-     "a sua cópia (a pasta do jogo ou a imagem do seu CD).",
-     "The Shadow and the Flame. В работе: пока показывает начало вступления. Играть — с вашей копией (папка "
-     "игры или образ её CD)."},
+     "The Shadow and the Flame: o jogo inteiro, da apresentação ao final. Joga-se com a sua cópia (a pasta do "
+     "jogo ou a imagem do seu CD).",
+     "The Shadow and the Flame: вся игра, от вступления до финала. Играть — с вашей копией (папка игры или "
+     "образ её CD)."},
     {LauncherText::PictureLater, "A tela de título aparecerá aqui quando você escolher a pasta",
      "Здесь появится титульный экран, когда вы выберете папку"},
     {LauncherText::PictureSoon, "Esta versão virá mais tarde", "Эта версия появится позже"},
@@ -359,7 +359,7 @@ const GermanText kGermanTexts[] = {
     {LauncherText::HeroFmtText, "Eine eigene Version mit ihrer Grafik und ihrer Musik. Gespielt wird mit deiner eigenen Kopie."},
     {LauncherText::HeroPop2Year, "1993 · Brøderbund · PC"},
     {LauncherText::HeroPop2Text,
-     "The Shadow and the Flame. In Arbeit: bisher zeigt es den Anfang seiner Einleitung. Gespielt wird mit deiner "
+     "The Shadow and the Flame: das ganze Spiel, von der Einleitung bis zum Ende. Gespielt wird mit deiner "
      "eigenen Kopie (dem Spielordner oder dem Abbild seiner CD)."},
     {LauncherText::PictureLater, "Hier erscheint der Titelbildschirm, sobald du den Ordner wählst"},
     {LauncherText::PictureSoon, "Diese Version kommt später"},

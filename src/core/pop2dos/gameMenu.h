@@ -51,7 +51,7 @@ public:
 
     // Draws the menu with `font` over `background` into `out` (and keeps
     // where its lines are, for the clicks).
-    void draw(const Font& font, const platform::IndexedFrame& background, platform::IndexedFrame& out) const;
+    void draw(const TextFont& font, const platform::IndexedFrame& background, platform::IndexedFrame& out) const;
     // What draw() made finer than the game's pixels, to show over its frame
     // (the pad's picture and its lines; 0xAARRGGBB, 4 times the frame's
     // size); nullptr when the page has none. Its version changes with its
@@ -62,7 +62,7 @@ public:
 private:
     enum class Page { Main, Options, Video, Sound, Controls, Keyboard, Pad };
     enum class Item {
-        Continue, OptionsPage, Quit, SoundPage, VideoPage, ControlsPage, Screen, Device, MusicVolume,
+        Continue, OptionsPage, Quit, SoundPage, VideoPage, ControlsPage, Screen, Letters, Device, MusicVolume,
         EffectsVolume, KeyboardPage, PadPage, PadButton, RestorePad, Back
     };
     // A line of the menu where it was drawn
@@ -84,9 +84,9 @@ private:
     // takes the button's old one
     void givePadAction(int button, int action);
     static std::string padActionName(int action);
-    void drawList(const Font& font, Canvas& canvas) const;
-    void drawKeyboard(const Font& font, Canvas& canvas) const;
-    void drawPad(const Font& font, Canvas& canvas) const;
+    void drawList(const TextFont& font, Canvas& canvas) const;
+    void drawKeyboard(const TextFont& font, Canvas& canvas) const;
+    void drawPad(const TextFont& font, Canvas& canvas) const;
 
     bool open_ = false;
     bool fromLauncher_ = false;

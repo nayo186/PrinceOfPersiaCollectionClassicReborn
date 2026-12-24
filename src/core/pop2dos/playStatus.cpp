@@ -5,6 +5,9 @@
 
 #include "core/pop2dos/play.h"
 
+#include "core/pop2dos/ownFont.h"
+#include "core/pop2dos/translation.h"
+
 #include <algorithm>
 #include <cstdio>
 
@@ -58,17 +61,18 @@ void Play::countTime()
         return;
     std::string text;
     if (remainingMinutes_ < 1) {
-        text = program_->text(kTimeExpired);
+        text = translatedText("timeExpired", program_->text(kTimeExpired));
     } else {
         char line[48];
         if (remainingMinutes_ == 1) {
             const int seconds = (minuteTicks_ + 1) / 12;
             if (seconds == 1)
-                std::snprintf(line, sizeof line, "%s", program_->text(kOneSecondLeft).c_str());
+                std::snprintf(line, sizeof line, "%s", translatedText("oneSecondLeft", program_->text(kOneSecondLeft)).c_str());
             else
-                std::snprintf(line, sizeof line, program_->text(kSecondsLeft).c_str(), seconds);
+                std::snprintf(line, sizeof line, translatedText("secondsLeft", program_->text(kSecondsLeft)).c_str(), seconds);
         } else {
-            std::snprintf(line, sizeof line, program_->text(kMinutesLeft).c_str(), int(remainingMinutes_));
+            std::snprintf(line, sizeof line, translatedText("minutesLeft", program_->text(kMinutesLeft)).c_str(),
+                          int(remainingMinutes_));
         }
         text = line;
     }
@@ -136,7 +140,7 @@ void Play::checkDeath()
     if (remainingMinutes_ != 0 && messageKind_ != kPressButtonKind) {
         messageKind_ = kPressButtonKind;
         messageTimer_ = kPressButtonKind;
-        message_ = program_->text(kPressButton);
+        message_ = translatedText("pressButton", program_->text(kPressButton));
         messageShown_ = true;
     }
 }
@@ -190,12 +194,14 @@ void Play::drawStatus(Canvas& canvas)
             box.left = 0;
             box.right = Canvas::kWidth;
         }
-        const int height = statusFont_.above() + statusFont_.below();
+        // (ours: our letters with a translation, or if the player wants them)
+        const TextFont& font = ownLetters() ? static_cast<const TextFont&>(barFont()) : statusFont_;
+        const int height = font.above() + font.below();
         const int boxHeight = box.bottom - box.top;
         const int top = box.top + (boxHeight >> 1) + (boxHeight & 1) - (height >> 1) - (height & 1);
         const int boxWidth = box.right - box.left;
-        const int left = box.left + (boxWidth >> 1) - (statusFont_.width(message_) >> 1);
-        statusFont_.draw(canvas, message_, top, left, kLetterColour);
+        const int left = box.left + (boxWidth >> 1) - (font.width(message_) >> 1);
+        font.draw(canvas, message_, top, left, kLetterColour);
     }
     canvas.clip = saved;
 }
