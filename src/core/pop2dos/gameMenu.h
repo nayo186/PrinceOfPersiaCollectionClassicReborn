@@ -62,7 +62,7 @@ public:
 private:
     enum class Page { Main, Options, Video, Sound, Controls, Keyboard, Pad };
     enum class Item {
-        Continue, OptionsPage, Quit, SoundPage, VideoPage, ControlsPage, Screen, Letters, Fps, Device, MusicVolume,
+        Continue, OptionsPage, Quit, SoundPage, VideoPage, ControlsPage, Screen, Crt, Filter, Letters, Fps, Device, MusicVolume,
         EffectsVolume, KeyboardPage, PadPage, PadButton, RestorePad, Back
     };
     // A line of the menu where it was drawn

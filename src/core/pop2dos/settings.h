@@ -27,6 +27,8 @@ constexpr std::array<int, kPadMapped> kDefaultPadActions = {0, 1, -1, -1, -1, -1
 
 struct Settings {
     bool fullscreen = false;    // the desktop's size, without changing its resolution
+    bool crtFilter = false;     // ours: the look of an old monitor
+    int pictureFilter = 0;      // ours: util::PictureFilter (none, soft, Scale4x, xBRZ)
     bool ownLetters = false;    // ours: the texts with our letters in English (a translation has them always)
     // Ours: pictures a second while playing, 0 the original's (one a frame,
     // 12 a second); 30, 60 or 120 with the smooth motion between frames

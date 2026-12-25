@@ -42,9 +42,11 @@ sound, controllers, launcher, languages, updates) is written once.
   pointer hides while you play with one.
 - **Smooth motion** (optional): up to 120 frames per second, the characters
   moving between their steps, in every version.
-- **Full screen**, **picture filters** (soft, and Scale4x and xBRZ in DOS and
-  Super Nintendo) and an optional **CRT filter**, the picture always in 4:3;
-  optional **exact pixels** in DOS: every pixel of the game the same size.
+- **Full screen**, **picture filters** (soft in every version; Scale4x and
+  xBRZ in both DOS games and Super Nintendo) and an optional **CRT filter**
+  (all but FM Towns), the picture always in 4:3; optional **exact pixels** in
+  *Prince of Persia* (DOS and Super Nintendo): every pixel of the game the
+  same size.
 - **Back to the launcher** from the menus of every version.
 - **Every graphics mode** of the original: VGA, EGA, CGA, Tandy and Hercules,
   chosen in the game's menu (Esc).

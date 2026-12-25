@@ -6,6 +6,7 @@
 #include "core/pop2dos/translation.h"
 #include "platform/gamepad.h"
 #include "platform/padPicture.h"
+#include "util/pictureFilter.h"
 
 namespace pop2dos {
 
@@ -129,8 +130,8 @@ const std::vector<GameMenu::Item>& GameMenu::items() const
     static const std::vector<Item> main = {Item::Continue, Item::OptionsPage, Item::Quit};
     static const std::vector<Item> options = {Item::SoundPage, Item::VideoPage, Item::ControlsPage, Item::Back};
     // (our letters can be chosen in English: a translation always has them)
-    static const std::vector<Item> video = {Item::Screen, Item::Fps, Item::Letters, Item::Back};
-    static const std::vector<Item> videoTranslated = {Item::Screen, Item::Fps, Item::Back};
+    static const std::vector<Item> video = {Item::Screen, Item::Crt, Item::Filter, Item::Fps, Item::Letters, Item::Back};
+    static const std::vector<Item> videoTranslated = {Item::Screen, Item::Crt, Item::Filter, Item::Fps, Item::Back};
     static const std::vector<Item> sound = {Item::Device, Item::MusicVolume, Item::EffectsVolume, Item::Back};
     static const std::vector<Item> controls = {Item::KeyboardPage, Item::PadPage, Item::Back};
     static const std::vector<Item> keyboard = {Item::Back};
@@ -158,6 +159,8 @@ std::string GameMenu::label(Item item) const
     case Item::VideoPage: return tr("video", "VIDEO");
     case Item::ControlsPage: return tr("controls", "CONTROLS");
     case Item::Screen: return tr("screen", "SCREEN");
+    case Item::Crt: return tr("crtFilter", "CRT FILTER");
+    case Item::Filter: return tr("filter", "FILTER");
     case Item::Letters: return "LETTERS";
     case Item::Fps: return tr("fps", "FPS");
     case Item::Device: return tr("device", "DEVICE");
@@ -177,6 +180,15 @@ std::string GameMenu::value(Item item) const
     switch (item) {
     case Item::Screen:
         return settings_.fullscreen ? tr("fullScreen", "FULL SCREEN") : tr("window", "WINDOW");
+    case Item::Crt:
+        return settings_.crtFilter ? tr("on", "ON") : tr("off", "OFF");
+    case Item::Filter:
+        switch (settings_.pictureFilter) {
+        case 1: return tr("soft", "SOFT");
+        case 2: return "SCALE4X";
+        case 3: return "XBRZ";
+        default: return tr("off", "OFF");
+        }
     case Item::Letters:
         return settings_.ownLetters ? "OURS" : "ORIGINAL";
     case Item::Fps:
@@ -203,6 +215,12 @@ GameMenu::Action GameMenu::change(Item item, int step)
     switch (item) {
     case Item::Screen:
         settings_.fullscreen = !settings_.fullscreen;
+        return Action::Changed;
+    case Item::Crt:
+        settings_.crtFilter = !settings_.crtFilter;
+        return Action::Changed;
+    case Item::Filter:
+        settings_.pictureFilter = next(settings_.pictureFilter, util::kPictureFilters, step);
         return Action::Changed;
     case Item::Letters:
         settings_.ownLetters = !settings_.ownLetters;

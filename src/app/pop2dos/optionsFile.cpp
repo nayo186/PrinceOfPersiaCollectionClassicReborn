@@ -6,6 +6,7 @@
 #include <string>
 
 #include "platform/userData.h"
+#include "util/pictureFilter.h"
 
 namespace {
 // As pop2dos::SoundDevice
@@ -57,6 +58,10 @@ pop2dos::Settings loadPop2Options()
             settings.fullscreen = value == "1";
         else if (name == "letters")
             settings.ownLetters = value == "own";
+        else if (name == "crt")
+            settings.crtFilter = value == "1";
+        else if (name == "filter")
+            settings.pictureFilter = std::clamp(std::atoi(value.c_str()), 0, util::kPictureFilters - 1);
         else if (name == "fps")
             settings.fps = value == "30" ? 30 : value == "60" ? 60 : value == "120" ? 120 : 0;
         else if (name == "sound")
@@ -90,6 +95,8 @@ bool savePop2Options(const pop2dos::Settings& settings)
         return false;
     std::fprintf(file, "fullscreen=%d\n", settings.fullscreen ? 1 : 0);
     std::fprintf(file, "letters=%s\n", settings.ownLetters ? "own" : "original");
+    std::fprintf(file, "crt=%d\n", settings.crtFilter ? 1 : 0);
+    std::fprintf(file, "filter=%d\n", settings.pictureFilter);
     std::fprintf(file, "fps=%d\n", settings.fps);
     std::fprintf(file, "sound=%s\n", kSoundNames[int(settings.sound)]);
     std::fprintf(file, "musicVolume=%d\n", settings.musicVolume);

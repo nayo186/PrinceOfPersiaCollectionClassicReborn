@@ -52,6 +52,12 @@
 //   --test-own-letters       with --test-shot: our letters in English
 //   --test-smooth            with --test-shot: FPS 120 (each tick's capture
 //                            with the people part of the way between frames)
+//   --test-crt               with --test-shot: the old monitor's look (seen in
+//                            --test-window)
+//   --test-filter <0-3>      with --test-shot: the picture filter (1 soft,
+//                            2 Scale4x, 3 xBRZ; seen in --test-window)
+//   --test-window            with --test-shot: also what the window shows at
+//                            the end, UserData/shots/<name>_window.bmp
 //   --test-sound <device>    with --test-shot: the sound's device (soundblaster,
 //                            midi, speaker)
 
@@ -104,6 +110,9 @@ struct Options {
     std::string testSound;
     bool testOwnLetters = false;
     bool testSmooth = false;
+    bool testCrt = false;
+    int testFilter = 0;
+    bool testWindow = false;
     int level = 0;
     int room = 0;
     int tile = 0;
@@ -158,6 +167,12 @@ Options readOptions(int argc, char* argv[])
             options.testOwnLetters = true;
         else if (std::strcmp(arg, "--test-smooth") == 0)
             options.testSmooth = true;
+        else if (std::strcmp(arg, "--test-crt") == 0)
+            options.testCrt = true;
+        else if (std::strcmp(arg, "--test-filter") == 0 && hasValue)
+            options.testFilter = std::atoi(argv[++i]);
+        else if (std::strcmp(arg, "--test-window") == 0)
+            options.testWindow = true;
         else if (std::strcmp(arg, "--test-sound") == 0 && hasValue)
             options.testSound = argv[++i];
         else if (std::strcmp(arg, "--scene-after") == 0 && hasValue)
@@ -331,15 +346,20 @@ int main(int argc, char* argv[])
     if (!testing) {
         settings = loadPop2Options();
         platform::setFullscreen(settings.fullscreen);
-    } else if (!options.testSound.empty() || options.testOwnLetters || options.testSmooth) {
+    } else if (!options.testSound.empty() || options.testOwnLetters || options.testSmooth || options.testCrt ||
+               options.testFilter != 0) {
         settings.ownLetters = options.testOwnLetters;
         settings.fps = options.testSmooth ? 120 : 0;
+        settings.crtFilter = options.testCrt;
+        settings.pictureFilter = std::clamp(options.testFilter, 0, util::kPictureFilters - 1);
         static const char* const kNames[] = {"soundblaster", "midi", "speaker"};
         for (int d = 0; d < pop2dos::kSoundDevices; ++d)
             if (options.testSound == kNames[d])
                 settings.sound = pop2dos::SoundDevice(d);
     }
     game.setSettings(settings);
+    platform::setCrtFilter(settings.crtFilter);
+    platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
     platform::setPadKeys(padKeysFor(settings));
     if (options.testSpeaker >= 0) {
         const std::string folder = platform::userDataFolder("pop2dos/music");
@@ -388,6 +408,8 @@ int main(int argc, char* argv[])
                 saved = saved && platform::saveFrameBmp(game.frame(),
                                                         folder + options.testShot + "_" + std::to_string(tick) + ".bmp");
         }
+        if (options.testWindow)
+            platform::captureNextPresent(folder + options.testShot + "_window.bmp");
         const platform::IndexedFrame& shown = game.frame();
         platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
         platform::presentFrame(shown);
@@ -440,6 +462,8 @@ int main(int argc, char* argv[])
         if (game.takeSettingsChanged()) {
             settings = game.settings();
             platform::setFullscreen(settings.fullscreen);
+            platform::setCrtFilter(settings.crtFilter);
+            platform::setPictureFilter(util::PictureFilter(settings.pictureFilter));
             platform::setPadKeys(padKeysFor(settings));
             savePop2Options(settings);
         }
