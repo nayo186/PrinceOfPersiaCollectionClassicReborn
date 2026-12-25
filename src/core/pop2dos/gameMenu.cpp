@@ -129,8 +129,8 @@ const std::vector<GameMenu::Item>& GameMenu::items() const
     static const std::vector<Item> main = {Item::Continue, Item::OptionsPage, Item::Quit};
     static const std::vector<Item> options = {Item::SoundPage, Item::VideoPage, Item::ControlsPage, Item::Back};
     // (our letters can be chosen in English: a translation always has them)
-    static const std::vector<Item> video = {Item::Screen, Item::Letters, Item::Back};
-    static const std::vector<Item> videoTranslated = {Item::Screen, Item::Back};
+    static const std::vector<Item> video = {Item::Screen, Item::Fps, Item::Letters, Item::Back};
+    static const std::vector<Item> videoTranslated = {Item::Screen, Item::Fps, Item::Back};
     static const std::vector<Item> sound = {Item::Device, Item::MusicVolume, Item::EffectsVolume, Item::Back};
     static const std::vector<Item> controls = {Item::KeyboardPage, Item::PadPage, Item::Back};
     static const std::vector<Item> keyboard = {Item::Back};
@@ -159,6 +159,7 @@ std::string GameMenu::label(Item item) const
     case Item::ControlsPage: return tr("controls", "CONTROLS");
     case Item::Screen: return tr("screen", "SCREEN");
     case Item::Letters: return "LETTERS";
+    case Item::Fps: return tr("fps", "FPS");
     case Item::Device: return tr("device", "DEVICE");
     case Item::MusicVolume: return tr("musicVolume", "MUSIC VOLUME");
     case Item::EffectsVolume: return tr("effectsVolume", "EFFECTS VOLUME");
@@ -178,6 +179,8 @@ std::string GameMenu::value(Item item) const
         return settings_.fullscreen ? tr("fullScreen", "FULL SCREEN") : tr("window", "WINDOW");
     case Item::Letters:
         return settings_.ownLetters ? "OURS" : "ORIGINAL";
+    case Item::Fps:
+        return settings_.fps == 0 ? tr("original", "ORIGINAL") : std::to_string(settings_.fps);
     case Item::Device:
         switch (settings_.sound) {
         case SoundDevice::SoundBlaster: return "SOUND BLASTER PRO";
@@ -204,6 +207,15 @@ GameMenu::Action GameMenu::change(Item item, int step)
     case Item::Letters:
         settings_.ownLetters = !settings_.ownLetters;
         return Action::Changed;
+    case Item::Fps: {
+        // ORIGINAL, 30, 60, 120
+        static const int kChoices[] = {0, 30, 60, 120};
+        int at = 0;
+        while (at < 3 && kChoices[at] != settings_.fps)
+            ++at;
+        settings_.fps = kChoices[next(at, 4, step)];
+        return Action::Changed;
+    }
     case Item::Device: {
         // The next one that can be used
         int device = int(settings_.sound);

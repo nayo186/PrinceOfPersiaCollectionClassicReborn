@@ -177,6 +177,16 @@ public:
     // A line about the frame for the game log (empty if nothing changed)
     std::string logLine();
 
+    // Not the original's (the FPS option, playSmooth.cpp): whether the last
+    // playFrame() drew a new frame (not stopped, nor the level over)
+    bool frameDrawn() const { return frameDrawn_; }
+    // The picture between the frame before and the last one, `t` (0-1) of
+    // the way: the last frame's, each person (with their sword) and falling
+    // floor that part of the way back from where it is now to where it was;
+    // the rest as in the last frame. False if there is nothing to move (then
+    // the last frame is shown as it is)
+    bool drawBetweenFrames(double t, Canvas& out) const;
+
 private:
     // What is known of the walls of a row near Char (OVL1 03a1cc): for each
     // column, whether his sides are inside its wall, and its room (-1: not
@@ -922,6 +932,44 @@ private:
     int songStarted_ = 0;
     bool pressedBefore_ = false;
     std::string lastLog_;
+
+    // The bar's first row (playStatus.cpp): the rooms are drawn above it
+    static constexpr int kBarTop = 192;
+
+    // ---- playSmooth.cpp (ours): the smooth motion ----
+    // The owners of what is drawn: the prince, the guard of each slot, the
+    // falling floor of each place of the list
+    static constexpr int kKidOwner = 1;
+    static constexpr int kGuardOwner = 100;
+    static constexpr int kMobOwner = 1000;
+    // At most this far in one frame: further is a new place, not a move
+    static constexpr int kSmoothMostX = 56, kSmoothMostY = 80;
+    // drawFrontOver while recording someone's drawings: the pieces in
+    // front kept as Covers, whole, those of the tiles around too (where
+    // he may be drawn between two frames), only the game's drawn
+    void recordFrontOver(const Rect& rect);
+    // Where something's body is seen: the middle of its picture's visible
+    // points and its bottom
+    struct Seen {
+        int owner = 0;
+        double x = 0, y = 0;
+    };
+    // In drawFrame: before the people (the room drawn), the canvas begins
+    // to record; after them it stops; after the bar, what it drew is kept
+    void smoothBefore(Canvas& canvas);
+    void smoothPeopleDrawn(Canvas& canvas);
+    void smoothAfter(const Canvas& canvas, bool turned);
+    // The owner of what is drawn now (0 nobody's) and how it goes with them
+    void drawOwner(Canvas& canvas, int owner, DrawStep::Role role);
+    void drawRole(Canvas& canvas, DrawStep::Role role);
+    bool frameDrawn_ = false;
+    Canvas smoothRoom_;                     // the room, before the people
+    Canvas smoothPeople_;                   // with the people, before the bar
+    DrawRecord smoothRecord_;               // the people's drawings
+    std::vector<std::pair<int, uint8_t>> smoothOver_;   // the bar's pixels (where it changed them)
+    bool smoothTurned_ = false;             // the screen upside down
+    std::vector<Seen> smoothSeen_, smoothSeenBefore_;
+    int smoothRoomShown_ = 0, smoothRoomBefore_ = 0;
 };
 
 } // namespace pop2dos

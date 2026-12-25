@@ -171,6 +171,7 @@ void Play::initKid()
 
 void Play::playFrame(const HeldControls& held)
 {
+    frameDrawn_ = false;
     if (levelOver_)
         return;
     // 1e78:0ba6: the timers
@@ -1010,6 +1011,7 @@ void Play::setCharCollision()
 
 void Play::drawFrame()
 {
+    frameDrawn_ = true;
     // 1e78:0a30: the room again, with the people
     view_.setKidAlive(kid_.alive < 0);
     // (3bda:0000: the prince in the air, not 0x44, near the rooftops'
@@ -1020,9 +1022,12 @@ void Play::drawFrame()
     const bool holds = kid_.frame >= 0x108 && kid_.frame <= 0x10a && kid_.room == drawnRoom_;
     view_.setKidHoldsGate(holds ? Rect{kid_.rect[0], kid_.rect[1], kid_.rect[2], kid_.rect[3]} : Rect{});
     view_.show(drawnRoom_, [this](Canvas& canvas) {
+        smoothBefore(canvas);
         drawPeople(canvas);
+        smoothPeopleDrawn(canvas);
         drawStatus(canvas);
     });
+    smoothAfter(view_.screen(), upsideDown_ != 0);
     // (14b3:073a: another room with its own pictures entered, the final
     // level's songs)
     if (view_.custId() != custSeen_) {
@@ -1049,7 +1054,9 @@ void Play::drawPeople(Canvas& canvas)
     if (kid_.room != drawnRoom_ || kid_.frame == 0)
         return;
     char_ = kid_;
+    drawOwner(canvas, kKidOwner, DrawStep::Role::Moves);
     drawChar(canvas);
+    drawOwner(canvas, 0, DrawStep::Role::Still);
 }
 
 void Play::drawChar(Canvas& canvas)
@@ -1106,7 +1113,9 @@ void Play::drawChar(Canvas& canvas)
     Rect clip;
     if (!unseen && intersect(rect, canvasClip, clip)) {
         canvas.clip = clip;
+        drawRole(canvas, DrawStep::Role::Body);
         drawShape(canvas, *shape, top, left, true);
+        drawRole(canvas, DrawStep::Role::Moves);
     }
     canvas.clip = canvasClip;
     // (1170:07f8: the prince's flame in level 14, its fire over it)
@@ -1119,8 +1128,9 @@ void Play::drawChar(Canvas& canvas)
     const bool noFront = char_.slot != 10 && (char_.action == 9 || unseen);
     if (char_.slot == 10 && char_.frame >= 0x108 && char_.frame <= 0x10a)
         view_.setKidHoldsGate({char_.rect[0], char_.rect[1], char_.rect[2], char_.rect[3]});
-    if (!noFront)
+    if (!noFront) {
         drawFrontOver(rect);
+    }
     if ((char_.action == 99 || char_.special == 8 ||
          (char_.charid != 0 && char_.action == 9 && char_.frame == 0xd5)) &&
         char_.charid != 7 && char_.charid != 8)
@@ -1151,6 +1161,10 @@ bool Play::notSeen() const
 
 void Play::drawFrontOver(const Rect& rect)
 {
+    if (view_.screen().record == &smoothRecord_ && smoothRecord_.owner != 0 && !smoothRecord_.paused) {
+        recordFrontOver(rect);   // ours: the smooth motion
+        return;
+    }
     // 1b52:0f5a with 1b52:0f16: inside the rectangle, the pieces in front
     // of every tile it covers (1790:01e4 draws them in the list in front,
     // after the people's)

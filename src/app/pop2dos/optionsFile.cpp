@@ -57,6 +57,8 @@ pop2dos::Settings loadPop2Options()
             settings.fullscreen = value == "1";
         else if (name == "letters")
             settings.ownLetters = value == "own";
+        else if (name == "fps")
+            settings.fps = value == "30" ? 30 : value == "60" ? 60 : value == "120" ? 120 : 0;
         else if (name == "sound")
             settings.sound = pop2dos::SoundDevice(
                 indexOf(kSoundNames, pop2dos::kSoundDevices, value, int(settings.sound)));
@@ -88,6 +90,7 @@ bool savePop2Options(const pop2dos::Settings& settings)
         return false;
     std::fprintf(file, "fullscreen=%d\n", settings.fullscreen ? 1 : 0);
     std::fprintf(file, "letters=%s\n", settings.ownLetters ? "own" : "original");
+    std::fprintf(file, "fps=%d\n", settings.fps);
     std::fprintf(file, "sound=%s\n", kSoundNames[int(settings.sound)]);
     std::fprintf(file, "musicVolume=%d\n", settings.musicVolume);
     std::fprintf(file, "effectsVolume=%d\n", settings.effectsVolume);

@@ -570,3 +570,24 @@ nada mientras suena.
 - **Por qué**: el original la tapa y nuestro código no lo hacía. En `OVL0 039cec` (marca 3, la bruja) rellena `DS:13c4` = (0, 0, 8, 320) con el color 0 antes de dibujar el dibujo 10, y en `039751`, antes de la última imagen (dibujo 8 en la fila 6), con el color 0x30 (`2129:6632`).
 - **Arreglo**: los dos rellenos en `theEnd` (`levelScenes.cpp`).
 - **Comprobado**: capturas de toda la escena con `--scene-after 14 --minutes 30`: la franja ya no sale; las pruebas de siempre pasan.
+
+## Prince of Persia 2: con FPS, el pie del príncipe asomaba delante de las columnas (2026-12-25)
+
+- **Qué pasaba**: con la opción FPS (60), en los cuadros intermedios partes
+  del pie (o del cuerpo) se veían delante de columnas y cornisas que debían
+  taparlo.
+- **Por qué**: el juego repinta sobre cada personaje las piezas de delante
+  solo de las casillas que pisa, recortadas a su rectángulo. El movimiento
+  suave guardaba esas piezas así y, al dibujar al personaje un poco más
+  atrás, la parte de la columna que no se había repintado no lo tapaba.
+  Además, las piezas repintadas por otras llamadas (sobre la espada, los
+  suelos) se movían con su dueño.
+- **Arreglo** (`Play::recordFrontOver`, `drawStep`): con el lienzo grabando,
+  lo del juego se pinta sin grabar; luego se graban sin pintar las piezas
+  enteras de todas las casillas por donde puede pasar entre dos cuadros, y
+  al pintar la imagen intermedia se recortan al rectángulo del personaje
+  movido.
+- **Comprobado**: los 14 niveles andando y corriendo, comparando con lo de
+  antes (interruptor temporal): en los niveles 1, 3, 4, 7, 13 y otros
+  el pie y el cuerpo quedan tapados donde antes asomaban; sin FPS, 5600
+  capturas iguales que antes.

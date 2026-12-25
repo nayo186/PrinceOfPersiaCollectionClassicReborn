@@ -14,10 +14,9 @@
 namespace pop2dos {
 
 namespace {
-// The bar's rows (1790:24ea draws the flasks at row 0xc1) and the box of its
-// messages (DS:098e: top, left, bottom, right); "press button" uses the
-// whole width (1790:2104)
-constexpr int kBarTop = 192;
+// The bar's flasks (1790:24ea draws them at row 0xc1; the bar's rows from
+// Play::kBarTop) and the box of its messages (DS:098e: top, left, bottom,
+// right); "press button" uses the whole width (1790:2104)
 constexpr int kFlaskTop = 0xc1;
 constexpr Rect kMessageBox = {193, 98, 202, 235};
 // The prince's flasks in his set (KID.DAT): full and empty (1790:24ea)

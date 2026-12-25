@@ -933,3 +933,41 @@ En PC la colección son cinco programas (el launcher y uno por versión) que se 
 - El juego aplica su opción «pantalla completa / ventana»; en Android la ventana deja ver la barra de estado: allí se fuerza siempre la pantalla completa.
 - El mando táctil como mando virtual de SDL (`SDL_AttachVirtualJoystick`): los juegos lo leen como uno de verdad. Un toque más corto que un cuadro (los de `adb shell input tap`, o un dedo rápido) se pierde: cada botón queda pulsado al menos 80 ms.
 - Para probar sin teléfono: el emulador de Android del SDK con aceleración de Windows (WHPX), sin ventana (`-no-window -no-audio`), una imagen x86_64 y la app compilada para x86_64; capturas con `adb exec-out screencap -p` y pulsaciones con `adb shell input swipe x y x y <ms>`. En Git Bash, `MSYS_NO_PATHCONV=1` o las rutas `/sdcard/...` se convierten en rutas de Windows y `adb` se queda esperando.
+
+## Movimiento suave grabando los dibujos (2026-12-24)
+
+Un motor propio que dibuja cada cuadro entero desde el estado del juego
+(*Prince of Persia 2* de DOS, 12 cuadros por segundo):
+
+- **Qué funcionó**: grabar en el propio lienzo, mientras se dibujan los
+  personajes, cada dibujo (y cada rectángulo relleno) con su dueño y su
+  papel: el cuerpo (decide cuánto se mueve), lo que va con él (espada,
+  estrella del golpe) y lo que lo tapa (las piezas de delante de las
+  casillas, que se quedan en su sitio). Entre dos
+  cuadros, partir de la habitación sin personajes y volver a pintar la
+  lista con cada dueño desplazado. No hay que volver a ejecutar el código
+  de dibujo, que cambia cosas del juego (colisiones, parpadeos).
+- **Lo que se dibuja después** (la barra de abajo, con letras que se pintan
+  punto a punto y no se graban): copiar del cuadro terminado los puntos que
+  cambió. Un error: la barra empieza rellenando de negro; donde ya había
+  negro no "cambiaba" nada y un personaje movido asomaba por ella. Copiar
+  siempre la barra entera.
+- **Lo que tapa, entero**: el juego solo repinta las piezas de delante de
+  las casillas que pisa el personaje, recortadas a su rectángulo. Grabadas
+  así, el personaje dibujado un poco más atrás asomaba por la parte de la
+  columna que no se repintó (un pie delante de una columna). Lo que
+  funcionó: mientras se graba, pintar lo del juego sin grabarlo y grabar
+  sin pintarlo las piezas de todas las casillas por donde puede pasar entre
+  dos cuadros, enteras; al volver a pintar, recortarlas al rectángulo del
+  personaje movido. Así la imagen intermedia es la que el juego haría con
+  el personaje de verdad en ese sitio. Pasa igual con toda llamada que
+  repinta piezas de delante (también la de encima de la espada).
+- **Comparar con y sin la opción**: el juego siembra su azar con la hora;
+  dos pruebas en segundos distintos juegan distinto. Lanzarlas a la vez.
+- **Medir**: la habitación vacía (modo de mirar niveles) menos cada captura
+  da al personaje; el centro de esos puntos, tick a tick, muestra los
+  saltos.
+- **Comparar un arreglo con lo de antes**: un interruptor temporal (una
+  variable de entorno) en el mismo programa, y las dos pruebas a la vez.
+  No lanzar un programa viejo: si no conoce las opciones de prueba, arranca
+  como el juego normal, con ventana y sonido.

@@ -102,6 +102,9 @@ public:
 
     // The picture shown (with the menu over it while it is open)
     const platform::IndexedFrame& frame();
+    // Ours (the FPS option): how far the time is into the next tick (0-1),
+    // for the smooth motion between the game's frames
+    void setTickFraction(double fraction) { tickFraction_ = fraction; }
     // For the tests: the song `id` (SND) of the scenes' music, or else of the game's (MIDISND.DAT), played through
     // by the Sound Blaster Pro's chip, as stereo samples at FmMusic::kRate
     // (empty without its files or that song)
@@ -211,6 +214,8 @@ private:
     int demoNumber_ = 0;       // DS:2ad8 the last recording played (25-27)
     HeldControls held_;
     int frameTicks_ = 0;       // ticks of the frame shown so far
+    double tickFraction_ = 0;  // setTickFraction
+    Canvas smoothCanvas_;      // the picture between two frames (FPS)
     platform::IndexedFrame frame_;
     std::vector<std::string> log_;
 };

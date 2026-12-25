@@ -858,7 +858,9 @@ void Play::drawGuards(Canvas& canvas)
         if (slots_[i].direction == kGone || slots_[i].room != drawnRoom_)
             continue;
         char_ = slots_[i];
+        drawOwner(canvas, kGuardOwner + i, DrawStep::Role::Moves);
         drawChar(canvas);
+        drawOwner(canvas, 0, DrawStep::Role::Still);
         // (1170:108a with 12dc:1cc2: a flame's flicker and bobbing kept)
         slots_[i].y = char_.y;
         slots_[i].flicker = char_.flicker;

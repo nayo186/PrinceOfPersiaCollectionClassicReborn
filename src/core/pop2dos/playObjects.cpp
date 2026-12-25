@@ -1132,12 +1132,17 @@ void Play::drawMobs(Canvas& canvas)
         if (first == 0)
             continue;
         auto& set = view_.pictures().sets[4];
+        // (ours, the smooth motion: each falling floor by its place in the
+        // list; the first picture its body)
+        drawOwner(canvas, kMobOwner + int(&mob - mobs_.data()), DrawStep::Role::Body);
         if (const Shape* shape = set.picture(first, false))
             drawShape(canvas, *shape, y - shape->height + 1, mob.x + dx, true);
+        drawRole(canvas, DrawStep::Role::Moves);
         if (const Shape* shape = set.picture(second, false))
             drawShape(canvas, *shape, y + dy - shape->height + 1, mob.x, true);
         const Rect rect = {y - height, mob.x, y + 1, mob.x + width + extra};
         drawFrontOver(rect);
+        drawOwner(canvas, 0, DrawStep::Role::Still);
     }
 }
 

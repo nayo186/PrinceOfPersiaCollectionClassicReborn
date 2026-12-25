@@ -890,6 +890,12 @@ const platform::IndexedFrame& Game::gameFrame()
 {
     if (play_ && !inScene_ && !inVision_ && !inFlight_) {
         frame_.pixels = play_->screen().pixels;
+        // The smooth motion (ours): between the last two frames
+        if (settings_.fps > 0 && !menu_.isOpen() && play_->frameDrawn()) {
+            const double t = (frameTicks_ + tickFraction_) / play_->ticksPerFrame();
+            if (t < 1 && play_->drawBetweenFrames(t, smoothCanvas_))
+                frame_.pixels = smoothCanvas_.pixels;
+        }
         const Play::Palette& palette = play_->palette();
         for (size_t k = 0; k < palette.size(); ++k)
             frame_.palette[k] = uint8_t(palette[k] * 255 / 63);

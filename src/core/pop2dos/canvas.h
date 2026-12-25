@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "core/pop2dos/shape.h"
 
@@ -23,12 +24,48 @@ Rect unite(const Rect& a, const Rect& b);
 // Two rectangles' common part (2129:5266): false if they have none
 bool intersect(const Rect& a, const Rect& b, Rect& out);
 
+// Ours (the smooth motion, play.h): one drawing on a canvas while it
+// records, and whom it belongs to, to draw it again moved
+struct DrawStep {
+    // Still: nobody's, drawn again where it was; Body: a person's (or a
+    // falling floor's) picture, whose place decides how it moves; Moves:
+    // something that goes with its owner (a sword, a star); Covers: what
+    // is drawn over the owner (the pieces in front of the tiles), in
+    // place, only inside the owner's rectangle (cover) moved with it
+    enum class Role { Still, Body, Moves, Covers };
+    Role role = Role::Still;
+    int owner = 0;
+    Rect clip;
+    Rect cover;               // Covers: the owner's rectangle when drawn
+    bool fill = false;        // a filled rectangle (rect, colour), else a picture
+    Rect rect;
+    uint8_t colour = 0;
+    Shape shape;
+    int top = 0, left = 0;
+    bool transparent = false;
+};
+
+// Where a canvas records its drawings (DrawStep), and what the next ones
+// are
+struct DrawRecord {
+    std::vector<DrawStep> steps;
+    int owner = 0;
+    DrawStep::Role role = DrawStep::Role::Still;
+    Rect bounds;              // the canvas' clipping rectangle when it began
+    Rect cover;               // the owner's rectangle, for the Covers steps
+    bool onlyRecord = false;  // keep the drawings without drawing them
+    bool paused = false;      // draw without keeping
+};
+
 struct Canvas {
     static constexpr int kWidth = 320;
     static constexpr int kHeight = 200;
 
     std::array<uint8_t, kWidth * kHeight> pixels{};
     Rect clip = {0, 0, kHeight, kWidth};
+    // Ours: while not null, the pictures and filled rectangles drawn are
+    // also kept there (not the copies nor the letters)
+    DrawRecord* record = nullptr;
 
     // The pixel at (x, y), which must be on the canvas
     uint8_t& at(int x, int y) { return pixels[size_t(y) * kWidth + x]; }
@@ -50,5 +87,11 @@ void drawShape(Canvas& canvas, const Shape& shape, int top, int left, bool trans
 // Copies the rectangle of `from` to the same place of `to` (2129:4cb0,
 // mode 0)
 void copyRect(const Canvas& from, Canvas& to, const Rect& rect);
+
+// Ours (the smooth motion): draws a recorded step again, its owner's
+// moved by (dx, dy): a Body or Moves step with its clipping rectangle,
+// kept inside `bounds`; a Covers step in place, inside its clipping
+// rectangle and its owner's rectangle moved
+void drawStep(Canvas& canvas, const DrawStep& step, int dx, int dy, const Rect& bounds);
 
 } // namespace pop2dos

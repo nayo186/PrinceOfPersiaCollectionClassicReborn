@@ -50,6 +50,8 @@
 //   --test-speaker <n>       the same with sound n of the PC speaker (NISIBM.DAT
 //                            or IBMSND.DAT)
 //   --test-own-letters       with --test-shot: our letters in English
+//   --test-smooth            with --test-shot: FPS 120 (each tick's capture
+//                            with the people part of the way between frames)
 //   --test-sound <device>    with --test-shot: the sound's device (soundblaster,
 //                            midi, speaker)
 
@@ -65,6 +67,7 @@
 #include <SDL3/SDL_timer.h>
 
 #include <cctype>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <array>
@@ -100,6 +103,7 @@ struct Options {
     int testSpeaker = -1;
     std::string testSound;
     bool testOwnLetters = false;
+    bool testSmooth = false;
     int level = 0;
     int room = 0;
     int tile = 0;
@@ -152,6 +156,8 @@ Options readOptions(int argc, char* argv[])
             options.testSpeaker = std::atoi(argv[++i]);
         else if (std::strcmp(arg, "--test-own-letters") == 0)
             options.testOwnLetters = true;
+        else if (std::strcmp(arg, "--test-smooth") == 0)
+            options.testSmooth = true;
         else if (std::strcmp(arg, "--test-sound") == 0 && hasValue)
             options.testSound = argv[++i];
         else if (std::strcmp(arg, "--scene-after") == 0 && hasValue)
@@ -325,8 +331,9 @@ int main(int argc, char* argv[])
     if (!testing) {
         settings = loadPop2Options();
         platform::setFullscreen(settings.fullscreen);
-    } else if (!options.testSound.empty() || options.testOwnLetters) {
+    } else if (!options.testSound.empty() || options.testOwnLetters || options.testSmooth) {
         settings.ownLetters = options.testOwnLetters;
+        settings.fps = options.testSmooth ? 120 : 0;
         static const char* const kNames[] = {"soundblaster", "midi", "speaker"};
         for (int d = 0; d < pop2dos::kSoundDevices; ++d)
             if (options.testSound == kNames[d])
@@ -397,6 +404,7 @@ int main(int argc, char* argv[])
     bool backToLauncher = false;
     // A tick every 1/60 s
     constexpr Uint64 kTickNs = SDL_NS_PER_SECOND / 60;
+    Uint64 nextPicture = 0;   // FPS: when the next picture may be shown
     Uint64 nextTick = SDL_GetTicksNS();
     std::vector<platform::KeyPress> keys;
     while (platform::pumpWindowEvents(keys)) {
@@ -449,9 +457,23 @@ int main(int argc, char* argv[])
                 writeLog("  " + line);
             nextTick += kTickNs;
         }
-        const platform::IndexedFrame& shown = game.frame();
-        platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
-        platform::presentFrame(shown);
+        // FPS (ours): at most that many pictures a second (the screen's
+        // refresh is the most; half a picture early is on time); the
+        // original's, every turn of the loop
+        const Uint64 shownAt = SDL_GetTicksNS();
+        const int fps = game.settings().fps;
+        const Uint64 every = fps > 0 ? SDL_NS_PER_SECOND / Uint64(fps) : 0;
+        if (fps == 0 || shownAt + every / 2 >= nextPicture) {
+            if (fps > 0)
+                nextPicture = shownAt > nextPicture + every ? shownAt + every : nextPicture + every;
+            // how far into the next tick the screen is now (the smooth motion)
+            const Uint64 lastTick = nextTick - kTickNs;
+            game.setTickFraction(shownAt <= lastTick ? 0.0
+                                                     : std::min(1.0, double(shownAt - lastTick) / double(kTickNs)));
+            const platform::IndexedFrame& shown = game.frame();
+            platform::setFrameOverlay(game.frameOverlay(), game.frameOverlayVersion());
+            platform::presentFrame(shown);
+        }
         SDL_Delay(1);
     }
     platform::stopAudio();

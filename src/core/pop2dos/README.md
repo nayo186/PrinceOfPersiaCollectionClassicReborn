@@ -15,7 +15,7 @@ level 1 with the prince moving (things, guards and the rest come next).
 | `gameFiles.h/.cpp` | The player's copy: the game's folder, or an image of its CD in it (`util/cdImage`: `.cue`, `.ccd`, `.iso`), with the game in its root, in `PRINCE2` or in `PRINCE\PRINCE2`; reads its files. |
 | `datFile.h/.cpp` | The `.DAT` archives: resources by kind (`SHAP`, `PALT`, `STRL`...) and number, each with its sum checked. |
 | `shape.h/.cpp` | The pictures (`SHAP`): bands of rows packed with RLE or LZG, across or down (`2129:0b28`); the 256-colour ones also with runs in each row, 0 transparent (`2129:0ed4`, `2129:122c`). |
-| `canvas.h/.cpp` | A picture of the screen's size and the game's drawing on it: pictures, filled rectangles, copies, inside a clipping rectangle (the game's ports). |
+| `canvas.h/.cpp` | A picture of the screen's size and the game's drawing on it: pictures, filled rectangles, copies, inside a clipping rectangle (the game's ports); ours: recording what is drawn, for the smooth motion. |
 | `font.h/.cpp` | The fonts of `PRINCE.DAT` (`FONT`): letters of one bit a pixel, their widths. |
 | `nisPlayer.h/.cpp` | What the scenes are made of: the clock (60 ticks a second) and its timers, the fades of 64 steps (also the ones that go on by themselves), the dissolve, the bar with its text (three passes: shadow, letters, highlight) and the big first letter; the music (by the Sound Blaster Pro, `NISMIDI.DAT`; without its files, General MIDI, `NIS3VC.DAT`) with its marks, the digital voices and sounds; the waits give back a tick (`util/blockingTask`) and a key ends the scene. |
 | `fmMusic.h/.cpp` | The music with a Sound Blaster Pro: the game's MIDI player (each channel through its table, with the game's own commands for the card) and the card's driver, `MSB_PRO.DRV`, translated: 9 voices of the FM chip (Nuked OPL3) with the instruments of `PRESETS.DEF`. |
@@ -42,6 +42,7 @@ level 1 with the prince moving (things, guards and the rest come next).
 | `playSound.cpp` | The sounds and songs of the game (1dee): each frame the most important one asked for, by its rank; digital sounds from DIGISND.DAT, songs from MIDISND.DAT or the FM chip. |
 | `playSpecials.cpp` | The caverns' overlay (OVL10): skeletons that lie in pieces, get up when they see the prince and fall apart again; flames; the dead guards' poses. |
 | `playHeads.cpp` | The ruins' overlay (OVL9): the heads of levels 6-9 (where they wait). |
+| `playSmooth.cpp` | Ours: the smooth motion of the FPS option. The people's drawings are recorded on the canvas each frame and drawn again, moved part of the way, between two frames. |
 | `playDemo.cpp` | The demonstration (1db8): the keys recorded in PRINCE.DAT replace the player's and the guards' minds. |
 | `levelView.h/.cpp` | For the developers: a room of a level and its neighbours, with the colours the game changes when the prince enters some rooms. |
 | `game.h/.cpp` | The game as the program shows it: opens the copy, plays the presentation a tick at a time and, after a key, the game; or shows a level's room; the picture with its colours. |
